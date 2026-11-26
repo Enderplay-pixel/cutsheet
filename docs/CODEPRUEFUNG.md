@@ -193,6 +193,25 @@ Je Datei:
 
 ## Deploy-Prüfung
 
+**Deploy v1.6 alpha am 26.11.2026.** Auslieferung 3 des Kino-Ausbaus (AP C3,
+C4, C1, C2, C5, E5, E6, E7; Funde 310 bis 319). Versions-Commit `e0898f8`
+auf `02f4bfe`, Push `e18b3d1..e0898f8` um 04:26 (Florian: "push"), `sw.js`
+live mit Last-Modified 03:37 UTC, also 04:37. Vorher auf genau diesem Stand:
+Typprüfung in Client und Server, 1426 Servertests grün, `npm run build`
+fehlerfrei. Geprüft ohne Anmeldung um 18:22: Titel `CutSheet v1.6 alpha -
+Filmproduktion`, im Hauptbundle "v1.6 alpha" und kein "v1.5 alpha";
+`/api/health` 200; in den 171 live ausgelieferten Dateien je Paket ein Text -
+Motiv "Einmal eintragen, überall benutzt.", Dispo-Kopf "Drehort und
+Versorgung", Komparserie "Komparse gelöscht", "Units des Projekts",
+"Wetterunabhängige Ausweichszene", Erzähltag "RB 1", "Einen Teil der
+markierten Szene an einem weiteren Tag drehen", Fahrdispo "Fahrten des Tages
+mit Fahrzeug, Fahrer und Mitfahrenden". Florians Browser zeigte um 18:20
+noch "v1.5 alpha" in der Seitenleiste, ein frischer Browser ohne Service
+Worker auf der Anmeldeseite "v1.6 alpha" - die alte Kopie im Service Worker
+(Falle "ein bis zwei Aufrufe"), kein Fehler des Deploys. **Offen:** die
+Abnahmen je Paket von v1.5 und v1.6 live nachspielen; dafür muss sich
+Florian auf der Live-Seite anmelden.
+
 **Deploy v1.5 alpha am 26.11.2026.** Auslieferung 1 und 2 des Kino-Ausbaus
 (AP B0, A1, A4, A5, A2, A3, B3, E8, B1, B2, B4, E1, E2, E4, E3; Funde 291 bis
 309). Abgeschnitten am letzten Paket von v1.5 (`04b7eaf`), Versions-Commit
