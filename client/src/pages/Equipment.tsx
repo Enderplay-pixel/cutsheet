@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -14,7 +15,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
-import { formatCurrency, debounce } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
 import { Plus, Trash2, Package, Check, Download } from 'lucide-react'
 import { useProjectPerms } from '@/contexts/ProjectRoleContext'
 import { useT } from '@/lib/useT'
@@ -42,7 +43,7 @@ function EquipmentItemRow({ item, shootDayCount, onDelete }: { item: any; shootD
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['equipment-items', item.equipment_list_id] }),
   })
 
-  const debouncedUpdate = useRef(debounce((data: any) => mutation.mutate(data), 500)).current
+  const debouncedUpdate = useAutosave((data: any) => mutation.mutateAsync(data), 500).spaeter
   // Die Summe rechnet der Server. Ein geleertes Zahlenfeld ist ein Zwischenstand
   // beim Tippen - vorher sprang es sofort auf 1, aus "3" tippen wurde "13".
   const update = (key: string, value: any) => {

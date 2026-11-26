@@ -4820,6 +4820,19 @@ describe('Dispo: Zeiten je Darsteller, Fahrdispo, alle Zeiten verschieben (AP E7
     const uebersicht = (await hole(`/api/projects/${p}/dispos`, tokenInhaber)).daten
     expect(uebersicht[0]).toMatchObject({ dispo_id: dispo.id, general_call: 390, personen: 1, verschickt: 0, bestaetigt: 0, szenen: ['1', '2'] })
   })
+
+  it('Dispo-Einträge speichern nur, was mitgeschickt ist (AP D1): ein Hinweis allein lässt Call-Zeit und Abholort stehen', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Speichern D1', nutzerId])).id
+    const tag = (await sende(`/api/projects/${p}/shoot-days`, { date: '2027-11-04' })).daten
+    const dispo = (await sende(`/api/shoot-days/${tag.id}/call-sheet`, {})).daten
+    const crew = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Kai Jensen', 'Kamera')", [p])).id
+    await sende(`/api/call-sheets/${dispo.id}/entries/add`, { person_type: 'crew', person_id: crew, call_time: 390 })
+    const id = (await hole(`/api/shoot-days/${tag.id}/call-sheet`, tokenInhaber)).daten.entries[0].id
+    await sende(`/api/call-sheets/${dispo.id}/entries`, { entries: [{ id, pickup_location: 'Hotel Friesenhof' }] }, 'PUT')
+    await sende(`/api/call-sheets/${dispo.id}/entries`, { entries: [{ id, notes: 'Brille mitbringen' }] }, 'PUT')
+    const eintrag = (await hole(`/api/shoot-days/${tag.id}/call-sheet`, tokenInhaber)).daten.entries[0]
+    expect(eintrag).toMatchObject({ call_time: 390, pickup_location: 'Hotel Friesenhof', notes: 'Brille mitbringen' })
+  })
 })
 
 describe('Szene teilen, Tage tauschen, Tagesarten (AP E6)', () => {

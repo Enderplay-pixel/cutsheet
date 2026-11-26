@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Input } from '@/components/ui/input'
@@ -7,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
-import { debounce, formatDate, cn } from '@/lib/utils'
+import { formatDate, cn } from '@/lib/utils'
 import { ALL_FORMATS } from '@/lib/projectKind'
 import { Film, Calendar, Building2, Check, Settings2, Link2, Plus, Trash2, Copy, Users, QrCode, Send, Clock } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
@@ -317,7 +318,7 @@ export function Component() {
     onError: (e: any) => toast({ title: tt(masterT.speicherFehler), description: e?.message, variant: 'destructive' }),
   })
 
-  const debouncedSave = useRef(debounce((data: any) => mutation.mutate(data), 600)).current
+  const debouncedSave = useAutosave((data: any) => mutation.mutateAsync(data), 600).spaeter
   const update = (key: string, value: any) => {
     const next = { ...formData, [key]: value }
     setFormData(next)
@@ -361,7 +362,7 @@ export function Component() {
     if (neu.size === 0) return
     updateSetting('work_weekdays', [...neu].sort((a, b) => a - b).join(','))
   }
-  const debouncedSettingsSave = useRef(debounce((data: any) => settingsMutation.mutate(data), 600)).current
+  const debouncedSettingsSave = useAutosave((data: any) => settingsMutation.mutateAsync(data), 600).spaeter
   const updateSetting = (key: string, value: any) => {
     const next = { ...settingsData, [key]: value }
     setSettingsData(next)

@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
+import { verfolge } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useDownload } from '@/lib/useDownload'
@@ -308,7 +309,8 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
   const positionenSetzen = (neu: any[]) => {
     qc.setQueryData(['angebot', firmaId, id], (alt: any) => (alt ? { ...alt, items: neu } : alt))
     unterwegs.current += 1
-    positionen.mutate(neu)
+    // Stand in der Kopfleiste (AP D1); Ablehnungen meldet die Mutation selbst
+    verfolge(positionen.mutateAsync(neu)).catch(() => {})
   }
   const posten = (index: number, feld: string, wert: any) => {
     if (items[index]?.[feld] === wert) return
@@ -411,7 +413,7 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
             <Label htmlFor="angebot-kunde">{tt(angeboteT.auftraggeber)}</Label>
             <Select
               value={angebot.client_id ? String(angebot.client_id) : ''}
-              onValueChange={(w) => speichern.mutate({ client_id: Number(w) })}
+              onValueChange={(w) => verfolge(speichern.mutateAsync({ client_id: Number(w) })).catch(() => {})}
               disabled={!bearbeitbar}
             >
               <SelectTrigger id="angebot-kunde"><SelectValue placeholder={tt(angeboteT.waehlen)} /></SelectTrigger>
@@ -426,7 +428,7 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
             <Label htmlFor="angebot-projekt">{tt(angeboteT.projekt)}</Label>
             <Select
               value={angebot.project_id ? String(angebot.project_id) : ''}
-              onValueChange={(w) => speichern.mutate({ project_id: Number(w) })}
+              onValueChange={(w) => verfolge(speichern.mutateAsync({ project_id: Number(w) })).catch(() => {})}
               disabled={!bearbeitbar}
             >
               <SelectTrigger id="angebot-projekt"><SelectValue placeholder={tt(angeboteT.freiwillig)} /></SelectTrigger>
@@ -443,7 +445,7 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
               id="angebot-datum"
               type="date"
               defaultValue={angebot.issue_date ? String(angebot.issue_date).slice(0, 10) : ''}
-              onBlur={(e) => speichern.mutate({ issue_date: e.target.value })}
+              onBlur={(e) => verfolge(speichern.mutateAsync({ issue_date: e.target.value })).catch(() => {})}
               disabled={!bearbeitbar}
             />
           </div>
@@ -453,7 +455,7 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
               id="angebot-gueltig"
               type="date"
               defaultValue={angebot.valid_until ? String(angebot.valid_until).slice(0, 10) : ''}
-              onBlur={(e) => speichern.mutate({ valid_until: e.target.value })}
+              onBlur={(e) => verfolge(speichern.mutateAsync({ valid_until: e.target.value })).catch(() => {})}
               disabled={!bearbeitbar}
             />
           </div>
@@ -462,7 +464,7 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
             <Textarea
               id="angebot-einleitung"
               defaultValue={angebot.intro || ''}
-              onBlur={(e) => speichern.mutate({ intro: e.target.value })}
+              onBlur={(e) => verfolge(speichern.mutateAsync({ intro: e.target.value })).catch(() => {})}
               disabled={!bearbeitbar}
               rows={2}
             />

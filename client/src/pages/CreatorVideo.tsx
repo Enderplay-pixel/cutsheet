@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -54,29 +55,6 @@ function timecode(totalSeconds: number): string {
   const h = Math.floor(m / 60)
   const two = (n: number) => String(n).padStart(2, '0')
   return h > 0 ? `${h}:${two(m % 60)}:${two(s % 60)}` : `${m}:${two(s % 60)}`
-}
-
-/**
- * Speichert erst nach kurzer Pause - wie im Drehbuch-Editor.
- *
- * Eine noch offene Eingabe wird beim Verlassen der Seite nachgereicht, nicht
- * verworfen: Vorher löschte das Aufräumen den Zeitgeber - gemessen am
- * 31.10.2026: Titel geändert, sofort zurück zur Liste, Änderung weg.
- */
-function useDebouncedSave<T>(save: (value: T) => void, delay = 600) {
-  const timer = useRef<ReturnType<typeof setTimeout>>()
-  const offen = useRef<{ wert: T } | null>(null)
-  const speichern = useRef(save)
-  speichern.current = save
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-    if (offen.current) speichern.current(offen.current.wert)
-  }, [])
-  return (value: T) => {
-    if (timer.current) clearTimeout(timer.current)
-    offen.current = { wert: value }
-    timer.current = setTimeout(() => { offen.current = null; speichern.current(value) }, delay)
-  }
 }
 
 // ─── Teleprompter ─────────────────────────────────────────────────────────────
@@ -288,8 +266,9 @@ export function Component() {
   const clips = useMemo(() => (data?.clips || []) as any[], [data])
   const checklist = useMemo(() => (data?.checklist || []) as any[], [data])
 
-  const saveTitle = useDebouncedSave<string>(t => updateVideo.mutate({ title: t }))
-  const saveHook = useDebouncedSave<string>(h => updateVideo.mutate({ hook: h }))
+  // Speichert nach kurzer Pause, beim Verlassen wird nachgereicht (lib/speicherstand.ts, AP D1)
+  const saveTitle = useAutosave<string>(t => updateVideo.mutateAsync({ title: t })).spaeter
+  const saveHook = useAutosave<string>(h => updateVideo.mutateAsync({ hook: h })).spaeter
 
   const [copied, setCopied] = useState(false)
   const [newCheck, setNewCheck] = useState('')

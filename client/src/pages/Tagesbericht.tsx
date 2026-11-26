@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { useAutosave } from '@/lib/speicherstand'
 import { vorstoppT } from '@/lib/texte/Vorstopp'
 import { zeitText, zeitLesen } from '@/lib/vorstopp'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -101,25 +102,22 @@ export function Component() {
       toast({ title: tt(tagesberichtT.gespeichert) })
     },
   })
-  const offen = useRef<{ tagId: number; daten: any } | null>(null)
-  const zeitgeber = useRef<ReturnType<typeof setTimeout>>()
-  const speichern = useRef(saveMutation.mutate)
-  speichern.current = saveMutation.mutate
-  const jetztSpeichern = () => {
-    if (zeitgeber.current) clearTimeout(zeitgeber.current)
-    if (offen.current) speichern.current(offen.current)
-    offen.current = null
-  }
+  // Speichert nach kurzer Pause; beim Blättern, beim Verlassen und beim
+  // Schließen des Tabs wird das Offene nachgereicht (lib/speicherstand.ts, AP D1)
+  const wartend = useRef<{ tagId: number; daten: any } | null>(null)
+  const auto = useAutosave((auftrag: { tagId: number; daten: any }) => {
+    wartend.current = null
+    return saveMutation.mutateAsync(auftrag)
+  }, 700)
+  const jetztSpeichern = auto.jetzt
   const spaeterSpeichern = (daten: any) => {
     if (!selectedDay) return
-    if (offen.current && offen.current.tagId !== selectedDay.id) jetztSpeichern()
+    if (wartend.current && wartend.current.tagId !== selectedDay.id) auto.jetzt()
     // Zusammenführen: Was noch aussteht (etwa die Minuten), bleibt im Auftrag
-    offen.current = { tagId: selectedDay.id, daten: { ...offen.current?.daten, ...daten } }
-    if (zeitgeber.current) clearTimeout(zeitgeber.current)
-    zeitgeber.current = setTimeout(jetztSpeichern, 700)
+    wartend.current = { tagId: selectedDay.id, daten: { ...wartend.current?.daten, ...daten } }
+    auto.spaeter(wartend.current)
   }
-  // Beim Blättern und beim Verlassen nichts liegen lassen
-  useEffect(() => () => jetztSpeichern(), [selectedDay?.id])
+  useEffect(() => () => auto.jetzt(), [selectedDay?.id, auto])
 
   // Gedrehte Filmzeit als m:ss im Feld, gespeichert in Sekunden (AP E5)
   const [filmzeitText, setFilmzeitText] = useState('')

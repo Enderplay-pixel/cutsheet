@@ -253,7 +253,12 @@ router.put('/call-sheets/:id/entries', async (req, res) => {
   }
   await db.transaction(async (tx) => {
     for (const e of entries as any[]) {
-      await tx.run('UPDATE call_sheet_entries SET call_time=?, pickup_location=?, notes=? WHERE id=?', [e.call_time, e.pickup_location || '', e.notes || '', e.id])
+      // Nur was mitgeschickt ist (AP D1): Die Dispo speichert je Eintrag von
+      // selbst und schickt nur die geänderten Felder. Vorher setzte ein
+      // fehlender Hinweis den gespeicherten auf leer.
+      if (e.call_time !== undefined) await tx.run('UPDATE call_sheet_entries SET call_time = ? WHERE id = ?', [e.call_time, e.id])
+      if (e.pickup_location !== undefined) await tx.run('UPDATE call_sheet_entries SET pickup_location = ? WHERE id = ?', [e.pickup_location || '', e.id])
+      if (e.notes !== undefined) await tx.run('UPDATE call_sheet_entries SET notes = ? WHERE id = ?', [e.notes || '', e.id])
       for (const f of ZEITEN) {
         if (e[f] === undefined) continue
         await tx.run(`UPDATE call_sheet_entries SET ${f} = ? WHERE id = ?`, [e[f] === null || e[f] === '' ? null : Number(e[f]), e.id])

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useUngespeichert } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -391,6 +392,8 @@ function RechnungBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
   const werte = kopf ?? rechnung ?? {}
   const zeilen = positionen ?? rechnung?.positionen ?? []
   const istEntwurf = rechnung?.status === 'entwurf'
+  // Ein Entwurf speichert auf Knopfdruck; wer mit Änderungen weggeht, wird gefragt (AP D1)
+  useUngespeichert(istEntwurf && (kopf !== null || positionen !== null))
   const firmenProjekte = (projekte || []).filter((p: any) => p.company_id === firmaId)
 
   // Je Zeile kaufmännisch gerundet wie auf dem Server (lib/rechnung.ts,

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { drehortT as DT } from '@/lib/texte/MotivDrehort'
+import { useAutosave, verfolge } from '@/lib/speicherstand'
 import { useDownload } from '@/lib/useDownload'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { vorstopp, zeitText, zeitLesen } from '@/lib/vorstopp'
@@ -18,7 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
-import { cn, eighthsToString, debounce, szenenArt } from '@/lib/utils'
+import { cn, eighthsToString, szenenArt } from '@/lib/utils'
 import { Plus, Trash2, Upload, Download, FileText, MapPin, Users, ChevronDown, ChevronUp, Tag, Search, Film, Umbrella } from 'lucide-react'
 import { useProjectPerms } from '@/contexts/ProjectRoleContext'
 import { useT } from '@/lib/useT'
@@ -133,7 +134,8 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt }: { scene
   function speichere(daten: any) {
     if (laeuftGerade.current) { wartet.current = daten; return }
     laeuftGerade.current = true
-    updateMutation.mutate(daten)
+    // Stand in der Kopfleiste (AP D1); den Konflikt meldet onError
+    verfolge(updateMutation.mutateAsync(daten)).catch(() => {})
   }
   // Gelöschte Szenen landen im Papierkorb (papierkorbWaechter), deshalb ohne
   // Rückfrage. Im gesperrten Drehbuch entfallen sie nur (AP A3).
@@ -164,10 +166,12 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt }: { scene
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenes', projectId] }),
   })
 
-  const debouncedUpdate = useRef(debounce((data: any) => {
+  // Beim Verlassen wird das Offene nachgereicht (AP D1); verfolgt wird in speichere
+  const debouncedUpdate = useAutosave((data: any) => {
     offen.current = false
     speichere(data)
-  }, 500)).current
+    return undefined
+  }, 500).spaeter
   const updateField = (key: string, value: any) => {
     // Ein Set gehört zum Motiv (AP C3): Wer das Motiv wechselt, lässt das Set los
     const next = { ...form, [key]: value, ...(key === 'location_id' ? { set_id: null, set_name: null } : {}) }

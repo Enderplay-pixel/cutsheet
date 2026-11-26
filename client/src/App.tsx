@@ -18,6 +18,7 @@ import { api } from '@/lib/api'
 import { EyeOff } from 'lucide-react'
 import { useT } from '@/lib/useT'
 import { appT } from '@/lib/i18n'
+import { VerlassenWaechter } from '@/components/layout/Speicherstand'
 
 function AppShell() {
   const { projectId } = useParams()
@@ -103,6 +104,8 @@ function AppShell() {
     <ProjectRoleProvider role={myRole}>
       <TooltipProvider delayDuration={300}>
         <SkipLink />
+        {/* Rückfrage beim Verlassen einer Seite mit ungespeicherten Änderungen (AP D1) */}
+        <VerlassenWaechter />
         <div className="flex h-dvh overflow-hidden bg-background">
           <Sidebar />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden relative">

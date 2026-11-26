@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { useUngespeichert } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useDownload } from '@/lib/useDownload'
@@ -52,6 +53,8 @@ export function Component() {
     dunning_enabled: firma?.dunning_enabled !== false,
   }
   const setze = (feld: string, wert: any) => setEntwurf({ ...werte, [feld]: wert })
+  // Speichert auf Knopfdruck; wer mit Änderungen weggeht, wird gefragt (AP D1)
+  useUngespeichert(entwurf !== null)
 
   const speichern = useMutation({
     mutationFn: () => api.buchhaltung.einstellungen(firmaId, {

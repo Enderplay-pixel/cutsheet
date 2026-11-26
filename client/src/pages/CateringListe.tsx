@@ -1,5 +1,6 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
+import { useAutosave, beimVerlassen } from '@/lib/speicherstand'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -91,16 +92,6 @@ function formatDate(iso: string, gebietsschema: string) {
   return parseISO(iso).toLocaleDateString(gebietsschema, { weekday: 'short', day: '2-digit', month: '2-digit' })
 }
 
-// ─── Debounce hook ────────────────────────────────────────────────────────────
-
-function useDebounce<T extends (...args: any[]) => any>(fn: T, delay: number) {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  return useCallback((...args: Parameters<T>) => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => fn(...args), delay)
-  }, [fn, delay])
-}
-
 // ─── Präferenzen row ─────────────────────────────────────────────────────────
 
 function PrefRow({ person, pref, pid, isEven }: { person: Person; pref: CateringPref | undefined; pid: number; isEven: boolean }) {
@@ -122,6 +113,8 @@ function PrefRow({ person, pref, pid, isEven }: { person: Person; pref: Catering
       const res = await fetch(`/api/projects/${pid}/catering-preferences`, {
         method: 'POST',
         headers,
+        // Beim Schließen des Tabs nachgereicht: muss das Entladen überleben
+        keepalive: beimVerlassen(),
         body: JSON.stringify({ person_id: person.id, person_type: person.person_type, ...data }),
       })
       if (!res.ok) throw new Error('Fehler')
@@ -131,7 +124,8 @@ function PrefRow({ person, pref, pid, isEven }: { person: Person; pref: Catering
     onError: () => toast({ variant: 'destructive', title: tt(cateringListeT.fehlerSpeichern) }),
   })
 
-  const debouncedSave = useDebounce((data: Partial<CateringPref>) => saveMutation.mutate(data), 500)
+  // Beim Verlassen wird das Offene nachgereicht, Stand in der Kopfleiste (AP D1)
+  const debouncedSave = useAutosave((data: Partial<CateringPref>) => saveMutation.mutateAsync(data), 500).spaeter
 
   const handleDietary = (val: string) => {
     setDietary(val)

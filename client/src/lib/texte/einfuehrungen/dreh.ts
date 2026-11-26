@@ -46,11 +46,21 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'personen',
       titel: { de: 'Besetzung, Stab, Komparsen', en: 'Cast, crew, extras', fr: 'Acteurs, équipe, figurants' },
       text: {
-        de: "Je Person die eigene Call Time, Abholort und Hinweis. Die Darsteller kommen über die Rollen der Szenen, der Stab seiner Unit, die Komparsen über ihre Drehtage. \"Person hinzufügen\" nimmt jemanden von Hand dazu; geänderte Zeiten speicherst du mit \"Speichern\".",
-        en: "For each person their own call time, pick-up point and note. Actors come through the roles of the scenes, the crew of its unit, extras through their shoot days. \"Add person\" adds someone by hand; save changed times with \"Save\".",
-        fr: "Pour chaque personne : son heure de convocation, son lieu de prise en charge et une remarque. Les acteurs viennent par les rôles des scènes, l'équipe de son unité, les figurants par leurs jours. « Ajouter une personne » ajoute quelqu'un à la main ; enregistre les horaires modifiés avec « Enregistrer ».",
+        de: "Je Person die eigene Call Time, Abholort und Hinweis. Die Darsteller kommen über die Rollen der Szenen, der Stab seiner Unit, die Komparsen über ihre Drehtage. \"Person hinzufügen\" nimmt jemanden von Hand dazu; was du einträgst, speichert von selbst - auch wenn du gleich weiterklickst.",
+        en: "For each person their own call time, pick-up point and note. Actors come through the roles of the scenes, the crew of its unit, extras through their shoot days. \"Add person\" adds someone by hand; what you enter saves itself - even if you click on right away.",
+        fr: "Pour chaque personne : son heure de convocation, son lieu de prise en charge et une remarque. Les acteurs viennent par les rôles des scènes, l'équipe de son unité, les figurants par leurs jours. « Ajouter une personne » ajoute quelqu'un à la main ; ce que tu saisis s'enregistre tout seul - même si tu cliques ailleurs aussitôt.",
       },
       wirktAuf: ['besetzung', 'stabliste', 'komparsen'],
+    },
+    {
+      // Nur sichtbar, wenn in dieser Sitzung schon gespeichert wurde (AP D1)
+      ziel: 'speicherstand',
+      titel: { de: 'Ob es gespeichert ist', en: 'Whether it is saved', fr: "Si c'est enregistré" },
+      text: {
+        de: 'Hier oben steht der Stand: "Speichert…", "Gespeichert" oder "Nicht gespeichert" mit dem Grund. Wer die Seite verlässt, während noch gespeichert wird, verliert nichts - der Rest wird zu Ende geschickt.',
+        en: 'The status is shown up here: "Saving…", "Saved" or "Not saved" with the reason. Leaving the page while it is still saving loses nothing - the rest is sent to the end.',
+        fr: "L'état s'affiche ici : « Enregistrement… », « Enregistré » ou « Non enregistré » avec la raison. Quitter la page pendant l'enregistrement ne fait rien perdre - le reste est envoyé jusqu'au bout.",
+      },
     },
     {
       ziel: 'personen',

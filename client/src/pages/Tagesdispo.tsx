@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
+import { useAutosave, erstAllesSpeichern } from '@/lib/speicherstand'
 import { FahrdispoBlock } from '@/components/dispo/FahrdispoBlock'
 import { fahrT } from '@/lib/texte/Fahrdispo'
 import { vorstopp, zeitText } from '@/lib/vorstopp'
@@ -16,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
-import { formatDate, formatDateLong, debounce, cn, eighthsToString, szenenArt, SZENEN_ARTEN, type SzenenArt, parseTime, formatTime } from '@/lib/utils'
+import { formatDate, formatDateLong, cn, eighthsToString, szenenArt, SZENEN_ARTEN, type SzenenArt, parseTime, formatTime } from '@/lib/utils'
 import {
   ChevronLeft, ChevronRight, MapPin, Clock, Users,
   Plus, Minus, ClipboardList, Save, Download, Trash2, Clapperboard,
@@ -620,9 +621,32 @@ function CallSheetBlock({ callSheet, projectId, onSaveEntries, onRefresh }: {
     setEntries((callSheet?.entries || []).map((e: any, i: number) => ({ ...e, ...(offen.current[e.id] || {}), _idx: i })))
   }, [callSheet?.entries])
 
+  /**
+   * Speichert von selbst (AP D1). Vorher brauchte es "Speichern", und wer
+   * ohne Klick die Seite wechselte, verlor die Eingabe (Testbericht
+   * SALZWIND). Gesendet werden nur die geänderten Felder je Eintrag; nach
+   * der Antwort fällt aus dem Offenen, was seitdem nicht weitergetippt wurde.
+   */
+  const auto = useAutosave((stand: Record<number, Record<string, any>>) => {
+    const liste = Object.entries(stand).map(([id, felder]) => ({ id: Number(id), ...felder }))
+    if (liste.length === 0) return
+    return onSaveEntries(liste).then(() => {
+      for (const [id, felder] of Object.entries(stand)) {
+        const jetzt = offen.current[Number(id)]
+        if (!jetzt) continue
+        const rest = Object.fromEntries(Object.entries(jetzt).filter(([k, v]) => felder[k] !== v))
+        if (Object.keys(rest).length) offen.current[Number(id)] = rest
+        else delete offen.current[Number(id)]
+      }
+    })
+  }, 600)
+
   const updateEntry = (idx: number, key: string, value: any) => {
     const id = entries[idx]?.id
-    if (id != null) offen.current[id] = { ...offen.current[id], [key]: value }
+    if (id != null) {
+      offen.current[id] = { ...offen.current[id], [key]: value }
+      auto.spaeter({ ...offen.current })
+    }
     setEntries(prev => {
       const next = [...prev]
       next[idx] = { ...next[idx], [key]: value }
@@ -637,13 +661,6 @@ function CallSheetBlock({ callSheet, projectId, onSaveEntries, onRefresh }: {
       onRefresh()
     },
   })
-
-  const rawOriginal = (callSheet?.entries || []).map((e: any, i: number) => ({ ...e, _idx: i }))
-  const hasChanges = JSON.stringify(
-    entries.map(({ _idx, ...rest }) => rest)
-  ) !== JSON.stringify(
-    rawOriginal.map(({ _idx, ...rest }: any) => rest)
-  )
 
   const castEntries = entries.filter(e => e.person_type === 'cast')
   const crewEntries = entries.filter(e => e.person_type === 'crew')
@@ -682,11 +699,6 @@ function CallSheetBlock({ callSheet, projectId, onSaveEntries, onRefresh }: {
           <span className="text-sm font-bold uppercase tracking-widest">{tt(dispoT.disposition)}</span>
         </div>
         <div className="flex items-center gap-2">
-          {hasChanges && (
-            <Button size="sm" onClick={() => onSaveEntries(entries.map(({ _idx, ...rest }) => rest)).then(() => { offen.current = {} }, () => {})}>
-              <Save className="w-3.5 h-3.5 mr-1.5" />{tt(uiT.save)}
-            </Button>
-          )}
           {darfSchreiben && entries.length > 0 && (
             <Button variant="outline" size="sm" onClick={alleLinks} data-einfuehrung="links">
               <Link2 className="w-3.5 h-3.5 mr-1.5" />{tt(KT.alleLinks)}
@@ -981,30 +993,26 @@ export function Component() {
 
   const saveMutation = useMutation({
     mutationFn: (data: any) => api.callSheets.createOrUpdate(selectedDayId!, data),
+    // Der Kopf speichert von selbst, der Stand steht in der Kopfleiste (AP D1);
+    // gemeldet wird nur das Anlegen (siehe dort)
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['call-sheet', selectedDayId] })
-      toast({ title: tt(dispoT.saved) })
     },
     onError: saveFailed,
   })
 
   const saveEntriesMutation = useMutation({
     mutationFn: (entries: any[]) => api.callSheets.updateEntries(callSheet?.id!, entries),
+    // Ohne Meldung: Die Einträge speichern von selbst, der Stand steht in der Kopfleiste (AP D1)
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['call-sheet', selectedDayId] })
-      toast({ title: tt(dispoT.updated) })
     },
     onError: saveFailed,
   })
 
-  // Offene Aenderung mitfuehren, damit sie nicht verlorengeht, wenn man direkt
-  // nach dem Tippen die Seite wechselt oder das PDF erzeugt - der Speicher-
-  // vorgang ist um 600 ms verzoegert und waere sonst noch nicht gelaufen.
-  const pendingHeader = useRef<any>(null)
-  const debouncedSave = useRef(debounce((data: any) => {
-    pendingHeader.current = null
-    saveMutation.mutate(data)
-  }, 600)).current
+  // Verzögert speichern; beim Verlassen und vor dem PDF wird das Offene
+  // nachgereicht (lib/speicherstand.ts, AP D1)
+  const kopfAuto = useAutosave((data: any) => saveMutation.mutateAsync(data), 600)
 
   const updateHeader = (key: string, value: any) => aendereKopf({ [key]: value })
   /**
@@ -1020,8 +1028,7 @@ export function Component() {
     // Sonnenauf- und -untergang sind Text: Gespeichert wird erst eine gültige
     // Uhrzeit - vorher landete "25:99" in Dispo und PDF (Testbericht SALZWIND)
     if ((key === 'sunrise' || key === 'sunset') && value && Number.isNaN(parseTime(String(value)))) return
-    pendingHeader.current = next
-    debouncedSave(next)
+    kopfAuto.spaeter(next)
   }
 
   /** Beim Verlassen: gültige Zeit vereinheitlichen, ungültige zurücknehmen und sagen. */
@@ -1037,15 +1044,6 @@ export function Component() {
     }
   }
 
-  /** Offene Aenderung sofort schreiben, ohne auf den Debounce zu warten. */
-  const flushHeader = () => {
-    if (!pendingHeader.current) return
-    const data = pendingHeader.current
-    pendingHeader.current = null
-    saveMutation.mutate(data)
-  }
-
-  useEffect(() => () => { flushHeader() }, [])
 
   const shiftMutation = useMutation({
     mutationFn: (mins: number) => api.callSheets.shiftTimes(callSheet?.id!, mins),
@@ -1189,10 +1187,10 @@ export function Component() {
         {/* PDF download */}
         {selectedDayId && (
           <Button variant="outline" size="sm" className="gap-1.5" onClick={async () => {
-            // Erst offene Aenderungen schreiben, sonst druckt der Server den
-            // Stand von vor der letzten Eingabe
-            flushHeader()
-            await new Promise(r => setTimeout(r, 250))
+            // Erst offene Änderungen schreiben (Kopf und Einträge), sonst
+            // druckt der Server den Stand von vor der letzten Eingabe. Vorher
+            // wurde nur der Kopf gesendet und 250 ms gewartet - ohne Gewähr.
+            await erstAllesSpeichern()
             download(api.pdf.tagesdispo(selectedDayId), 'tagesdispo.pdf')
           }}>
               <Download className="w-3.5 h-3.5" />PDF
@@ -1458,7 +1456,7 @@ export function Component() {
                   <p className="text-xs text-muted-foreground/60 mb-4">
                     {tt(dispoT.callSheetHint)}
                   </p>
-                  <Button size="sm" onClick={() => saveMutation.mutate(headerForm)}>
+                  <Button size="sm" onClick={() => saveMutation.mutate(headerForm, { onSuccess: () => toast({ title: tt(dispoT.saved) }) })}>
                     <Save className="w-3.5 h-3.5 mr-1.5" />{tt(dispoT.createDispo)}
                   </Button>
                 </div>

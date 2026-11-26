@@ -1,3 +1,5 @@
+import { beimVerlassen } from '@/lib/speicherstand'
+
 const API_BASE = '/api'
 
 // Bei Ueberlast antwortet der Server mit 503 und Retry-After. Lesende Anfragen
@@ -60,6 +62,9 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> {
   // Erst die Optionen, dann die Kopfzeilen: andersherum ersetzten eigene
   // `headers` eines Aufrufs die zusammengeführten samt Anmeldung.
   const res = await fetchMitWiederholung(`${API_BASE}${path}`, {
+    // Beim Schließen des Tabs nachgereichtes Speichern muss das Entladen
+    // überleben (AP D1, lib/speicherstand.ts)
+    ...(beimVerlassen() && options?.method && options.method !== 'GET' ? { keepalive: true } : {}),
     ...options,
     headers: { ...headers, ...options?.headers },
   })

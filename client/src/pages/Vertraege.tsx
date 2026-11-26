@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
+import { useUngespeichert } from '@/lib/speicherstand'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -1064,6 +1065,9 @@ function VorlageDialog({ pid, vorlage, arten, schliessen, gespeichert }: {
     body: vorlage.body || '',
     fuer_firma: !!vorlage.company_id,
   })
+  // Speichert auf Knopfdruck; wer mit Änderungen die Seite verlässt, wird gefragt (AP D1)
+  const [anfang] = useState(werte)
+  useUngespeichert(JSON.stringify(werte) !== JSON.stringify(anfang))
 
   const speichern = useMutation({
     mutationFn: () => vorlage.neu

@@ -13,6 +13,7 @@ import { useSeitenAnordnung } from '@/lib/seitenAnordnung'
 import { arbeitsplatzT } from '@/lib/texte/Arbeitsplatz'
 import { useEinfuehrungHier, useEinfuehrungStore } from '@/lib/einfuehrung'
 import { einfuehrungT } from '@/lib/texte/Einfuehrung'
+import { Speicheranzeige } from '@/components/layout/Speicherstand'
 
 // Strg+K und ⌘K öffnen beide die Suche; angezeigt wird, was auf der Tastatur steht
 const IST_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -124,6 +125,9 @@ export function TopBar({ onSearchOpen }: TopBarProps) {
       >
         <Search className="w-4 h-4" />
       </button>
+
+      {/* Ein Zeichen für den Speicherstand aller Seiten (AP D1) */}
+      <Speicheranzeige />
 
       {einfuehrung && (
         <button

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
+import { useUngespeichert } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
@@ -71,6 +72,8 @@ export function Component() {
 
   const [betreff, setBetreff] = useState('')
   const [text, setText] = useState('')
+  // Eine angefangene Mail geht nicht still verloren (AP D1); nach dem Senden ist sie leer
+  useUngespeichert(betreff.trim() !== '' || text.trim() !== '')
   const [ausgewaehlt, setAusgewaehlt] = useState<Set<string>>(new Set())
   const [verteilerId, setVerteilerId] = useState<string>('')
   const [zeitpunkt, setZeitpunkt] = useState('')
@@ -429,6 +432,12 @@ function VorlagenBereich({ pid, vorlagen, darfSchreiben }: { pid: number; vorlag
   const [entwurf, setEntwurf] = useState<{ name: string; subject: string; body: string }>({ name: '', subject: '', body: '' })
   const [vorschau, setVorschau] = useState<{ subject: string; html: string } | null>(null)
   const tt = useT()
+  // Stand beim Öffnen: geändert ist, was davon abweicht (AP D1)
+  const [anfang, setAnfang] = useState(entwurf)
+  const oeffnen = (id: number, werte: { name: string; subject: string; body: string }) => {
+    setOffen(id); setEntwurf(werte); setAnfang(werte)
+  }
+  useUngespeichert(offen !== null && JSON.stringify(entwurf) !== JSON.stringify(anfang))
 
   const speichern = useMutation({
     mutationFn: (id: number | null) =>
@@ -460,7 +469,7 @@ function VorlagenBereich({ pid, vorlagen, darfSchreiben }: { pid: number; vorlag
           <CardTitle className="text-sm">{tt(ec.tabVorlagen)}</CardTitle>
           {darfSchreiben && (
             <Button variant="outline" size="sm" className="h-7 text-xs"
-              onClick={() => { setOffen(0); setEntwurf({ name: '', subject: '', body: '' }) }}>
+              onClick={() => oeffnen(0, { name: '', subject: '', body: '' })}>
               <Plus className="w-3.5 h-3.5 mr-1" />{tt(ec.neu)}
             </Button>
           )}
@@ -480,7 +489,7 @@ function VorlagenBereich({ pid, vorlagen, darfSchreiben }: { pid: number; vorlag
                 <>
                   <Button variant="ghost" size="sm" className="h-7 px-2"
                     aria-label={tt(ec.bearbeitenVon).replace('{name}', v.name)}
-                    onClick={() => { setOffen(v.id); setEntwurf({ name: v.name, subject: v.subject, body: v.body }) }}>
+                    onClick={() => oeffnen(v.id, { name: v.name, subject: v.subject, body: v.body })}>
                     <PenLine className="w-3.5 h-3.5" />
                   </Button>
                   <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"

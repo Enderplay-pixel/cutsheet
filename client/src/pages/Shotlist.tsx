@@ -1,5 +1,6 @@
 import { useState, useRef, useLayoutEffect } from 'react'
 import { useParams } from 'react-router-dom'
+import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -14,7 +15,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
-import { debounce, cn } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { Plus, Trash2, Camera, Film, Clock, Download, Check, Copy, Star } from 'lucide-react'
 import { feiern } from '@/lib/belohnung'
@@ -121,7 +122,7 @@ function ShotRow({ shot, onDelete, onDuplicate }: { shot: any; onDelete: () => v
     },
   })
 
-  const debouncedUpdate = useRef(debounce((data: any) => mutation.mutate(data), 500)).current
+  const debouncedUpdate = useAutosave((data: any) => mutation.mutateAsync(data), 500).spaeter
   const update = (key: string, value: any) => {
     const next = { ...form, [key]: value }
     setForm(next)

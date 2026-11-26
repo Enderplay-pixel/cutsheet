@@ -1,5 +1,6 @@
 import { Fragment, useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { useAutosave, verfolge } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -295,11 +296,11 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
     if (!offen.current && !mutation.isPending) setForm(line)
   }, [line])
 
-  const debouncedUpdate = useRef(debounce((data: any | null) => {
+  const debouncedUpdate = useAutosave((data: any | null) => {
     if (data === null) return
     offen.current = false
-    mutation.mutate(data)
-  }, 500)).current
+    return mutation.mutateAsync(data)
+  }, 500).spaeter
   const summe = (f: any) => Math.round((Number(f.quantity) || 0) * (Number(f.unit_price_cents) || 0))
   const update = (key: string, value: any) => {
     const next = { ...form, [key]: value }
@@ -463,7 +464,8 @@ function RateRow({ rate, darf }: { rate: any; darf: boolean }) {
     const { [k]: _weg, ...rest } = offen.current
     offen.current = rest
     if (wert === (aktuell.current[k] ?? (k === 'label' ? '' : null))) return
-    speichern.mutate({ [k]: wert })
+    // Stand in der Kopfleiste (AP D1); der Grund steht dazu im Hinweis
+    verfolge(speichern.mutateAsync({ [k]: wert })).catch(() => {})
   }
   /** Ein vollständiges Datum (oder geleert) kurz nach dem letzten Tastendruck speichern */
   const verlassenRef = useRef(verlassen)
@@ -541,7 +543,7 @@ function FinancingRow({ entry, total, onDelete, darf, regionen }: { entry: any; 
     onSuccess: () => { setAuf(true); queryClient.invalidateQueries({ queryKey: ['financing-entries'] }); queryClient.invalidateQueries({ queryKey: ['financing-stand'] }) },
   })
 
-  const debouncedUpdate = useRef(debounce((data: any | null) => { if (data !== null) mutation.mutate(data) }, 500)).current
+  const debouncedUpdate = useAutosave((data: any | null) => (data !== null ? mutation.mutateAsync(data) : undefined), 500).spaeter
   const update = (key: string, value: any) => {
     const next = { ...form, [key]: value }
     setForm(next)
