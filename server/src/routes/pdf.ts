@@ -1168,7 +1168,7 @@ router.get('/projects/:projectId/pdf/shotlist', async (req, res) => {
       const dateiId = dateiIdAus(String(shot.storyboard_url))
       if (dateiId) {
         const datei = await db.get(
-          'SELECT mime, content FROM project_files WHERE id = ? AND project_id = ?', [dateiId, req.params.projectId]
+          'SELECT mime, content FROM project_files WHERE id = ? AND project_id = ? AND deleted_at IS NULL', [dateiId, req.params.projectId]
         ) as any
         if (datei?.content) {
           // Der Typ kommt vom hochladenden Browser und steht gleich in einem Attribut

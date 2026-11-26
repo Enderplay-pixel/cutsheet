@@ -61,7 +61,7 @@ erklären, wie man sich anmeldet.
 
 | Seite | Route | Was sie tut | Wann man sie aufmacht |
 |---|---|---|---|
-| **ProjectList** | `/` | Alle Projekte, anlegen, duplizieren, archivieren, löschen; Firmenzuordnung. | Beim Start. Der Einstieg in alles. |
+| **ProjectList** | `/` | Alle Projekte, anlegen, duplizieren, archivieren, löschen (nur mit getipptem Titel); Firmenzuordnung. | Beim Start. Der Einstieg in alles. |
 | **Dashboard** | `/projects/:id` | Kennzahlen des Projekts: Drehtage, Szenen, Konflikte, Fortschritt. | Nach dem Öffnen eines Projekts - der Überblick vor dem Detail. |
 | **Suche** | `/projects/:id/suche` | Volltextsuche über Szenen, Rollen, Besetzung, Stab und Motive; eine Figur bringt Darsteller, Szenen und Drehtage mit. | Wenn man weiß, wie etwas heißt, aber nicht, wo es steht. |
 | **Aufgaben** | `/projects/:id/aufgaben` | To-do-Liste des Projekts mit Zuständigem und Frist. Vier Stände: offen, in Arbeit, Abnahme, erledigt. | Für alles, was jemand tun muss und was sonst in einer Nachricht untergeht. |
@@ -186,7 +186,7 @@ Firma, ausdrücklich **nicht** auf Inhalte fremder Projekte.
 | **EmailCenter** | `/projects/:id/email` | Postausgang, Vorlagen, Empfängergruppen, Absenderidentität, Quittungen. | Wenn eine Mail nicht ankam - und zum Pflegen der Vorlagen. |
 | **AuditLog** | `/projects/:id/audit` | Jede Änderung mit Zeitpunkt, Person und Inhalt. Sechs Filter, seitenweise, CSV-Ausleitung. | Wenn jemand fragt „wer hat das geändert". |
 | **DatenschutzWerkzeuge** | `/projects/:id/datenschutz` | Auskunft nach Art. 15 DSGVO je Person, Zugriffsübersicht, Anonymisieren. | Auf Verlangen einer betroffenen Person. |
-| **Papierkorb** | `/projects/:id/papierkorb` | Gelöschtes der letzten Zeit, wiederherstellbar. | Nach einem Fehlklick. |
+| **Papierkorb** | `/projects/:id/papierkorb` | Alles, was im Projekt gelöscht wurde, 30 Tage lang wiederherstellbar; direkt nach dem Löschen auch über "Rückgängig" in der Meldung. | Nach einem Fehlklick. |
 | **Abschluss** | `/projects/:id/abschluss` | Prüfliste aus acht Quellen: offene Rechnungen, unbestätigte Verträge, Abnahmen ohne Entscheidung, fehlende Bewilligungen, nicht abgerechnete Reisen, KSK, Agenturanfragen, abgelaufene Nachweise. Dazu die Aufbewahrungsfristen. | Wenn ein Projekt vorbei scheint. |
 
 ---

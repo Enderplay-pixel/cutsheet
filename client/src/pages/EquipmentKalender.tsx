@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +24,8 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> { // text
   const res = await fetch(`${API_BASE}${path}`, { headers: { ...headers, ...options?.headers }, ...options })
   const json = await res.json()
   if (!res.ok) throw new Error(json.error || 'Fehler')
+  // Rückgängig nach dem Löschen (AP D2)
+  if (options?.method === 'DELETE') meldePapierkorb(res)
   return json.data
 }
 
@@ -140,7 +143,7 @@ export function Component() {
   const loeschen = (b: any, name?: string) => {
     const frage = tt(T.loeschenFrage).replace('{name}', name || tt(T.equipmentNr).replace('{id}', String(b.equipment_item_id)))
       .replace('{von}', formatDate(b.start_date)).replace('{bis}', formatDate(b.end_date))
-    if (confirm(frage)) deleteMutation.mutate(b.id)
+    deleteMutation.mutate(b.id)
   }
   const endeVorBeginn = !!form.start_date && !!form.end_date && form.end_date < form.start_date
 

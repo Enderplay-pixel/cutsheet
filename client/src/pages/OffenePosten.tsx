@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useDownload } from '@/lib/useDownload'
@@ -434,7 +435,7 @@ export function ZahlungenDialog({ firmaId, posten, schliessen }: { firmaId: numb
                     variant="ghost"
                     size="sm"
                     onClick={() => {
-                      if (confirm(`Zahlung über ${euro(z.amount_cents)} entfernen? Nur bei einem Erfassungsfehler - die Rechnung gilt danach wieder als offen.`)) loeschen.mutate(z.id)
+                      void rueckfrage({ titel: `Zahlung über ${euro(z.amount_cents)} entfernen? Nur bei einem Erfassungsfehler - die Rechnung gilt danach wieder als offen.`, ja: 'Entfernen' }).then((ok) => { if (ok) loeschen.mutate(z.id) })
                     }}
                     aria-label="Zahlung entfernen"
                   >

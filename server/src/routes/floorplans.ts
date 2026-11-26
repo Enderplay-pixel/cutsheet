@@ -139,7 +139,9 @@ router.delete('/floorplans/:planId', async (req, res) => {
   // zurückgespielte Kopie trägt die Bildadresse des Originals, und das
   // Löschen ihres Plans löschte das Bild des Originals.
   const bildId = dateiIdAus(plan.image_url || '')
-  if (bildId) await db.run('DELETE FROM project_files WHERE id = ? AND project_id = ?', [bildId, plan.project_id])
+  // Nur markiert (AP D2): Der Plan liegt im Papierkorb, sein Bild kommt mit
+  // ihm zurück (lib/papierkorb.ts); nach 30 Tagen ist beides weg
+  if (bildId) await db.run('UPDATE project_files SET deleted_at = NOW() WHERE id = ? AND project_id = ?', [bildId, plan.project_id])
   await db.run('DELETE FROM floorplans WHERE id = ?', [req.params.planId])
   res.json({ data: { ok: true }, error: null })
 })
@@ -249,7 +251,7 @@ router.get('/floorplans/:planId/pdf', async (req, res) => {
       const dateiId = dateiIdAus(plan.image_url)
       if (dateiId) {
         const datei = await db.get(
-          'SELECT mime, content FROM project_files WHERE id = ? AND project_id = ?', [dateiId, plan.project_id]
+          'SELECT mime, content FROM project_files WHERE id = ? AND project_id = ? AND deleted_at IS NULL', [dateiId, plan.project_id]
         ) as any
         if (datei?.content) {
           dataUri = `data:${datei.mime || 'image/png'};base64,`

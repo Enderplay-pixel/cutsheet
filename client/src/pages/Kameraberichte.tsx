@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,6 +23,8 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, { headers: { ...headers, ...options?.headers }, ...options })
   const json = await res.json()
   if (!res.ok) throw new Error(json.error || 'Fehler')
+  // Rückgängig nach dem Löschen (AP D2)
+  if (options?.method === 'DELETE') meldePapierkorb(res)
   return json.data
 }
 
@@ -244,7 +247,6 @@ function CameraReport({ report, szenenListe, darf, onDelete }: { report: any; sz
     onSuccess: erneuern,
   })
   const takeLoeschen = (take: any) => {
-    if (!window.confirm(tt(T.takeLoeschenFrage).replace('{s}', take.scene_number || '-').replace('{n}', String(take.take_number)))) return
     deleteTake.mutate(take.id)
   }
 
@@ -398,7 +400,6 @@ export function Component() {
   })
   // Ein Bericht nimmt alle seine Takes mit (ON DELETE CASCADE)
   const berichtLoeschen = (report: any, anzahlTakes: number) => {
-    if (!window.confirm(tt(T.berichtLoeschenFrage).replace('{k}', report.camera).replace('{n}', String(anzahlTakes)))) return
     deleteReport.mutate(report.id)
   }
 

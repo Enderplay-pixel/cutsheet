@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useUngespeichert } from '@/lib/speicherstand'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -347,7 +348,7 @@ function Personen({ pid }: { pid: number }) {
                         {darfSchreiben && v.neu_fuellbar && v.fehlt?.length > 0 && (
                           <Button variant="outline" size="sm" disabled={neuFuellen.isPending}
                             onClick={() => {
-                              if (confirm(`„${v.title}" neu füllen? Der Text wird aus der Vorlage mit den heutigen Daten neu gesetzt - was von Hand am Text geändert wurde, geht dabei verloren.`)) neuFuellen.mutate(v.id)
+                              void rueckfrage({ titel: `„${v.title}" neu füllen? Der Text wird aus der Vorlage mit den heutigen Daten neu gesetzt - was von Hand am Text geändert wurde, geht dabei verloren.`, ja: 'Neu füllen' }).then((ok) => { if (ok) neuFuellen.mutate(v.id) })
                             }}>
                             <RefreshCw className="w-3.5 h-3.5 mr-1" />
                             Neu füllen
@@ -359,7 +360,7 @@ function Personen({ pid }: { pid: number }) {
                             size="sm"
                             disabled={zurueckziehen.isPending}
                             onClick={() => {
-                              if (confirm(`„${v.title}" zurückziehen? Der Link in der Mail gilt danach nicht mehr.`)) zurueckziehen.mutate(v.id)
+                              void rueckfrage({ titel: `„${v.title}" zurückziehen? Der Link in der Mail gilt danach nicht mehr.`, ja: 'Zurückziehen' }).then((ok) => { if (ok) zurueckziehen.mutate(v.id) })
                             }}
                           >
                             Zurückziehen
@@ -988,7 +989,7 @@ function Vorlagen({ pid }: { pid: number }) {
                     <Button variant="ghost" size="sm" onClick={() => setBearbeite(v)}>Ändern</Button>
                     {/* Eine eigene Vorlage ist oft die anwaltlich geprüfte Fassung - nicht mit einem Klick weg */}
                     <Button variant="ghost" size="sm" aria-label={`Vorlage „${v.name}“ entfernen`}
-                      onClick={() => { if (confirm(`Vorlage „${v.name}“ entfernen? Bereits angelegte Verträge bleiben, die Vorlage ist weg.`)) loeschen.mutate(v.id) }}>
+                      onClick={() => { loeschen.mutate(v.id) }}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </>

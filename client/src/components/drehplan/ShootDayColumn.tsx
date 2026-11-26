@@ -65,8 +65,9 @@ export function ShootDayColumn({ day, onRemoveScene, onDeleteDay, onStatusChange
               variant="ghost"
               size="icon"
               className="h-5 w-5 opacity-50 hover:opacity-100 hover:text-destructive"
-              // Löschen nimmt Dispo, Tagesbericht und Check-ins mit - nicht auf einen Klick
-              onClick={() => { if (confirm(tt(shootDayColumnT.loeschenFrage).replace('{n}', tagNummer(day)))) onDeleteDay(day.id) }}
+              // Mit Dispo, Tagesbericht oder Check-ins fragt der Server nach
+              // (409 mit den Folgen, Drehplan.tsx); sonst Rückgängig (AP D2)
+              onClick={() => onDeleteDay(day.id)}
               aria-label={tt(shootDayColumnT.loeschen).replace('{n}', tagNummer(day))}
             >
               <Trash2 className="w-3 h-3" aria-hidden="true" />

@@ -244,7 +244,7 @@ export function Component() {
                 aria-label={tt(vt.loeschen)} title={tt(vt.loeschen)}
                 onClick={e => {
                   e.stopPropagation()
-                  if (confirm(tt(vt.loeschenFrage).replace('{titel}', v.title || tt(vt.videoErsatz)))) remove.mutate(v.id)
+                  remove.mutate(v.id)
                 }}
               >
                 <Trash2 className="w-3.5 h-3.5" />

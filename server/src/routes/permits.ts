@@ -34,7 +34,7 @@ async function angaben(body: any, vorher: any, projectId: number) {
     if (body.file_id === null || body.file_id === '') fileId = null
     else {
       fileId = Number(body.file_id)
-      if (!(await db.get('SELECT id FROM project_files WHERE id = ? AND project_id = ?', [fileId, projectId]))) return { fehler: 'Datei nicht gefunden' }
+      if (!(await db.get('SELECT id FROM project_files WHERE id = ? AND project_id = ? AND deleted_at IS NULL', [fileId, projectId]))) return { fehler: 'Datei nicht gefunden' }
     }
   }
   const text = (k: string) => (body?.[k] === undefined ? String(vorher?.[k] ?? '') : String(body[k] ?? '').trim())
@@ -42,7 +42,7 @@ async function angaben(body: any, vorher: any, projectId: number) {
 }
 
 const MIT_DATEI = `SELECT p.*, f.filename AS file_name, f.title AS file_title
-  FROM permits p LEFT JOIN project_files f ON f.id = p.file_id`
+  FROM permits p LEFT JOIN project_files f ON f.id = p.file_id AND f.deleted_at IS NULL`
 
 // GET /api/projects/:projectId/genehmigungen
 router.get('/projects/:projectId/genehmigungen', async (req, res) => {

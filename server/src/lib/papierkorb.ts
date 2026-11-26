@@ -12,6 +12,7 @@
  * Dinge, die im Alltag versehentlich verschwinden.
  */
 import { db, TxClient } from '../db'
+import { dateiIdAus } from './dateien'
 
 /** Wie lange ein Eintrag im Papierkorb liegt. */
 export const AUFBEWAHRUNG_TAGE = 30
@@ -36,6 +37,52 @@ export const BEOBACHTET: Record<string, { bezeichnung: string; titelfeld: string
   shoot_day_banners: { bezeichnung: 'Banner im Drehplan', titelfeld: 'text' },
   location_sets:  { bezeichnung: 'Set',          titelfeld: 'name' },
   permits:        { bezeichnung: 'Genehmigung',  titelfeld: 'title' },
+  // Alles Weitere, was im Projekt gelöscht wird (AP D2). Vorher gingen diese
+  // Einträge am Papierkorb vorbei und waren nach einem Klick weg
+  // (Testbericht SALZWIND: "Papierkorb nur Szenen und Rollen").
+  project_events:        { bezeichnung: 'Termin',            titelfeld: 'title' },
+  cast_blackout_dates:   { bezeichnung: 'Sperrtag',          titelfeld: 'start_date' },
+  moodboard_items:       { bezeichnung: 'Moodboard-Karte',   titelfeld: 'title' },
+  comments:              { bezeichnung: 'Kommentar',         titelfeld: 'content' },
+  continuity_notes:      { bezeichnung: 'Kontinuität',       titelfeld: 'description' },
+  camera_reports:        { bezeichnung: 'Kamerabericht',     titelfeld: 'camera' },
+  camera_takes:          { bezeichnung: 'Take',              titelfeld: 'take_number' },
+  timesheets:            { bezeichnung: 'Stundenzettel',     titelfeld: 'notes' },
+  expenses:              { bezeichnung: 'Beleg',             titelfeld: 'description' },
+  financing_entries:     { bezeichnung: 'Finanzierungsposten', titelfeld: 'source' },
+  financing_installments:{ bezeichnung: 'Rate',              titelfeld: 'label' },
+  floorplans:            { bezeichnung: 'Set-Plan',          titelfeld: 'name' },
+  floorplan_items:       { bezeichnung: 'Element im Set-Plan', titelfeld: 'label' },
+  music_cues:            { bezeichnung: 'Musik-Cue',         titelfeld: 'title' },
+  post_phases:           { bezeichnung: 'Postphase',         titelfeld: 'phase' },
+  insurances:            { bezeichnung: 'Versicherung',      titelfeld: 'provider' },
+  sticky_notes:          { bezeichnung: 'Notiz',             titelfeld: 'content' },
+  trips:                 { bezeichnung: 'Reise',             titelfeld: 'person_name' },
+  accommodations:        { bezeichnung: 'Unterkunft',        titelfeld: 'name' },
+  vfx_shots:             { bezeichnung: 'VFX-Shot',          titelfeld: 'description' },
+  camera_presets:        { bezeichnung: 'Kamera-Voreinstellung', titelfeld: 'name' },
+  casting_requests:      { bezeichnung: 'Casting-Anfrage',   titelfeld: 'subject' },
+  call_sheet_rides:      { bezeichnung: 'Fahrt',             titelfeld: 'from_place' },
+  screenplay_blocks:     { bezeichnung: 'Drehbuchblock',     titelfeld: 'content' },
+  equipment_bookings:    { bezeichnung: 'Equipment-Buchung', titelfeld: 'item_name' },
+  catering_preferences:  { bezeichnung: 'Verpflegungswunsch', titelfeld: 'dietary' },
+  contracts:             { bezeichnung: 'Vertrag',           titelfeld: 'title' },
+  contract_templates:    { bezeichnung: 'Vertragsvorlage',   titelfeld: 'name' },
+  units:                 { bezeichnung: 'Unit',              titelfeld: 'name' },
+  cuts:                  { bezeichnung: 'Fassung',           titelfeld: 'label' },
+  creator_videos:        { bezeichnung: 'Video',             titelfeld: 'title' },
+  creator_script_sections: { bezeichnung: 'Skriptabschnitt', titelfeld: 'kind' },
+  creator_ideas:         { bezeichnung: 'Idee',              titelfeld: 'title' },
+  creator_assets:        { bezeichnung: 'Material',          titelfeld: 'name' },
+  creator_clips:         { bezeichnung: 'Clip',              titelfeld: 'title' },
+  creator_checklist:     { bezeichnung: 'Checkpunkt',        titelfeld: 'label' },
+  regions:               { bezeichnung: 'Region',            titelfeld: 'name' },
+  email_templates:       { bezeichnung: 'Mailvorlage',       titelfeld: 'name' },
+  email_groups:          { bezeichnung: 'Verteiler',         titelfeld: 'name' },
+  // Dateien tragen ihren Inhalt als BYTEA, den der JSON-Text des Papierkorbs
+  // nicht trägt: Sie werden nur als gelöscht markiert (`deleted_at`), siehe
+  // `dateiInDenPapierkorb`.
+  project_files:         { bezeichnung: 'Datei',             titelfeld: 'filename' },
 }
 
 /**
@@ -48,6 +95,11 @@ const PROJEKT_UEBER: Record<string, { spalte: string; sql: string }> = {
   budget_lines:    { spalte: 'budget_version_id', sql: 'SELECT project_id FROM budget_versions WHERE id = ?' },
   equipment_items: { spalte: 'equipment_list_id', sql: 'SELECT project_id FROM equipment_lists WHERE id = ?' },
   location_sets:   { spalte: 'location_id', sql: 'SELECT project_id FROM locations WHERE id = ?' },
+  camera_reports:  { spalte: 'shoot_day_id', sql: 'SELECT project_id FROM shoot_days WHERE id = ?' },
+  camera_takes:    { spalte: 'camera_report_id', sql: 'SELECT sd.project_id FROM camera_reports cr JOIN shoot_days sd ON sd.id = cr.shoot_day_id WHERE cr.id = ?' },
+  financing_entries: { spalte: 'financing_version_id', sql: 'SELECT project_id FROM financing_plan_versions WHERE id = ?' },
+  financing_installments: { spalte: 'entry_id', sql: 'SELECT v.project_id FROM financing_entries e JOIN financing_plan_versions v ON v.id = e.financing_version_id WHERE e.id = ?' },
+  call_sheet_rides: { spalte: 'call_sheet_id', sql: 'SELECT sd.project_id FROM call_sheets cs JOIN shoot_days sd ON sd.id = cs.shoot_day_id WHERE cs.id = ?' },
 }
 
 /** Name, wie er in der Tabelle steht - `cast` ist in Postgres reserviert. */
@@ -122,21 +174,24 @@ async function fuegeEin(tx: TxClient, tabelle: string, daten: any, konfliktOk = 
 /**
  * Legt eine Zeile in den Papierkorb, bevor sie gelöscht wird.
  *
- * Gibt zurück, ob etwas abgelegt wurde - eine nicht gefundene Zeile ist kein
- * Fehler, sondern heisst, dass nichts zu löschen war.
+ * Gibt die Kennung des Papierkorb-Eintrags zurück, damit die App "Rückgängig"
+ * anbieten kann (AP D2); null, wenn nichts abgelegt wurde - eine nicht
+ * gefundene Zeile ist kein Fehler, sondern heisst, dass nichts zu löschen war.
  */
 export async function inDenPapierkorb(
   tabelle: string,
   id: number | string,
   angaben: { projectId?: number | null; userId?: number | null } = {}
-): Promise<boolean> {
+): Promise<{ id: number; projectId: number | null; titel: string; bezeichnung: string } | null> {
   const muster = BEOBACHTET[tabelle]
-  if (!muster) return false
+  if (!muster || tabelle === 'project_files') return null
 
   const zeile = (await db.get(`SELECT * FROM ${tabellenname(tabelle)} WHERE id = ?`, [id])) as any
-  if (!zeile) return false
+  if (!zeile) return null
 
-  let projektId = angaben.projectId ?? zeile.project_id ?? null
+  // Die eigene Spalte zuerst: Eine Vorlage der Firma trägt keine project_id,
+  // dann gilt das Projekt aus dem Pfad
+  let projektId = zeile.project_id ?? angaben.projectId ?? null
   const ueber = PROJEKT_UEBER[tabelle]
   if (projektId == null && ueber && zeile[ueber.spalte] != null) {
     projektId = ((await db.get(ueber.sql, [zeile[ueber.spalte]])) as any)?.project_id ?? null
@@ -144,12 +199,33 @@ export async function inDenPapierkorb(
   const titel = String(zeile[muster.titelfeld] ?? '').slice(0, 200)
   const abhaengig = await sammleAbhaengiges(tabelle, Number(id), { zeilen: [], verweise: [] })
 
-  await db.run(
+  const eintrag = await db.run(
     `INSERT INTO deleted_items (table_name, row_id, project_id, label, payload, dependents, deleted_by)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [tabelle, Number(id), projektId, titel, JSON.stringify(zeile), JSON.stringify(abhaengig), angaben.userId ?? null]
   )
-  return true
+  return { id: Number(eintrag.id), projectId: projektId, titel, bezeichnung: muster.bezeichnung }
+}
+
+/**
+ * Eine Datei der Ablage in den Papierkorb: nur als gelöscht markieren. Der
+ * Inhalt ist BYTEA und passt nicht in den JSON-Text des Papierkorbs (gelesen
+ * am 12.11.2026); jeder Leser der Ablage blendet gelöschte Dateien aus.
+ */
+export async function dateiInDenPapierkorb(
+  id: number, projectId: number, userId: number | null
+): Promise<{ id: number; projectId: number; titel: string; bezeichnung: string } | null> {
+  const datei = (await db.get(
+    'SELECT id, filename, kind FROM project_files WHERE id = ? AND project_id = ? AND deleted_at IS NULL', [id, projectId])) as any
+  if (!datei) return null
+  await db.run('UPDATE project_files SET deleted_at = NOW() WHERE id = ?', [id])
+  const titel = String(datei.filename ?? '').slice(0, 200)
+  const eintrag = await db.run(
+    `INSERT INTO deleted_items (table_name, row_id, project_id, label, payload, dependents, deleted_by)
+     VALUES ('project_files', ?, ?, ?, ?, NULL, ?)`,
+    [id, projectId, titel, JSON.stringify({ id, filename: datei.filename, kind: datei.kind }), userId]
+  )
+  return { id: Number(eintrag.id), projectId, titel, bezeichnung: BEOBACHTET.project_files.bezeichnung }
 }
 
 /**
@@ -173,6 +249,14 @@ export async function ausDemPapierkorb(
 
   const muster = BEOBACHTET[eintrag.table_name]
   if (!muster) return { wiederhergestellt: false, grund: 'Diese Art von Eintrag lässt sich nicht zurückholen' }
+
+  // Dateien lagen nur markiert in der Ablage (AP D2)
+  if (eintrag.table_name === 'project_files') {
+    const r = await db.run('UPDATE project_files SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL', [eintrag.row_id])
+    if (r.changes === 0) return { wiederhergestellt: false, grund: 'Diese Datei ist nicht mehr da' }
+    await db.run('UPDATE deleted_items SET restored_at = NOW() WHERE id = ?', [eintragId])
+    return { wiederhergestellt: true, tabelle: muster.bezeichnung, titel: eintrag.label, mit: 0, ohne: 0 }
+  }
 
   const schon = (await db.get(
     `SELECT id FROM ${tabellenname(eintrag.table_name)} WHERE id = ?`,
@@ -222,6 +306,12 @@ export async function ausDemPapierkorb(
         [daten.budget_version_id, daten.budget_version_id]
       )
     }
+    // Ein Set-Plan nimmt beim Löschen sein Hintergrundbild aus der Ablage
+    // (als gelöscht markiert, routes/floorplans.ts) - es kommt mit zurück
+    if (eintrag.table_name === 'floorplans') {
+      const bild = dateiIdAus(String(daten.image_url ?? ''))
+      if (bild) await tx.run('UPDATE project_files SET deleted_at = NULL WHERE id = ? AND project_id = ?', [bild, daten.project_id])
+    }
     await tx.run('UPDATE deleted_items SET restored_at = NOW() WHERE id = ?', [eintragId])
   })
 
@@ -248,6 +338,11 @@ export async function inhalt(projectId: number): Promise<any[]> {
 
 /** Räumt ab, was länger als die Frist liegt. */
 export async function raeumeAuf(): Promise<number> {
+  // Als gelöscht markierte Dateien erst jetzt wirklich (AP D2)
+  await db.run(
+    `DELETE FROM project_files WHERE deleted_at < NOW() - (? || ' days')::interval`,
+    [String(AUFBEWAHRUNG_TAGE)]
+  )
   const zeile = await db.run(
     `DELETE FROM deleted_items WHERE deleted_at < NOW() - (? || ' days')::interval`,
     [String(AUFBEWAHRUNG_TAGE)]

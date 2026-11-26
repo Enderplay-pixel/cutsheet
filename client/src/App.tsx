@@ -19,6 +19,8 @@ import { EyeOff } from 'lucide-react'
 import { useT } from '@/lib/useT'
 import { appT } from '@/lib/i18n'
 import { VerlassenWaechter } from '@/components/layout/Speicherstand'
+import { RueckfrageHost } from '@/components/ui/rueckfrage'
+import { PapierkorbMelder } from '@/lib/loeschen'
 
 function AppShell() {
   const { projectId } = useParams()
@@ -106,6 +108,9 @@ function AppShell() {
         <SkipLink />
         {/* Rückfrage beim Verlassen einer Seite mit ungespeicherten Änderungen (AP D1) */}
         <VerlassenWaechter />
+        {/* Ein Löschmodell (AP D2): Rückgängig nach dem Löschen, Rückfragen der App statt window.confirm */}
+        <PapierkorbMelder />
+        <RueckfrageHost />
         <div className="flex h-dvh overflow-hidden bg-background">
           <Sidebar />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden relative">

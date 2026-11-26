@@ -120,7 +120,7 @@ function InsuranceCard({ ins, pid, canEdit }: { ins: Insurance; pid: number; can
     mutationFn: () => api.insurances.delete(pid, ins.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['insurances', pid] })
-      toast({ title: tt(versicherungenT.geloescht) })
+      // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
     },
     onError: () => toast({ variant: 'destructive', title: tt(versicherungenT.fehlerLoeschen) }),
   })

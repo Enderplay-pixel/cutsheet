@@ -32,7 +32,8 @@ function VehicleRow({ vehicle, pid, onEdit }: { vehicle: Vehicle; pid: number; o
   const tt = useT()
   const deleteMutation = useMutation({
     mutationFn: () => api.vehicles.delete(pid, vehicle.id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['vehicles', pid] }); toast({ title: tt(vehicleT.deleted) }) },
+    // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['vehicles', pid] }) },
     onError: () => toast({ variant: 'destructive', title: tt(vehicleT.errDelete) }),
   })
   return (

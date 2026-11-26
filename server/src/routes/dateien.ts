@@ -13,6 +13,8 @@ import { db } from '../db'
 import { requireAuth, AuthUser } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
 import { logAudit } from './audit'
+import { dateiInDenPapierkorb } from '../lib/papierkorb'
+import { papierkorbKoepfe } from '../middleware/papierkorbWaechter'
 import { erfordereFirma } from './companies'
 import {
   ARTEN, MAX_BYTES, istArt, mitFrist, sichererName, typPasst, fristStand, groesse,
@@ -47,7 +49,8 @@ router.get('/projects/:projectId/dateien', requireAuth, requireMember, async (re
   const projectId = Number(req.params.projectId)
   const heute = heuteISO()
 
-  const bedingungen = ['project_id = ?']
+  // Im Papierkorb liegende Dateien gehören nicht in die Ablage (AP D2)
+  const bedingungen = ['project_id = ?', 'deleted_at IS NULL']
   const werte: any[] = [projectId]
   if (req.query.art && istArt(String(req.query.art))) {
     bedingungen.push('kind = ?')
@@ -147,7 +150,7 @@ router.put('/projects/:projectId/dateien/:id', requireAuth, requireMember, async
   if (felder.length === 0) return res.status(400).json({ data: null, error: 'Keine Angabe zum Ändern' })
 
   const zeile = await db.run(
-    `UPDATE project_files SET ${felder.join(', ')} WHERE id = ? AND project_id = ?`,
+    `UPDATE project_files SET ${felder.join(', ')} WHERE id = ? AND project_id = ? AND deleted_at IS NULL`,
     [...werte, Number(req.params.id), Number(req.params.projectId)]
   )
   if (zeile.changes === 0) return res.status(404).json({ data: null, error: 'Datei nicht gefunden' })
@@ -156,12 +159,14 @@ router.put('/projects/:projectId/dateien/:id', requireAuth, requireMember, async
 
 router.delete('/projects/:projectId/dateien/:id', requireAuth, requireMember, async (req: Request, res: Response) => {
   const datei = (await db.get(
-    'SELECT filename, kind FROM project_files WHERE id = ? AND project_id = ?',
+    'SELECT filename, kind FROM project_files WHERE id = ? AND project_id = ? AND deleted_at IS NULL',
     [Number(req.params.id), Number(req.params.projectId)]
   )) as any
   if (!datei) return res.status(404).json({ data: null, error: 'Datei nicht gefunden' })
 
-  await db.run('DELETE FROM project_files WHERE id = ?', [Number(req.params.id)])
+  // In den Papierkorb, nicht weg (AP D2): nur markiert, nach 30 Tagen gelöscht
+  const eintrag = await dateiInDenPapierkorb(Number(req.params.id), Number(req.params.projectId), (req as any).user?.id ?? null)
+  if (eintrag) papierkorbKoepfe(res, eintrag)
   logAudit(Number(req.params.projectId), (req as any).user as AuthUser, 'datei gelöscht',
     'project_files', Number(req.params.id), { name: datei.filename, art: datei.kind }, null)
   return res.json({ data: { geloescht: true }, error: null })
@@ -178,7 +183,7 @@ router.delete('/projects/:projectId/dateien/:id', requireAuth, requireMember, as
  */
 router.get('/projects/:projectId/dateien/:id/inhalt', requireAuth, requireMember, async (req: Request, res: Response) => {
   const datei = (await db.get(
-    'SELECT filename, mime, content FROM project_files WHERE id = ? AND project_id = ?',
+    'SELECT filename, mime, content FROM project_files WHERE id = ? AND project_id = ? AND deleted_at IS NULL',
     [Number(req.params.id), Number(req.params.projectId)]
   )) as any
   if (!datei) return res.status(404).json({ data: null, error: 'Datei nicht gefunden' })
@@ -217,7 +222,7 @@ router.get('/companies/:companyId/dateien/fristen', requireAuth, erfordereFirma(
   const zeilen = (await db.all(
     `SELECT f.id, f.kind, f.filename, f.title, f.valid_until, f.project_id, p.title AS projekt
        FROM project_files f JOIN projects p ON f.project_id = p.id
-      WHERE p.company_id = ? AND p.archived = 0 AND f.valid_until IS NOT NULL
+      WHERE p.company_id = ? AND p.archived = 0 AND f.valid_until IS NOT NULL AND f.deleted_at IS NULL
       ORDER BY f.valid_until ASC`,
     [companyId]
   )) as any[]

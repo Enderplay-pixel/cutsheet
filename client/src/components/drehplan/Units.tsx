@@ -3,6 +3,7 @@
  * (Plan Kino-Ausbau, AP C2).
  */
 import { useState } from 'react'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Trash2, Plus } from 'lucide-react'
 import { api, ApiFehler } from '@/lib/api'
@@ -103,8 +104,8 @@ export function UnitsDialog({ offen, onSchliessen, pid, units, darf }: {
     onSuccess: () => { setNeuName(''); setNeuKurz(''); neuLaden() },
     onError: (e: any) => toast({ title: tt(U.fehler), description: e.message, variant: 'destructive' }),
   })
+  // Eine Unit liegt danach im Papierkorb, ohne Frage (AP D2)
   const loeschen = async (unit: Unit) => {
-    if (!confirm(tt(U.loeschenFrage).replace('{name}', unit.name))) return
     try {
       await api.units.delete(unit.id)
     } catch (e) {
@@ -113,7 +114,7 @@ export function UnitsDialog({ offen, onSchliessen, pid, units, darf }: {
         toast({ title: tt(U.fehler), description: (e as Error).message, variant: 'destructive' })
         return
       }
-      if (!confirm(tt(U.tageWandern).replace('{meldung}', e.message))) return
+      if (!(await rueckfrage({ titel: tt(U.tageWandern).replace('{meldung}', e.message) }))) return
       try { await api.units.delete(unit.id, true) } catch (f) {
         toast({ title: tt(U.fehler), description: (f as Error).message, variant: 'destructive' })
         return

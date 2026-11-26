@@ -34,7 +34,7 @@ export function Component() {
   })
 
   const confirmMutation = useMutation({
-    mutationFn: () => api.publicDispo.confirm(token!),
+    mutationFn: () => api.publicDispo.bestaetigen(token!),
     onSuccess: () => refetch(),
   })
 

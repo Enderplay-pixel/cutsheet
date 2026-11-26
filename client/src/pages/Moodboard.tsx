@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
@@ -466,6 +467,7 @@ export function Component() {
     mutationFn: async (itemId: number) => {
       const res = await fetch(`/api/moodboard/${itemId}`, { method: 'DELETE', headers: authHeaders() })
       if (!res.ok) throw new Error()
+      meldePapierkorb(res)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['moodboard', pid] }),
     onError: () => toast({ variant: 'destructive', title: tt(moodboardT.fehlerLoeschen) }),
@@ -473,7 +475,7 @@ export function Component() {
   // Moodboard-Einträge gehen nicht über den Papierkorb - ein hochgeladenes
   // Bild wäre mit einem Klick weg (gemessen am 01.11.2026: kein Nachfragen)
   const eintragLoeschen = (item: MoodItem) => {
-    if (window.confirm(tt(moodboardT.loeschenFrage).replace('{name}', item.title || tt(moodboardT.eintrag)))) deleteMutation.mutate(item.id)
+    deleteMutation.mutate(item.id)
   }
 
   const moveMutation = useMutation({

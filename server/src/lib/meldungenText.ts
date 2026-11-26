@@ -230,6 +230,8 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Nur Projekt-Admins können Einladungslinks erstellen': { en: 'Only project admins can create invitation links', fr: "Seuls les administrateurs du projet peuvent créer des liens d'invitation" },
   'Nur Projekt-Admins können Einladungslinks sehen': { en: 'Only project admins can view invitation links', fr: "Seuls les administrateurs du projet peuvent voir les liens d'invitation" },
   'Nur der Projektinhaber kann das Projekt löschen': { en: 'Only the project owner can delete the project', fr: 'Seul le propriétaire du projet peut le supprimer' },
+  'Zum Löschen den Titel des Projekts eintippen': { en: 'Type the project title to delete it', fr: 'Saisis le titre du projet pour le supprimer' },
+  'Diese Datei ist nicht mehr da': { en: 'This file is gone', fr: "Ce fichier n'existe plus" },
   'Nur wartende Mails lassen sich zurückziehen': { en: 'Only pending emails can be withdrawn', fr: 'Seuls les e-mails en attente peuvent être retirés' },
   'Ohne Auftraggeber kein Angebot': { en: 'No quote without a client', fr: 'Pas de devis sans client' },
   'Ohne Auftraggeber keine Rechnung': { en: 'No invoice without a client', fr: 'Pas de facture sans client' },

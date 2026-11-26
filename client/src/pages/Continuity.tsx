@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldePapierkorb } from '@/lib/api'
 import { useT } from '@/lib/useT'
 import { vorstoppT } from '@/lib/texte/Vorstopp'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -425,10 +426,11 @@ export function Component() {
         headers,
       })
       if (!res.ok) throw new Error('Fehler')
+      meldePapierkorb(res)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['continuity', pid] })
-      toast({ title: 'Eintrag gelöscht' })
+      // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
     },
     onError: () => toast({ variant: 'destructive', title: 'Fehler beim Löschen' }),
   })
@@ -571,8 +573,8 @@ export function Component() {
               entry={e}
               darf={darfSchreiben}
               onEdit={() => { setEditEntry(e); setShowDialog(true) }}
-              // Continuity geht nicht über den Papierkorb - Fotos wären mit weg
-              onDelete={() => window.confirm(`Eintrag „${(e.description || categoryLabel(e.category)).slice(0, 60)}“ samt Fotos löschen? Das lässt sich nicht rückgängig machen.`) && deleteMutation.mutate(e.id)}
+              // In den Papierkorb, die Fotos stehen in der Zeile und kommen mit zurück (AP D2)
+              onDelete={() => deleteMutation.mutate(e.id)}
               onPhotoClick={src => setLightboxSrc(src)}
             />
           ))}

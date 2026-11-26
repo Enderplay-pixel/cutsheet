@@ -230,6 +230,21 @@ router.delete('/shoot-days/:id', async (req, res) => {
   // Re-number remaining days
   const day = await db.get('SELECT * FROM shoot_days WHERE id = ?', [req.params.id]) as any
   if (day) {
+    // Dispo, Tagesbericht und Check-ins gehen mit (AP D2): Die Dispo kann
+    // schon verschickt sein, deshalb erst nach Rückfrage. Der Papierkorb
+    // holt alles zurück; ohne diese Folgen wird ohne Rückfrage gelöscht.
+    const folgen: string[] = []
+    if (await db.get('SELECT 1 FROM call_sheets WHERE shoot_day_id = ?', [day.id])) folgen.push('dispo')
+    if (await db.get('SELECT 1 FROM daily_reports WHERE shoot_day_id = ?', [day.id])) folgen.push('tagesbericht')
+    if (await db.get(
+      'SELECT 1 FROM call_sheet_entries e JOIN call_sheets cs ON cs.id = e.call_sheet_id WHERE cs.shoot_day_id = ? AND e.checked_in = true',
+      [day.id])) folgen.push('checkins')
+    if (folgen.length > 0 && req.query.bestaetigt !== '1') {
+      return res.status(409).json({
+        data: { folgen, tag: Number(day.day_number) },
+        error: `Drehtag ${day.day_number} hat eine Dispo, einen Tagesbericht oder Check-ins - beim Löschen gehen sie mit.`,
+      })
+    }
     await db.run('DELETE FROM shoot_days WHERE id = ?', [req.params.id])
     // Nicht "alle darueber minus eins": teilen sich zwei Tage eine Nummer,
     // rutschen sie damit uebereinander. Neu durchzaehlen ist eindeutig.

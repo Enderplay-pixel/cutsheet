@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useDownload } from '@/lib/useDownload'
@@ -469,7 +470,7 @@ function RundeDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
               variant="outline"
               disabled={zurueckziehen.isPending}
               onClick={() => {
-                if (confirm('Abnahmerunde zurückziehen? Der Link beim Kunden gilt danach nicht mehr.')) zurueckziehen.mutate()
+                void rueckfrage({ titel: 'Abnahmerunde zurückziehen? Der Link beim Kunden gilt danach nicht mehr.', ja: 'Zurückziehen' }).then((ok) => { if (ok) zurueckziehen.mutate() })
               }}
             >
               Zurückziehen
@@ -578,7 +579,7 @@ function Fassungen({ pid }: { pid: number }) {
                           variant="ghost"
                           size="sm"
                           onClick={() => {
-                            if (confirm(`${f.label || `Fassung ${f.version}`} löschen? Das lässt sich nicht rückgängig machen.`)) loeschen.mutate(f.id)
+                            loeschen.mutate(f.id)
                           }}
                           aria-label={`${f.label || `Fassung ${f.version}`} löschen`}
                         >

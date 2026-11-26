@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ProjektLoeschenDialog } from '@/lib/loeschen'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { formatDate } from '@/lib/utils'
@@ -198,14 +199,20 @@ export function Component() {
     },
   })
 
+  // Projekt löschen nur mit getipptem Titel (AP D2)
+  const [zuLoeschen, setZuLoeschen] = useState<{ id: number; title: string } | null>(null)
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => api.projects.delete(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['projects'] }); toast({ title: tt(projectsT.geloescht) }) },
-    onError: () => toast({ title: tt(projectsT.fehlerLoeschen), variant: 'destructive' }),
+    mutationFn: ({ id, titel }: { id: number; titel: string }) => api.projects.delete(id, titel),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['projects'] }); setZuLoeschen(null); toast({ title: tt(projectsT.geloescht) }) },
+    onError: (e: any) => toast({ title: tt(projectsT.fehlerLoeschen), description: e?.message, variant: 'destructive' }),
   })
 
   return (
     <div className="min-h-full bg-background">
+      {zuLoeschen && (
+        <ProjektLoeschenDialog titel={zuLoeschen.title} laeuft={deleteMutation.isPending} schliessen={() => setZuLoeschen(null)}
+          loeschen={(titel) => deleteMutation.mutate({ id: zuLoeschen.id, titel })} />
+      )}
       <div className="max-w-5xl mx-auto px-5 sm:px-10 py-10 sm:py-16">
         {/* Kopf */}
         <header className="flex flex-wrap items-end justify-between gap-6 pb-8 animate-fade-up">
@@ -323,7 +330,7 @@ export function Component() {
                       )}
                       {istEigentuemerin(project) && (
                         <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-danger hover:bg-danger/[0.08]"
-                          onClick={() => { if (confirm(tt(projectsT.wirklichLoeschen).replace('{titel}', project.title))) deleteMutation.mutate(project.id) }}
+                          onClick={() => setZuLoeschen({ id: project.id, title: project.title })}
                           title={tt(projectsT.loeschen)} aria-label={tt(projectsT.loeschen)}>
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>

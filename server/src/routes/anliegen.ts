@@ -117,7 +117,7 @@ router.get('/companies/:companyId/anliegen', requireAuth, erfordereFirma('mitarb
     db.all(
       `SELECT f.id, f.kind, f.filename, f.title, f.valid_until, f.project_id, p.title AS projekt
          FROM project_files f JOIN projects p ON f.project_id = p.id
-        WHERE p.company_id = ? AND p.archived = 0 AND f.valid_until IS NOT NULL
+        WHERE p.company_id = ? AND p.archived = 0 AND f.valid_until IS NOT NULL AND f.deleted_at IS NULL
         ORDER BY f.valid_until ASC`,
       [companyId]
     ) as Promise<any[]>,

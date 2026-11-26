@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { ProjektLoeschenDialog } from '@/lib/loeschen'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/components/ui/use-toast'
@@ -499,8 +500,9 @@ function ProjectsTab() {
     queryFn: () => adminFetch('/projects'),
   })
 
+  // Nur mit getipptem Titel, wie beim Inhaber (AP D2)
   const deleteMut = useMutation({
-    mutationFn: (id: number) => adminFetch(`/projects/${id}`, { method: 'DELETE' }),
+    mutationFn: ({ id, titel }: { id: number; titel: string }) => adminFetch(`/projects/${id}`, { method: 'DELETE', body: JSON.stringify({ titel }) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin-projects'] })
       qc.invalidateQueries({ queryKey: ['admin-stats'] })
@@ -602,25 +604,8 @@ function ProjectsTab() {
       </div>
 
       {deleteConfirm && (
-        <Dialog open onOpenChange={o => { if (!o) setDeleteConfirm(null) }}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-sm text-destructive">
-                <AlertTriangle className="w-4 h-4" /> Projekt löschen
-              </DialogTitle>
-            </DialogHeader>
-            <DialogDescription className="text-xs">
-              <strong>„{deleteConfirm.title}"</strong> mit {deleteConfirm.scene_count} Szenen und {deleteConfirm.member_count} Mitgliedern wird unwiderruflich gelöscht.
-            </DialogDescription>
-            <DialogFooter className="gap-2">
-              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setDeleteConfirm(null)}>Abbrechen</Button>
-              <Button variant="destructive" size="sm" className="h-8 text-xs" disabled={deleteMut.isPending}
-                onClick={() => deleteMut.mutate(deleteConfirm.id)}>
-                <Trash2 className="w-3.5 h-3.5 mr-1.5" />{deleteMut.isPending ? 'Löschen…' : 'Ja, löschen'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ProjektLoeschenDialog titel={deleteConfirm.title} laeuft={deleteMut.isPending} schliessen={() => setDeleteConfirm(null)}
+          loeschen={(titel) => deleteMut.mutate({ id: deleteConfirm.id, titel })} />
       )}
     </div>
   )

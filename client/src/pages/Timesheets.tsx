@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -186,10 +187,11 @@ function TimesheetRow({ ts, darf: schreibrecht, mitGeld, fahrzeitZaehlt, titel }
     mutationFn: async () => {
       const res = await fetch(`/api/timesheets/${ts.id}`, { method: 'DELETE', headers })
       if (!res.ok) throw new Error('Fehler')
+      meldePapierkorb(res)
     },
     onSuccess: () => {
       neuLaden()
-      toast({ title: 'Eintrag gelöscht' })
+      // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
     },
     onError: () => toast({ variant: 'destructive', title: 'Fehler beim Löschen' }),
   })
@@ -355,13 +357,13 @@ function TimesheetRow({ ts, darf: schreibrecht, mitGeld, fahrzeitZaehlt, titel }
         </Select>
       </td>
       <td className="px-4 py-3">
-        {/* Timesheets gehen nicht über den Papierkorb - endgültig, deshalb die Rückfrage */}
+        {/* In den Papierkorb, danach Rückgängig (AP D2) */}
         {darf && (
           <Button
             variant="ghost"
             size="sm"
             className="text-destructive/60 hover:text-destructive hover:bg-destructive/10 text-xs active:scale-[0.97]"
-            onClick={() => window.confirm(`Eintrag von ${ts.person_name} löschen? Das lässt sich nicht rückgängig machen.`) && deleteMutation.mutate()}
+            onClick={() => deleteMutation.mutate()}
             disabled={deleteMutation.isPending}
             aria-label={`Eintrag von ${ts.person_name} löschen`}
           >

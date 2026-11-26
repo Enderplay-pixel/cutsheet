@@ -306,7 +306,7 @@ router.get('/projects/:projectId/vertraege', requireAuth, requireMember, async (
     // Unterschriebene Exemplare aus der Ablage (AP A5): das neueste je Vertrag
     db.all(
       `SELECT DISTINCT ON (entity_id) entity_id, id, filename, created_at FROM project_files
-        WHERE project_id = ? AND entity_type = 'contract' AND kind = 'vertrag'
+        WHERE project_id = ? AND entity_type = 'contract' AND kind = 'vertrag' AND deleted_at IS NULL
         ORDER BY entity_id, created_at DESC`, [projectId]) as Promise<any[]>,
   ])
   const scanJeVertrag = new Map(scans.map((d) => [Number(d.entity_id), d]))

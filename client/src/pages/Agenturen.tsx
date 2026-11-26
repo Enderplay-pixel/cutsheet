@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -539,7 +540,7 @@ function AnfrageDialog({ pid, firmaId, id, schliessen }: {
           {bearbeitbar && (
             <Button
               variant="ghost"
-              onClick={() => { if (confirm('Diesen Anfrageentwurf mit allen Rollen löschen? Das lässt sich nicht rückgängig machen.')) loeschen.mutate() }}
+              onClick={() => { loeschen.mutate() }}
               className="text-destructive hover:text-destructive mr-auto"
             >
               <Trash2 className="w-4 h-4 mr-1.5" />
@@ -552,7 +553,7 @@ function AnfrageDialog({ pid, firmaId, id, schliessen }: {
               variant="outline"
               disabled={zurueckziehen.isPending}
               onClick={() => {
-                if (confirm('Anfrage zurückziehen? Der Link bei der Agentur gilt danach nicht mehr. Übernommene Vorschläge bleiben in der Besetzung.')) zurueckziehen.mutate()
+                void rueckfrage({ titel: 'Anfrage zurückziehen? Der Link bei der Agentur gilt danach nicht mehr. Übernommene Vorschläge bleiben in der Besetzung.', ja: 'Zurückziehen' }).then((ok) => { if (ok) zurueckziehen.mutate() })
               }}
             >
               Zurückziehen

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { erkenneZiel } from '../middleware/papierkorbWaechter'
+import fs from 'fs'
+import path from 'path'
+import { erkenneZiel, OHNE_PAPIERKORB } from '../middleware/papierkorbWaechter'
 import { BEOBACHTET, AUFBEWAHRUNG_TAGE } from '../lib/papierkorb'
 
 /**
@@ -24,7 +26,8 @@ describe('Was in den Papierkorb gehört', () => {
     // Testbericht SALZWIND: gelöschte Kinderkomparsin nicht im Papierkorb
     expect(erkenneZiel('/projects/3/extras/7')).toEqual({ tabelle: 'extras', id: 7 })
     expect(erkenneZiel('/projects/3/vehicles/2')).toEqual({ tabelle: 'vehicles', id: 2 })
-    expect(erkenneZiel('/projects/3/casting-anfragen/2')).toBeNull()
+    // Seit AP D2 auch Casting-Anfragen
+    expect(erkenneZiel('/projects/3/casting-anfragen/2')).toEqual({ tabelle: 'casting_requests', id: 2 })
     expect(erkenneZiel('/projects/abc/extras/7')).toBeNull()
   })
 
@@ -32,7 +35,44 @@ describe('Was in den Papierkorb gehört', () => {
     // Eine Rolle aus einer Szene nehmen ist eine Änderung, kein Verlust.
     expect(erkenneZiel('/scenes/4/characters/7')).toBeNull()
     expect(erkenneZiel('/scenes/4/inventory/7')).toBeNull()
-    expect(erkenneZiel('/projects/1/email/groups/2')).toBeNull()
+    expect(erkenneZiel('/shoot-days/4/scenes/7')).toBeNull()
+    expect(erkenneZiel('/call-sheets/4/entries/7')).toBeNull()
+  })
+
+  it('erkennt, was bis AP D2 am Papierkorb vorbei gelöscht wurde', () => {
+    expect(erkenneZiel('/events/3')).toEqual({ tabelle: 'project_events', id: 3 })
+    expect(erkenneZiel('/expenses/3')).toEqual({ tabelle: 'expenses', id: 3 })
+    expect(erkenneZiel('/blackout-dates/3')).toEqual({ tabelle: 'cast_blackout_dates', id: 3 })
+    expect(erkenneZiel('/moodboard/3')).toEqual({ tabelle: 'moodboard_items', id: 3 })
+    expect(erkenneZiel('/timesheets/3')).toEqual({ tabelle: 'timesheets', id: 3 })
+    expect(erkenneZiel('/camera-takes/3')).toEqual({ tabelle: 'camera_takes', id: 3 })
+    expect(erkenneZiel('/projects/1/music-cues/3')).toEqual({ tabelle: 'music_cues', id: 3 })
+    expect(erkenneZiel('/projects/1/reisen/3')).toEqual({ tabelle: 'trips', id: 3 })
+    // Zweiteilige Namen
+    expect(erkenneZiel('/creator/videos/3')).toEqual({ tabelle: 'creator_videos', id: 3 })
+    expect(erkenneZiel('/projects/1/email/groups/2')).toEqual({ tabelle: 'email_groups', id: 2 })
+    expect(erkenneZiel('/projects/1/email/outbox/2')).toBeNull()
+    expect(erkenneZiel('/creator/unbekannt/3')).toBeNull()
+  })
+
+  /**
+   * Keine Löschroute wird vergessen (AP D2): Jede `router.delete` in
+   * `routes/` geht über den Papierkorb oder steht mit Grund in
+   * `OHNE_PAPIERKORB`. Vorher fand der Testbericht SALZWIND über zwanzig
+   * Arten von Einträgen, die nach einem Klick weg waren.
+   */
+  it('kennt zu jeder Löschroute den Papierkorb oder einen Grund dagegen', () => {
+    const ordner = path.join(__dirname, '..', 'routes')
+    const routen: string[] = []
+    for (const datei of fs.readdirSync(ordner).filter((d) => d.endsWith('.ts'))) {
+      const text = fs.readFileSync(path.join(ordner, datei), 'utf8')
+      for (const m of text.matchAll(/router\.delete\(\s*'([^']+)'/g)) routen.push(m[1])
+    }
+    expect(routen.length).toBeGreaterThan(70)
+    const offen = routen.filter((r) => !OHNE_PAPIERKORB[r] && !erkenneZiel(r.replace(/:[A-Za-z]+/g, '7')))
+    expect(offen).toEqual([])
+    // Und keine Ausnahme für eine Route, die es nicht mehr gibt
+    expect(Object.keys(OHNE_PAPIERKORB).filter((r) => !routen.includes(r))).toEqual([])
   })
 
   it('lässt alles in Ruhe, was nicht in der Liste steht', () => {

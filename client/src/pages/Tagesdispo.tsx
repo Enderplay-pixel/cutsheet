@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useAutosave, erstAllesSpeichern } from '@/lib/speicherstand'
 import { FahrdispoBlock } from '@/components/dispo/FahrdispoBlock'
 import { fahrT } from '@/lib/texte/Fahrdispo'
@@ -374,9 +375,9 @@ function AbteilungenBlock({ callSheet, notizen, setzen, darf }: { callSheet: any
   const liste = leseAbteilungen(notizen)
   const aktuell = (k: string) => liste.find(([x]) => x === k)?.[1] ?? ''
   const abteilungen = Object.keys(vorschlag)
-  const uebernehmen = (welche: string[]) => {
+  const uebernehmen = async (welche: string[]) => {
     const eigene = welche.filter((k) => aktuell(k) && aktuell(k) !== vorschlag[k])
-    if (eigene.length && !window.confirm(tt(KT.ersetzenFrage).replace('{abteilungen}', eigene.join(', ')))) return
+    if (eigene.length && !(await rueckfrage({ titel: tt(KT.ersetzenFrage).replace('{abteilungen}', eigene.join(', ')) }))) return
     const neu = leseAbteilungen(notizen)
     for (const k of welche) {
       const da = neu.find(([x]) => x === k)

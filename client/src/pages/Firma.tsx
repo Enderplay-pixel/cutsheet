@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -358,7 +359,7 @@ function Adressbuch({ firmaId, projekte }: { firmaId: number; projekte: any[] })
                   {/* Archivierte Einträge lassen sich hier nicht zurückholen - deshalb fragen */}
                   <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
                     aria-label={`${kontakt.name} archivieren`}
-                    onClick={() => { if (confirm(`${kontakt.name} aus dem Adressbuch nehmen? Wer schon in einem Projekt steht, bleibt dort.`)) archivieren.mutate(kontakt.id) }}>
+                    onClick={() => { void rueckfrage({ titel: `${kontakt.name} aus dem Adressbuch nehmen? Wer schon in einem Projekt steht, bleibt dort.` }).then((ok) => { if (ok) archivieren.mutate(kontakt.id) }) }}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </div>
@@ -519,7 +520,7 @@ function Gagensaetze({ firmaId, saetze, darfVerwalten }: { firmaId: number; saet
               {darfVerwalten && (
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
                   aria-label={`Satz ${satz.role} löschen`}
-                  onClick={() => { if (confirm(`Satz „${satz.role}“ löschen?`)) loeschen.mutate(satz.id) }}>
+                  onClick={() => { void rueckfrage({ titel: `Satz „${satz.role}“ löschen?`, ja: 'Löschen' }).then((ok) => { if (ok) loeschen.mutate(satz.id) }) }}>
                   <Trash2 className="w-3.5 h-3.5" />
                 </Button>
               )}
@@ -598,7 +599,7 @@ function Mitglieder({ firmaId, mitglieder, istInhaber }: { firmaId: number; mitg
               {istInhaber && (
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
                   aria-label={`${person.name || person.email} entfernen`}
-                  onClick={() => { if (confirm(`${person.name || person.email} aus der Firma entfernen? Adressbuch und Sätze sind danach nicht mehr sichtbar.`)) entfernen.mutate(person.id) }}>
+                  onClick={() => { void rueckfrage({ titel: `${person.name || person.email} aus der Firma entfernen? Adressbuch und Sätze sind danach nicht mehr sichtbar.`, ja: 'Entfernen' }).then((ok) => { if (ok) entfernen.mutate(person.id) }) }}>
                   <Trash2 className="w-3.5 h-3.5" />
                 </Button>
               )}
@@ -779,7 +780,7 @@ function Firmenvorlagen({ firmaId, darfVerwalten }: { firmaId: number; darfVerwa
                   </Button>
                   <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
                     aria-label={`Vorlage ${vorlage.name} löschen`}
-                    onClick={() => { if (confirm(`Vorlage „${vorlage.name}“ löschen? Projekte, die sie schon kopiert haben, behalten ihre Fassung.`)) loeschen.mutate(vorlage.id) }}>
+                    onClick={() => { void rueckfrage({ titel: `Vorlage „${vorlage.name}“ löschen? Projekte, die sie schon kopiert haben, behalten ihre Fassung.`, ja: 'Löschen' }).then((ok) => { if (ok) loeschen.mutate(vorlage.id) }) }}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </>

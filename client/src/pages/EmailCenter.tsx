@@ -494,7 +494,7 @@ function VorlagenBereich({ pid, vorlagen, darfSchreiben }: { pid: number; vorlag
                   </Button>
                   <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
                     aria-label={tt(ec.loeschenVon).replace('{name}', v.name)}
-                    onClick={() => { if (confirm(tt(ec.loeschenFrage).replace('{name}', v.name))) loeschen.mutate(v.id) }}>
+                    onClick={() => { loeschen.mutate(v.id) }}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </>
@@ -601,7 +601,7 @@ function VerteilerBereich({ pid, verteiler, crew, darfSchreiben }: { pid: number
               {darfSchreiben && (
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
                   aria-label={tt(ec.loeschenVon).replace('{name}', v.name)}
-                  onClick={() => { if (confirm(tt(ec.loeschenFrage).replace('{name}', v.name))) loeschen.mutate(v.id) }}>
+                  onClick={() => { loeschen.mutate(v.id) }}>
                   <Trash2 className="w-3.5 h-3.5" />
                 </Button>
               )}

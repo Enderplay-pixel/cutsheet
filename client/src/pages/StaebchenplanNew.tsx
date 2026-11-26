@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
+import { folgenDesTags } from '@/lib/loeschen'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { achtelLesen } from '@/lib/seiten'
 import { teilenT } from '@/lib/texte/Teilen'
 import { zeitText } from '@/lib/vorstopp'
@@ -842,7 +844,7 @@ export function Component() {
     }
     // Ein Reservetag zählt für niemanden. Nicht still umstellen (AP A1).
     if (tag?.status === 'Reserve') {
-      if (!confirm(tt(drehplanT.reserveZiel).replace('{n}', tagNummer(tag)))) return
+      if (!(await rueckfrage({ titel: tt(drehplanT.reserveZiel).replace('{n}', tagNummer(tag)) }))) return
       try {
         await api.drehplan.updateDay(tag.id, { status: 'Geplant' })
       } catch (e: any) {
@@ -953,7 +955,7 @@ export function Component() {
       } catch (e) {
         // Der nächste Arbeitstag ist belegt: erst fragen, dann die Folgetage verschieben
         if (!(e instanceof ApiFehler) || e.status !== 409 || !e.daten?.verschiebbar) throw e
-        if (!confirm(e.message)) return
+        if (!(await rueckfrage({ titel: e.message }))) return
         neu = await api.drehplan.tagesgrenzeEinfuegen(pid, id, true)
       }
       toast({ title: tt(T.grenzeEingefuegt).replace('{datum}', formatDate(neu.date)) })
@@ -971,7 +973,7 @@ export function Component() {
         await api.drehplan.tauschen(pid, a.id, b.id)
       } catch (e) {
         if (!(e instanceof ApiFehler) || e.status !== 409) throw e
-        if (!confirm(e.message)) return
+        if (!(await rueckfrage({ titel: e.message }))) return
         await api.drehplan.tauschen(pid, a.id, b.id, true)
       }
       toast({ title: tt(teilenT.getauscht).replace('{a}', tagNummer(a)).replace('{b}', tagNummer(b)) })
@@ -991,7 +993,11 @@ export function Component() {
       } catch (e) {
         // Dispo, Tagesbericht oder Check-ins gehen mit: dieselbe Rückfrage wie beim Löschen eines Drehtags
         if (!(e instanceof ApiFehler) || e.status !== 409 || !e.daten?.folgen) throw e
-        if (!confirm(tt(shootDayColumnT.loeschenFrage).replace('{n}', String(e.daten.tag)))) return
+        if (!(await rueckfrage({
+          titel: tt(shootDayColumnT.loeschenFrage).replace('{n}', String(e.daten.tag)),
+          folgen: folgenDesTags(e.daten.folgen, tt),
+          gefaehrlich: true,
+        }))) return
         await api.drehplan.tagesgrenzeEntfernen(pid, tag.id, true)
       }
       toast({ title: tt(T.grenzeEntfernt).replace('{m}', tagNummer(folgender)).replace('{n}', tagNummer(tag)) })

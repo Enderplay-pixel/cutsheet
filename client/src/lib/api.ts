@@ -54,6 +54,24 @@ export class ApiFehler extends Error {
   }
 }
 
+/** Was nach einem Löschen mit Papierkorb gemeldet wird (AP D2). */
+export type PapierkorbMeldung = { id: number; projektId: number; titel: string; art: string }
+let papierkorbMelder: ((m: PapierkorbMeldung) => void) | null = null
+/** Setzt `PapierkorbMelder` in lib/loeschen.tsx - so hängt api.ts nicht an der Oberfläche. */
+export function setzePapierkorbMelder(melder: typeof papierkorbMelder) { papierkorbMelder = melder }
+
+/**
+ * Kopf `X-Papierkorb-Id` einer Löschantwort lesen und melden. Auch für die
+ * Seiten mit eigenem fetch (Moodboard, Stundenzettel, Kontinuität, ...).
+ */
+export function meldePapierkorb(res: Response) {
+  const id = Number(res.headers.get('X-Papierkorb-Id'))
+  const projektId = Number(res.headers.get('X-Papierkorb-Projekt'))
+  if (!papierkorbMelder || !(id > 0) || !(projektId > 0)) return
+  const lies = (k: string) => { try { return decodeURIComponent(res.headers.get(k) ?? '') } catch { return '' } }
+  papierkorbMelder({ id, projektId, titel: lies('X-Papierkorb-Titel'), art: lies('X-Papierkorb-Art') })
+}
+
 async function req<T>(path: string, options?: RequestInit): Promise<T> {
   const token = localStorage.getItem('token')
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -70,6 +88,7 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> {
   })
   const { data, error } = await antwortLesen(res)
   if (error) throw new ApiFehler(error, res.status, data)
+  if (options?.method === 'DELETE') meldePapierkorb(res)
   return data
 }
 
@@ -106,7 +125,8 @@ export const api = {
     get: (id: number) => req<any>(`/projects/${id}`),
     create: (data: any) => req<any>('/projects', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: number, data: any) => req<any>(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    delete: (id: number) => req<any>(`/projects/${id}`, { method: 'DELETE' }),
+    // Nur mit getipptem Titel (AP D2) - der Server prüft ihn
+    delete: (id: number, titel: string) => req<any>(`/projects/${id}`, { method: 'DELETE', body: JSON.stringify({ titel }) }),
     duplicate: (id: number) => req<any>(`/projects/${id}/duplicate`, { method: 'POST' }),
     stats: (id: number) => req<any>(`/projects/${id}/stats`),
     updateSettings: (id: number, data: any) => req<any>(`/projects/${id}/settings`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -266,7 +286,8 @@ export const api = {
     createDay: (projectId: number, data: any) => req<any>(`/projects/${projectId}/shoot-days`, { method: 'POST', body: JSON.stringify(data) }),
     createDaysBatch: (projectId: number, dates: string[], unitId?: number) => req<any[]>(`/projects/${projectId}/shoot-days/batch`, { method: 'POST', body: JSON.stringify({ dates, ...(unitId ? { unit_id: unitId } : {}) }) }),
     updateDay: (id: number, data: any) => req<any>(`/shoot-days/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-    deleteDay: (id: number) => req<any>(`/shoot-days/${id}`, { method: 'DELETE' }),
+    // Mit Dispo, Tagesbericht oder Check-ins erst nach Rückfrage: 409 mit `folgen` (AP D2)
+    deleteDay: (id: number, bestaetigt = false) => req<any>(`/shoot-days/${id}${bestaetigt ? '?bestaetigt=1' : ''}`, { method: 'DELETE' }),
     addScene: (dayId: number, data: any) => req<any>(`/shoot-days/${dayId}/scenes`, { method: 'POST', body: JSON.stringify(data) }),
     removeScene: (dayId: number, sceneId: number) => req<any>(`/shoot-days/${dayId}/scenes/${sceneId}`, { method: 'DELETE' }),
     reorderScenes: (dayId: number, order: any[]) => req<any>(`/shoot-days/${dayId}/scenes/reorder`, { method: 'PUT', body: JSON.stringify({ order }) }),
@@ -1332,7 +1353,8 @@ export const api = {
   // ─── Public Dispo (Token-basiert, kein Auth-Header nötig) ──────────────────
   publicDispo: {
     get: (token: string) => req<any>(`/cse/t/${token}`),
-    confirm: (token: string) => req<any>(`/cse/t/${token}/confirm`, { method: 'POST' }),
+    // Heißt nicht wie der Browser-Dialog: Die Person bestätigt ihre Dispo (AP D2)
+    bestaetigen: (token: string) => req<any>(`/cse/t/${token}/confirm`, { method: 'POST' }),
     claim: (token: string, data: { password: string; name?: string }) =>
       req<{ token: string; user: any; project_id: number }>(`/cse/t/${token}/claim`, { method: 'POST', body: JSON.stringify(data) }),
     beitreten: (token: string) => req<{ project_id: number }>(`/cse/t/${token}/beitreten`, { method: 'POST' }),

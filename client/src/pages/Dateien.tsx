@@ -57,7 +57,7 @@ export function Component() {
     mutationFn: (id: number) => api.dateien.loeschen(pid, id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dateien', pid] })
-      toast({ title: tt(T.geloescht) })
+      // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
     },
     onError: (f: any) => toast({ title: tt(T.nichtGeloescht), description: f.message, variant: 'destructive' }),
   })

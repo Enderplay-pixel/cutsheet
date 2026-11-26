@@ -320,12 +320,17 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
   const user = (req as any).user
   const projectId = Number(req.params.id)
 
-  if (user.role !== 'admin') {
-    const project = await db.get('SELECT owner_id FROM projects WHERE id = ?', [projectId]) as any
-    if (!project) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
-    if (project.owner_id !== user.id) {
-      return res.status(403).json({ data: null, error: 'Nur der Projektinhaber kann das Projekt löschen' })
-    }
+  const project = await db.get('SELECT owner_id, title FROM projects WHERE id = ?', [projectId]) as any
+  if (!project) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
+  if (user.role !== 'admin' && project.owner_id !== user.id) {
+    return res.status(403).json({ data: null, error: 'Nur der Projektinhaber kann das Projekt löschen' })
+  }
+  // Nur mit getipptem Titel (AP D2): Ein Projekt löschen nimmt alles mit, und
+  // es gibt keinen Papierkorb dafür. Ohne Groß- und Kleinschreibung, ohne
+  // Leerraum am Rand.
+  const gleich = (t: unknown) => String(t ?? '').trim().toLocaleLowerCase('de')
+  if (!req.body?.titel || gleich(req.body.titel) !== gleich(project.title)) {
+    return res.status(400).json({ data: null, error: 'Zum Löschen den Titel des Projekts eintippen' })
   }
 
   await db.run('DELETE FROM projects WHERE id = ?', [projectId])

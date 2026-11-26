@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { verfolge } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -352,7 +353,7 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
                 size="sm"
                 disabled={festschreiben.isPending}
                 onClick={() => {
-                  if (confirm(tt(angeboteT.festschreibenFrage))) festschreiben.mutate()
+                  void rueckfrage({ titel: tt(angeboteT.festschreibenFrage) }).then((ok) => { if (ok) festschreiben.mutate() })
                 }}
               >
                 <Lock className="w-4 h-4 mr-1.5" />
@@ -599,7 +600,7 @@ function AngebotBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => { if (confirm(tt(angeboteT.entwurfLoeschenFrage))) loeschen.mutate() }}
+          onClick={() => { void rueckfrage({ titel: tt(angeboteT.entwurfLoeschenFrage) }).then((ok) => { if (ok) loeschen.mutate() }) }}
           className="text-destructive hover:text-destructive"
         >
           <Trash2 className="w-4 h-4 mr-1.5" />

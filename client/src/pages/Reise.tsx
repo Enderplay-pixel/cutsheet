@@ -552,7 +552,7 @@ function ReiseDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
           {darfSchreiben && (
             <Button
               variant="ghost"
-              onClick={() => { if (confirm(`Reise von ${reise.person_name} löschen? Das lässt sich nicht rückgängig machen.`)) loeschen.mutate() }}
+              onClick={() => { loeschen.mutate() }}
               className="text-destructive hover:text-destructive mr-auto"
             >
               <Trash2 className="w-4 h-4 mr-1.5" />
@@ -626,7 +626,7 @@ function Unterkuenfte({ pid }: { pid: number }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => { if (confirm(`Unterkunft „${h.name}“ entfernen? Das lässt sich nicht rückgängig machen.`)) loeschen.mutate(h.id) }}
+                    onClick={() => { loeschen.mutate(h.id) }}
                     aria-label={`Unterkunft „${h.name}“ entfernen`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />

@@ -70,7 +70,7 @@ function ExtraRow({ extra, pid, tage, onEdit }: { extra: Extra; pid: number; tag
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['extras', pid] })
       queryClient.invalidateQueries({ queryKey: ['call-sheet'] })
-      toast({ title: tt(k.geloescht), description: tt(k.imPapierkorb) })
+      // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
     },
     onError: () => toast({ variant: 'destructive', title: tt(k.fehlerLoeschen) }),
   })

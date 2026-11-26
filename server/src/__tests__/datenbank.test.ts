@@ -1309,13 +1309,13 @@ describe('Papierkorb', () => {
 
   it('sichert nichts, was nicht beobachtet wird', async () => {
     const vorher = await db.get('SELECT COUNT(*) AS c FROM deleted_items')
-    expect(await papierkorb.inDenPapierkorb('invoices', 1, {})).toBe(false)
+    expect(await papierkorb.inDenPapierkorb('invoices', 1, {})).toBeNull()
     const nachher = await db.get('SELECT COUNT(*) AS c FROM deleted_items')
     expect(Number(nachher.c)).toBe(Number(vorher.c))
   })
 
   it('meldet ehrlich, wenn es nichts zu sichern gibt', async () => {
-    expect(await papierkorb.inDenPapierkorb('scenes', 999999, {})).toBe(false)
+    expect(await papierkorb.inDenPapierkorb('scenes', 999999, {})).toBeNull()
   })
 })
 
@@ -4832,6 +4832,128 @@ describe('Dispo: Zeiten je Darsteller, Fahrdispo, alle Zeiten verschieben (AP E7
     await sende(`/api/call-sheets/${dispo.id}/entries`, { entries: [{ id, notes: 'Brille mitbringen' }] }, 'PUT')
     const eintrag = (await hole(`/api/shoot-days/${tag.id}/call-sheet`, tokenInhaber)).daten.entries[0]
     expect(eintrag).toMatchObject({ call_time: 390, pickup_location: 'Hotel Friesenhof', notes: 'Brille mitbringen' })
+  })
+})
+
+describe('Ein Löschmodell: alles in den Papierkorb, Projekt nur mit Titel (AP D2)', () => {
+  // Eigener Server mit dem Wächter davor, wie in index.ts
+  let wbasis = ''
+  let wserver: http.Server
+  let p = 0
+  beforeAll(async () => {
+    const { optionalAuth } = await import('../middleware/auth')
+    const { projectWriteGuard } = await import('../middleware/projectAuth')
+    const { papierkorbWaechter } = await import('../middleware/papierkorbWaechter')
+    const router = await Promise.all(
+      ['calendar', 'expenses', 'blackoutDates', 'moodboard', 'timesheets', 'musicCues', 'emailRoutes', 'cameraReports', 'dateien', 'units', 'papierkorb']
+        .map(async (name) => (await import(`../routes/${name}`)).default))
+    const wapp = express()
+    wapp.use(express.json())
+    wapp.use(optionalAuth)
+    wapp.use('/api', projectWriteGuard)
+    wapp.use('/api', papierkorbWaechter)
+    wapp.use('/api', ...router)
+    await new Promise<void>((fertig) => { wserver = wapp.listen(0, () => { wbasis = `http://127.0.0.1:${(wserver.address() as any).port}`; fertig() }) })
+    p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Löschen D2', nutzerId])).id
+  })
+  afterAll(() => wserver?.close())
+
+  const anfrage = async (pfad: string, methode = 'GET', koerper?: any) => {
+    const r = await fetch(`${wbasis}${pfad}`, {
+      method: methode, body: koerper ? JSON.stringify(koerper) : undefined,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenInhaber}` },
+    })
+    const rumpf: any = await r.json().catch(() => null)
+    return { status: r.status, daten: rumpf?.data, fehler: rumpf?.error, kopf: (k: string) => r.headers.get(k) }
+  }
+  /** Löschen über die Route, Kopf lesen, zurückholen, nachsehen: dieselbe Kennung ist wieder da. */
+  const rundgang = async (tabelle: string, id: number, pfad: string, art: string) => {
+    const weg = await anfrage(pfad, 'DELETE')
+    expect(weg.status, pfad).toBeLessThan(300)
+    expect(await db.get(`SELECT id FROM ${tabelle} WHERE id = ?`, [id]), pfad).toBeUndefined()
+    const eintrag = Number(weg.kopf('X-Papierkorb-Id'))
+    expect(eintrag, pfad).toBeGreaterThan(0)
+    expect(weg.kopf('X-Papierkorb-Projekt')).toBe(String(p))
+    expect(decodeURIComponent(weg.kopf('X-Papierkorb-Art') ?? '')).toBe(art)
+    const zurueck = await anfrage(`/api/projects/${p}/papierkorb/${eintrag}/wiederherstellen`, 'POST')
+    expect(zurueck.status, pfad).toBe(200)
+    expect(await db.get(`SELECT id FROM ${tabelle} WHERE id = ?`, [id]), pfad).toBeTruthy()
+  }
+
+  it('Termin, Beleg, Sperrtag, Moodboard-Karte und Stundenzettel: gelöscht, mit Kennung im Kopf, zurückgeholt', async () => {
+    const tag = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-12-02')", [p])).id
+    const ch = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Elke')", [p])).id
+    const darsteller = (await db.run('INSERT INTO "cast" (project_id, character_id, actor_name) VALUES (?, ?, ?)', [p, ch, 'Anna Berg'])).id
+    const termin = (await db.run("INSERT INTO project_events (project_id, title) VALUES (?, 'Leseprobe')", [p])).id
+    const beleg = (await db.run("INSERT INTO expenses (project_id, description, amount_cents) VALUES (?, 'Taxi', 2500)", [p])).id
+    const sperrtag = (await db.run("INSERT INTO cast_blackout_dates (project_id, cast_id, start_date, end_date) VALUES (?, ?, '2027-12-05', '2027-12-06')", [p, darsteller])).id
+    const karte = (await db.run("INSERT INTO moodboard_items (project_id, title) VALUES (?, 'Licht am Deich')", [p])).id
+    const zettel = (await db.run("INSERT INTO timesheets (project_id, shoot_day_id, person_type, person_id) VALUES (?, ?, 'cast', ?)", [p, tag, darsteller])).id
+    await rundgang('project_events', termin, `/api/events/${termin}`, 'Termin')
+    await rundgang('expenses', beleg, `/api/expenses/${beleg}`, 'Beleg')
+    await rundgang('cast_blackout_dates', sperrtag, `/api/blackout-dates/${sperrtag}`, 'Sperrtag')
+    await rundgang('moodboard_items', karte, `/api/moodboard/${karte}`, 'Moodboard-Karte')
+    await rundgang('timesheets', zettel, `/api/timesheets/${zettel}`, 'Stundenzettel')
+  })
+
+  it('unter dem Projekt, mit zweiteiligem Namen und über die Elternzeile: Musik-Cue, Verteiler, Take', async () => {
+    const cue = (await db.run("INSERT INTO music_cues (project_id, title) VALUES (?, 'Lied')", [p])).id
+    await rundgang('music_cues', cue, `/api/projects/${p}/music-cues/${cue}`, 'Musik-Cue')
+    const gruppe = (await db.run("INSERT INTO email_groups (project_id, name) VALUES (?, 'Kamera')", [p])).id
+    await rundgang('email_groups', gruppe, `/api/projects/${p}/email/groups/${gruppe}`, 'Verteiler')
+    // Ein Take hat kein eigenes Projekt: über Kamerabericht und Drehtag
+    const tag = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 2, '2027-12-03')", [p])).id
+    const bericht = (await db.run("INSERT INTO camera_reports (shoot_day_id, camera) VALUES (?, 'A')", [tag])).id
+    const take = (await db.run('INSERT INTO camera_takes (camera_report_id, take_number) VALUES (?, 3)', [bericht])).id
+    await rundgang('camera_takes', take, `/api/camera-takes/${take}`, 'Take')
+  })
+
+  it('eine Datei der Ablage wird nur markiert: weg aus der Liste, zurückgeholt mit Inhalt', async () => {
+    const datei = (await db.run(
+      "INSERT INTO project_files (project_id, kind, filename, mime, bytes, content) VALUES (?, 'sonstiges', 'plan.txt', 'text/plain', 5, ?)",
+      [p, Buffer.from('Hallo')])).id
+    const weg = await anfrage(`/api/projects/${p}/dateien/${datei}`, 'DELETE')
+    expect(weg.status).toBe(200)
+    const eintrag = Number(weg.kopf('X-Papierkorb-Id'))
+    expect(eintrag).toBeGreaterThan(0)
+    expect((await anfrage(`/api/projects/${p}/dateien`)).daten.dateien.some((d: any) => d.id === datei)).toBe(false)
+    expect((await anfrage(`/api/projects/${p}/dateien/${datei}/inhalt`)).status).toBe(404)
+    expect((await anfrage(`/api/projects/${p}/papierkorb/${eintrag}/wiederherstellen`, 'POST')).status).toBe(200)
+    const inhalt = await fetch(`${wbasis}/api/projects/${p}/dateien/${datei}/inhalt`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })
+    expect(await inhalt.text()).toBe('Hallo')
+  })
+
+  it('was die Route ablehnt, liegt nicht im Papierkorb (Unit mit Drehtagen ohne Bestätigung)', async () => {
+    const unit = (await db.run("INSERT INTO units (project_id, name, is_main) VALUES (?, '2. Unit', false)", [p])).id
+    await db.run("INSERT INTO shoot_days (project_id, day_number, date, unit_id) VALUES (?, 3, '2027-12-04', ?)", [p, unit])
+    const vorher = Number((await db.get("SELECT COUNT(*) AS c FROM deleted_items WHERE table_name = 'units' AND row_id = ?", [unit])).c)
+    expect((await anfrage(`/api/units/${unit}`, 'DELETE')).status).toBe(409)
+    // Der Eintrag wird nach der Antwort entfernt
+    await new Promise((r) => setTimeout(r, 100))
+    expect(Number((await db.get("SELECT COUNT(*) AS c FROM deleted_items WHERE table_name = 'units' AND row_id = ?", [unit])).c)).toBe(vorher)
+  })
+
+  it('ein Drehtag mit Dispo fragt vor dem Löschen und nennt die Folgen, ohne Dispo nicht', async () => {
+    const leer = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 4, '2027-12-06')", [p])).id
+    expect((await hole(`/api/shoot-days/${leer}`, tokenInhaber, { method: 'DELETE' })).status).toBe(200)
+    const tag = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 5, '2027-12-07')", [p])).id
+    await db.run('INSERT INTO call_sheets (shoot_day_id) VALUES (?)', [tag])
+    const frage = await hole(`/api/shoot-days/${tag}`, tokenInhaber, { method: 'DELETE' })
+    expect(frage.status).toBe(409)
+    expect(frage.daten.folgen).toEqual(['dispo'])
+    expect(await db.get('SELECT id FROM shoot_days WHERE id = ?', [tag])).toBeTruthy()
+    expect((await hole(`/api/shoot-days/${tag}?bestaetigt=1`, tokenInhaber, { method: 'DELETE' })).status).toBe(200)
+    expect(await db.get('SELECT id FROM shoot_days WHERE id = ?', [tag])).toBeUndefined()
+  })
+
+  it('ein Projekt löschen geht nur mit seinem Titel', async () => {
+    const q = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Salzwind', nutzerId])).id
+    expect((await hole(`/api/projects/${q}`, tokenInhaber, { method: 'DELETE' })).status).toBe(400)
+    const falsch = await hole(`/api/projects/${q}`, tokenInhaber, { method: 'DELETE', body: JSON.stringify({ titel: 'Salzwasser' }) })
+    expect(falsch).toMatchObject({ status: 400, fehler: 'Zum Löschen den Titel des Projekts eintippen' })
+    expect(await db.get('SELECT id FROM projects WHERE id = ?', [q])).toBeTruthy()
+    expect((await hole(`/api/projects/${q}`, tokenInhaber, { method: 'DELETE', body: JSON.stringify({ titel: '  salzwind ' }) })).status).toBe(200)
+    expect(await db.get('SELECT id FROM projects WHERE id = ?', [q])).toBeUndefined()
   })
 })
 

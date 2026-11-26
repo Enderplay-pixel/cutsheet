@@ -93,7 +93,7 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
       ) as Promise<any>,
       db.get(
         `SELECT COUNT(*) AS anzahl FROM contracts WHERE project_id = ? AND status = 'versendet'
-          AND NOT EXISTS (SELECT 1 FROM project_files f WHERE f.entity_type = 'contract' AND f.entity_id = contracts.id AND f.kind = 'vertrag')`,
+          AND NOT EXISTS (SELECT 1 FROM project_files f WHERE f.entity_type = 'contract' AND f.entity_id = contracts.id AND f.kind = 'vertrag' AND f.deleted_at IS NULL)`,
         [projectId]
       ) as Promise<any>,
       db.get(
@@ -118,7 +118,7 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
       ) as Promise<any>,
       db.get(
         `SELECT COUNT(*) AS anzahl FROM project_files
-          WHERE project_id = ? AND valid_until IS NOT NULL AND valid_until < ?`,
+          WHERE project_id = ? AND valid_until IS NOT NULL AND valid_until < ? AND deleted_at IS NULL`,
         [projectId, heute]
       ) as Promise<any>,
     ])
@@ -322,7 +322,7 @@ router.post('/projects/:projectId/abschluss', requireAuth, requireMember, async 
         [projectId]
       ) as Promise<any>,
       db.get(`SELECT COUNT(*) AS anzahl FROM contracts WHERE project_id = ? AND status = 'versendet'
-          AND NOT EXISTS (SELECT 1 FROM project_files f WHERE f.entity_type = 'contract' AND f.entity_id = contracts.id AND f.kind = 'vertrag')`,
+          AND NOT EXISTS (SELECT 1 FROM project_files f WHERE f.entity_type = 'contract' AND f.entity_id = contracts.id AND f.kind = 'vertrag' AND f.deleted_at IS NULL)`,
         [projectId]) as Promise<any>,
       db.get(
         `SELECT COUNT(*) AS anzahl FROM reviews

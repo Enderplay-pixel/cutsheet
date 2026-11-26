@@ -55,7 +55,6 @@ const euro = (c: any) => (c === '' || c == null ? '' : c / 100)
 // gewollten -5 wurden still +5, die Zeile kostete 100 Mio. € statt einer
 // Fehlermeldung.
 const leer = (...werte: any[]) => werte.some(w => w === '')
-const loeschenBestaetigt = (frage: string, name: string) => window.confirm(frage.replace('{name}', name))
 
 /** Ein Tag kurz: "02.03.26", ohne Jahr "02.03.". */
 function kurzDatum(iso: string, gs: string, mitJahr = true) {
@@ -721,7 +720,7 @@ function RegionenReiter({ pid, darf }: { pid: number; darf: boolean }) {
                 className="h-7 w-32 text-xs border-0 bg-transparent focus-visible:ring-1" />
               {darf && (
                 <button type="button" aria-label={tt(R.loeschen).replace('{name}', r.name)} className="text-muted-foreground hover:text-destructive"
-                  onClick={() => { if (window.confirm(tt(R.loeschenFrage).replace('{name}', r.name))) loeschen.mutate(r.id) }}>
+                  onClick={() => { loeschen.mutate(r.id) }}>
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -1003,12 +1002,10 @@ function BudgetSeite() {
   const ausKalk: any[] = finStand?.aus_kalkulation ?? []
   const finTotal = [...(finEntries || []), ...ausKalk].reduce((sum: number, e: any) => sum + (Number(e.amount_cents) || 0), 0)
 
-  // Positionen landen im Papierkorb (papierkorbWaechter, `budget-lines`) und
-  // gehen ohne Rückfrage. Finanzierungsposten löscht der Server endgültig.
+  // Positionen und Finanzierungsposten landen im Papierkorb (papierkorbWaechter)
+  // und gehen ohne Rückfrage, danach Rückgängig (AP D2)
   const positionLoeschen = (line: any) => deleteLine.mutate(line.id)
-  const postenLoeschen = (e: any) => {
-    if (loeschenBestaetigt(tt(T.loeschenFrage), e.source || tt(T.geldgeber))) deleteFinEntry.mutate(e.id)
-  }
+  const postenLoeschen = (e: any) => deleteFinEntry.mutate(e.id)
 
   // Kosten aus Besetzung, Stab, Equipment und Versicherungen holen.
   // Erst zeigen, was passieren wuerde - eine Kalkulation, die sich unter der

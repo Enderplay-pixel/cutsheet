@@ -1,5 +1,8 @@
 import { useState, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
+import { folgenDesTags } from '@/lib/loeschen'
+import { loeschT } from '@/lib/texte/Loeschen'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { teileJeSzene } from '@/lib/boardZeilen'
 import { teilenT } from '@/lib/texte/Teilen'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -9,7 +12,7 @@ import {
 } from '@dnd-kit/core'
 import { zielUnterDemZeiger } from '@/lib/zielUnterDemZeiger'
 import { arrayMove } from '@dnd-kit/sortable'
-import { api } from '@/lib/api'
+import { api, ApiFehler } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ShootDayColumn } from '@/components/drehplan/ShootDayColumn'
 import { ScenePool } from '@/components/drehplan/ScenePool'
@@ -189,8 +192,24 @@ export function Component() {
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
 
+  // Ohne Dispo, Tagesbericht und Check-ins geht ein Drehtag ohne Frage in den
+  // Papierkorb; mit ihnen fragt der Server zurück (409) und nennt die Folgen (AP D2)
   const deleteDayMutation = useMutation({
-    mutationFn: (dayId: number) => api.drehplan.deleteDay(dayId),
+    mutationFn: async (dayId: number) => {
+      try {
+        return await api.drehplan.deleteDay(dayId)
+      } catch (e) {
+        if (!(e instanceof ApiFehler) || e.status !== 409 || !e.daten?.folgen) throw e
+        const ja = await rueckfrage({
+          titel: tt(loeschT.tagLoeschenTitel).replace('{n}', String(e.daten.tag)),
+          text: tt(loeschT.tagLoeschenText),
+          folgen: folgenDesTags(e.daten.folgen, tt),
+          ja: tt(loeschT.tagLoeschen),
+          gefaehrlich: true,
+        })
+        return ja ? api.drehplan.deleteDay(dayId, true) : null
+      }
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] }),
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
@@ -329,7 +348,7 @@ export function Component() {
     // sich Drehtage, DOOD und Kalkulation ohne Ansage (Plan AP A1).
     const zielTag = toDayId ? (shootDays || []).find((d: any) => d.id === toDayId) : null
     if (zielTag?.status === 'Reserve') {
-      if (!confirm(tt(T.reserveZiel).replace('{n}', tagNummer(zielTag)))) return
+      if (!(await rueckfrage({ titel: tt(T.reserveZiel).replace('{n}', tagNummer(zielTag)) }))) return
       await statusMutation.mutateAsync({ dayId: zielTag.id, status: 'Geplant' })
     }
 
@@ -460,7 +479,7 @@ export function Component() {
                   <span className="font-medium">{v.name}</span>
                   <span className="text-xs text-muted-foreground">{new Date(v.created_at).toLocaleDateString(gebietsschema)}</span>
                   <button
-                    onClick={() => { if (confirm(tt(T.wiederherstellenFrage).replace('{name}', v.name))) restoreMutation.mutate(v.id) }}
+                    onClick={() => { void rueckfrage({ titel: tt(T.wiederherstellenFrage).replace('{name}', v.name) }).then((ok) => { if (ok) restoreMutation.mutate(v.id) }) }}
                     className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
                     title={tt(T.wiederherstellen)}
                   >

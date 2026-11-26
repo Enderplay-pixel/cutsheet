@@ -165,7 +165,7 @@ function CueRow({ cue, pid, onEdit }: { cue: MusicCue; pid: number; onEdit: (c: 
     mutationFn: () => api.musicCues.delete(pid, cue.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['musicCues', pid] })
-      toast({ title: tt(musiklisteT.geloescht) })
+      // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
     },
     onError: () => toast({ variant: 'destructive', title: tt(musiklisteT.fehlerLoeschen) }),
   })

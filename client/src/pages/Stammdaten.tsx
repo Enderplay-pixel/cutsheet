@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -123,8 +124,8 @@ function InviteSection({ pid }: { pid: number }) {
   })
   // Entfernen ging bisher mit einem Klick auf ein blasses Mülleimer-Symbol,
   // ohne Rückfrage - wer danach wieder rein soll, braucht eine neue Einladung.
-  const mitgliedEntfernen = (m: any) => {
-    if (!window.confirm(tt(masterT.entfernenFrage).replace('{name}', m.name || m.email))) return
+  const mitgliedEntfernen = async (m: any) => {
+    if (!(await rueckfrage({ titel: tt(masterT.entfernenFrage).replace('{name}', m.name || m.email), gefaehrlich: true }))) return
     removeMemberMutation.mutate(m.user_id)
   }
 

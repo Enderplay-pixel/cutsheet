@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +22,8 @@ async function req<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, { headers: { ...headers, ...options?.headers }, ...options })
   const json = await res.json()
   if (!res.ok) throw new Error(json.error || 'Fehler')
+  // Rückgängig nach dem Löschen (AP D2)
+  if (options?.method === 'DELETE') meldePapierkorb(res)
   return json.data
 }
 
@@ -117,7 +120,7 @@ export function Component() {
   // Ein Sperrtag kann eine Absprache sein, die ein anderer getroffen hat -
   // nicht auf einen Klick löschen
   const loeschen = (b: any, name: string) => {
-    if (confirm(`Sperrtag von ${name} (${formatDate(b.start_date)} - ${formatDate(b.end_date)}) löschen?`)) deleteMutation.mutate(b.id)
+    deleteMutation.mutate(b.id)
   }
   const endeVorBeginn = !!form.start_date && !!form.end_date && form.end_date < form.start_date
 

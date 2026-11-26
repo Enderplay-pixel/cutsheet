@@ -37,6 +37,8 @@ const MUSTER: Array<[RegExp, Record<Sprache, string>]> = [
     { en: '$1 is already shoot day $2. Move the following days by one working day?', fr: 'Le $1 est déjà le jour de tournage $2. Décaler les jours suivants d’un jour ouvré ?' }],
   [/^Drehtag (\d+) hat eine Dispo, einen Tagesbericht oder Check-ins - beim Zusammenlegen werden sie mit gelöscht\.$/,
     { en: 'Shoot day $1 has a call sheet, a daily report or check-ins - merging deletes them too.', fr: 'Le jour de tournage $1 a une feuille de service, un rapport ou des arrivées - la fusion les supprime aussi.' }],
+  [/^Drehtag (\d+) hat eine Dispo, einen Tagesbericht oder Check-ins - beim Löschen gehen sie mit\.$/,
+    { en: 'Shoot day $1 has a call sheet, a daily report or check-ins - deleting takes them along.', fr: 'Le jour de tournage $1 a une feuille de service, un rapport ou des arrivées - la suppression les emporte.' }],
   [/^Betrag zu groß \(höchstens ([^)]+)\): (.*)$/s,
     { en: 'Amount too large (at most $1): $2', fr: 'Montant trop élevé (au maximum $1) : $2' }],
   [/^Zahl außerhalb des zulässigen Bereichs \(höchstens ([\d.]+)\): (.*)$/s,

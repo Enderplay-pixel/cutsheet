@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -1450,7 +1451,7 @@ export function Component() {
             <Button variant="outline" size="sm" className="h-7 text-xs" disabled={sperrMutation.isPending}
               onClick={() => {
                 const sperren = !gesperrtSeit
-                if (confirm(tt(sperren ? fassungT.sperrenFrage : fassungT.entsperrenFrage))) sperrMutation.mutate(sperren)
+                void rueckfrage({ titel: tt(sperren ? fassungT.sperrenFrage : fassungT.entsperrenFrage) }).then((ok) => { if (ok) sperrMutation.mutate(sperren) })
               }}>
               {gesperrtSeit ? tt(fassungT.entsperren) : tt(fassungT.sperren)}
             </Button>

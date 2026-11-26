@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useUngespeichert } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -253,7 +254,7 @@ function Auftraggeber({ firmaId, kunden }: { firmaId: number; kunden: any[] }) {
               </Button>
               <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
                 aria-label={tt(T.kundeArchivieren).replace('{name}', kunde.name)}
-                onClick={() => { if (confirm(tt(T.archivierenFrage).replace('{name}', kunde.name))) archivieren.mutate(kunde.id) }}>
+                onClick={() => { void rueckfrage({ titel: tt(T.archivierenFrage).replace('{name}', kunde.name) }).then((ok) => { if (ok) archivieren.mutate(kunde.id) }) }}>
                 <Trash2 className="w-3.5 h-3.5" />
               </Button>
             </div>
@@ -499,7 +500,7 @@ function RechnungBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
               size="sm"
               disabled={festschreiben.isPending}
               onClick={() => {
-                if (confirm(tt(T.festschreibenFrage))) festschreiben.mutate()
+                void rueckfrage({ titel: tt(T.festschreibenFrage) }).then((ok) => { if (ok) festschreiben.mutate() })
               }}
             >
               <CheckCircle2 className="w-3.5 h-3.5 mr-1" />{tt(T.festschreiben)}
@@ -529,7 +530,7 @@ function RechnungBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
               size="sm"
               className="text-destructive"
               onClick={() => {
-                if (confirm(tt(T.stornierenFrage).replace('{n}', String(rechnung.number)))) stornieren.mutate()
+                void rueckfrage({ titel: tt(T.stornierenFrage).replace('{n}', String(rechnung.number)) }).then((ok) => { if (ok) stornieren.mutate() })
               }}
             >
               <Ban className="w-3.5 h-3.5 mr-1" />{tt(T.stornieren)}

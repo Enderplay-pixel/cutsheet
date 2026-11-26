@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -131,7 +132,7 @@ export function YouTubeConnection({ projectId }: { projectId: number }) {
           {sync.isPending ? tt(youTubeT.wirdAbgeglichen) : tt(youTubeT.zahlenAbgleichen)}
         </Button>
         <Button size="sm" variant="ghost" className="text-muted-foreground"
-          onClick={() => { if (confirm(tt(youTubeT.trennenFrage))) disconnect.mutate() }}>
+          onClick={() => { void rueckfrage({ titel: tt(youTubeT.trennenFrage) }).then((ok) => { if (ok) disconnect.mutate() }) }}>
           <Unplug className="w-3.5 h-3.5 mr-1.5" />{tt(youTubeT.trennen)}
         </Button>
       </div>

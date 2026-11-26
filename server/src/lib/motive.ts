@@ -103,7 +103,7 @@ async function istLeereHuelle(z: Zugriff, locationId: number, ausserSzene: numbe
         AND NOT EXISTS (SELECT 1 FROM call_sheets c WHERE c.location_id = l.id)
         AND NOT EXISTS (SELECT 1 FROM location_releases r WHERE r.location_id = l.id)
         AND NOT EXISTS (SELECT 1 FROM floorplans f WHERE f.location_id = l.id)
-        AND NOT EXISTS (SELECT 1 FROM project_files d WHERE d.entity_id = l.id
+        AND NOT EXISTS (SELECT 1 FROM project_files d WHERE d.entity_id = l.id AND d.deleted_at IS NULL
                           AND (d.entity_type ILIKE 'location%' OR d.entity_type ILIKE 'motiv%'))`,
     [locationId, ausserSzene, ausserSzene]
   )

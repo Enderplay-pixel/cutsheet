@@ -331,6 +331,11 @@ router.delete('/projects/:id', async (req: Request, res: Response) => {
   const id = Number(req.params.id)
   const project = await db.get('SELECT id, title FROM projects WHERE id = ?', [id]) as any
   if (!project) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
+  // Wie beim Inhaber (routes/projects.ts, AP D2): nur mit getipptem Titel
+  const gleich = (t: unknown) => String(t ?? '').trim().toLocaleLowerCase('de')
+  if (!req.body?.titel || gleich(req.body.titel) !== gleich(project.title)) {
+    return res.status(400).json({ data: null, error: 'Zum Löschen den Titel des Projekts eintippen' })
+  }
 
   await db.run('DELETE FROM projects WHERE id = ?', [id])
   res.json({ data: { id, title: project.title }, error: null })

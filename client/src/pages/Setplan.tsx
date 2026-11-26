@@ -459,7 +459,7 @@ export function Component() {
             </div>
 
             <Button variant="ghost" size="sm" className="w-full text-muted-foreground hover:text-destructive"
-              onClick={() => { if (confirm(tt(setplanT.loeschenFrage).replace('{name}', plan?.name ?? ''))) deletePlan.mutate() }}>
+              onClick={() => { deletePlan.mutate() }}>
               <Trash2 className="w-3.5 h-3.5 mr-1.5" />{tt(setplanT.planLoeschen)}
             </Button>
           </fieldset>

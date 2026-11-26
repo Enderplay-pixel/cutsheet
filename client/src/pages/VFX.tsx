@@ -144,7 +144,7 @@ function VFXRow({ shot, pid, onEdit }: { shot: VFXShot; pid: number; onEdit: (s:
     mutationFn: () => api.vfx.delete(pid, shot.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vfx', pid] })
-      toast({ title: tt(v.geloescht) })
+      // Die Meldung mit "Rückgängig" kommt aus lib/loeschen.tsx (AP D2)
     },
     onError: () => toast({ variant: 'destructive', title: tt(v.fehlerLoeschen) }),
   })
