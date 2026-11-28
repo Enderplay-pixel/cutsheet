@@ -513,9 +513,11 @@ function SceneSection({
             {ueberschriftAusSzene(scene)}
           </p>
           {allBlocks.length === 0 && !nurLesen && (
-            <p className="font-mono text-xs text-muted-foreground/30 mt-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">
+            // Ein Knopf, damit eine leere Szene auch mit der Tastatur anfängt (AP D5)
+            <button type="button" onClick={(e) => { e.stopPropagation(); onCreateFirstBlock(scene.id) }}
+              className="block font-mono text-xs text-muted-foreground/30 focus-visible:text-foreground mt-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
               {tt(screenplayT.klickInhalt)}
-            </p>
+            </button>
           )}
         </div>
       )}
