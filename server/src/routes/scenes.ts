@@ -13,6 +13,13 @@ import { inDenPapierkorb } from '../lib/papierkorb'
 const router = Router()
 
 /** Erzähltag höchstens 12 Zeichen, Vorstopp 0 bis zehn Stunden in Sekunden. null heißt: in Ordnung. */
+/** Kurzbeschreibung (AP D4): eine Zeile, höchstens 120 Zeichen. */
+export const KURZ_MAX = 120
+function kurzFehler(body: any): string | null {
+  if (body?.summary === undefined || body.summary === null) return null
+  return String(body.summary).trim().length > KURZ_MAX ? 'Die Kurzbeschreibung hat höchstens 120 Zeichen' : null
+}
+
 function erzaehltagVorstoppFehler(body: any): string | null {
   if (body?.story_day !== undefined && body.story_day !== null && String(body.story_day).trim().length > 12) {
     return 'Ein Erzähltag hat höchstens 12 Zeichen'
@@ -199,8 +206,8 @@ router.put('/scenes/:id', async (req, res) => {
     return res.status(400).json({ data: null, error: 'Das Drehbuch ist gesperrt: Szenennummern bleiben, wie sie sind. Eine neue Szene bekommt eine Buchstabennummer wie 13A.' })
   }
 
-  // Erzähltag und Vorstopp (AP E5) prüfen, bevor etwas geschrieben wird
-  const angabenFehler = erzaehltagVorstoppFehler(req.body)
+  // Erzähltag und Vorstopp (AP E5), Kurzbeschreibung (AP D4) prüfen, bevor etwas geschrieben wird
+  const angabenFehler = erzaehltagVorstoppFehler(req.body) ?? kurzFehler(req.body)
   if (angabenFehler) return res.status(400).json({ data: null, error: angabenFehler })
 
   // Nur ein Motiv aus dem Projekt der Szene
@@ -249,6 +256,10 @@ router.put('/scenes/:id', async (req, res) => {
   // Cover-Set und Tag-für-Nacht (AP C5): mitgeschickt gesetzt, sonst bleibt es
   for (const feld of ['cover_set', 'day_for_night'] as const) {
     if (req.body?.[feld] !== undefined) await db.run(`UPDATE scenes SET ${feld} = ? WHERE id = ?`, [req.body[feld] === true, req.params.id])
+  }
+  // Kurzbeschreibung (AP D4): mitgeschickt gesetzt, sonst bleibt es
+  if (req.body?.summary !== undefined) {
+    await db.run('UPDATE scenes SET summary = ? WHERE id = ?', [String(req.body.summary ?? '').trim(), req.params.id])
   }
   // Erzähltag und Vorstopp (AP E5): mitgeschickt gesetzt, sonst bleibt es
   if (req.body?.story_day !== undefined) {

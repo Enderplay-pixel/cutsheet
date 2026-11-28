@@ -34,8 +34,9 @@ router.get('/projects/:projectId/search', async (req, res) => {
 
   const [scenesRaw, screenplayRaw, castRaw, crewRaw, locationsRaw, figurenRaw] = await Promise.all([
     db.all(
-      "SELECT id, scene_number, title as name FROM scenes WHERE project_id = ? AND (title ILIKE ? OR scene_number ILIKE ? OR description ILIKE ?) LIMIT 50",
-      [pid, q, q, q]
+      // Auch die Kurzbeschreibung (AP D4)
+      "SELECT id, scene_number, title as name FROM scenes WHERE project_id = ? AND (title ILIKE ? OR scene_number ILIKE ? OR description ILIKE ? OR summary ILIKE ?) LIMIT 50",
+      [pid, q, q, q, q]
     ),
     db.all(
       `SELECT sb.id, sb.content, sb.block_type, s.id as scene_id, s.scene_number, s.title

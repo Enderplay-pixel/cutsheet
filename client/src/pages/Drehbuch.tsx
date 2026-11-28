@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { drehortT as DT } from '@/lib/texte/MotivDrehort'
+import { szenenkopf } from '@/lib/szenenkopf'
 import { useAutosave, verfolge } from '@/lib/speicherstand'
 import { useDownload } from '@/lib/useDownload'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -226,8 +227,11 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
           </span>
         </div>
 
-        {/* Title */}
-        <span className={cn('text-sm font-medium flex-1 truncate', scene.omitted && 'line-through text-muted-foreground')}>{scene.title || tt(scenesT.ohneTitel)}</span>
+        {/* Szenenkopf, wie im Drehbuch, darunter die Kurzbeschreibung (AP D4) */}
+        <span className={cn('flex-1 min-w-0', scene.omitted && 'line-through text-muted-foreground')}>
+          <span className="block text-sm font-medium truncate">{scene.title ? szenenkopf(scene, false) : tt(scenesT.ohneTitel)}</span>
+          {scene.summary && <span className="block text-xs text-muted-foreground truncate">{scene.summary}</span>}
+        </span>
         {scene.omitted && (
           <span className="text-[10px] font-bold tracking-wide text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">{tt(fassungT.entfaellt)}</span>
         )}
@@ -303,6 +307,8 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
       {/* Expanded edit panel */}
       {expanded && (
         <fieldset disabled={!canEdit} className="px-5 py-5 border-0 border-t border-border/40 m-0 min-w-0 bg-muted/20 space-y-4 animate-fade-up">
+          {/* Der Kopf, wie er im Drehbuch steht - aus Nummer, Innen/Außen, Schauplatz, Tageszeit (AP D4) */}
+          <p className="font-mono text-sm font-semibold tracking-wide" aria-label={tt(scenesT.colTitle)}>{szenenkopf(form)}</p>
           <div className="grid grid-cols-12 gap-3">
             <div className="col-span-1">
               <Label className="text-xs text-muted-foreground">{tt(scenesT.colNumber)}</Label>
@@ -402,6 +408,12 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
                 {tt(coverT.tagFuerNacht)}
               </label>
             ) : null}
+          </div>
+
+          <div>
+            <Label className="text-xs text-muted-foreground" htmlFor={`kurz-${scene.id}`}>{tt(scenesT.detailKurz)}</Label>
+            <Input id={`kurz-${scene.id}`} value={form.summary || ''} maxLength={120} onChange={e => updateField('summary', e.target.value)}
+              placeholder={tt(scenesT.detailKurzHilfe)} className="mt-1 h-8 text-sm" />
           </div>
 
           <div>

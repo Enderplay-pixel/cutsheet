@@ -65,6 +65,8 @@ export function SceneStrip({ scene, shootDayId, onRemove, draggable = true, teil
           {teil && !teil.ganz && <AlertTriangle className="w-3 h-3 shrink-0" aria-label={tt(teilenT.nichtGanzKurz)} />}
           <span className="truncate text-xs opacity-80">{scene.title}</span>
         </div>
+        {/* Kurzbeschreibung als eigene Zeile (AP D4) */}
+        {scene.summary && <div className="truncate text-[11px] opacity-70">{scene.summary}</div>}
         <div className="flex items-center gap-1.5 mt-0.5 opacity-60 flex-wrap">
           <span className="font-mono text-[10px]">{scene.int_ext}</span>
           {/* Tag für Nacht behält die Nachtfarbe und trägt T/N (AP C5) */}

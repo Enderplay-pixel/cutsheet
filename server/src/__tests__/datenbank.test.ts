@@ -5018,6 +5018,28 @@ describe('Massenaktionen (AP D3)', () => {
   })
 })
 
+describe('Szenenkopf und Kurzbeschreibung (AP D4)', () => {
+  it('Kurzbeschreibung bis 120 Zeichen, steht in der Dispo und im Drehplan', async () => {
+    const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+      hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Kopf D4', nutzerId])).id
+    const szene = (await db.run("INSERT INTO scenes (project_id, scene_number, title, int_ext, day_night) VALUES (?, '13A', 'Deich', 'EXT', 'TAG')", [p])).id
+    expect((await sende(`/api/scenes/${szene}`, { summary: 'x'.repeat(121) }, 'PUT')).status).toBe(400)
+    const ok = await sende(`/api/scenes/${szene}`, { scene_number: '13A', title: 'Deich', int_ext: 'EXT', day_night: 'TAG', eighths: 8, estimated_minutes: 60, description: '', notes: '', summary: ' Johanna entdeckt die Sickerstelle ' }, 'PUT')
+    expect(ok.fehler ?? ok.status).toBe(200)
+    expect(ok.daten.summary).toBe('Johanna entdeckt die Sickerstelle')
+    // Ohne summary im Körper bleibt sie
+    await sende(`/api/scenes/${szene}`, { scene_number: '13A', title: 'Deich', int_ext: 'EXT', day_night: 'TAG', eighths: 8, estimated_minutes: 60, description: '', notes: '' }, 'PUT')
+    expect((await db.get('SELECT summary FROM scenes WHERE id = ?', [szene])).summary).toBe('Johanna entdeckt die Sickerstelle')
+    const tag = (await sende(`/api/projects/${p}/shoot-days`, { date: '2027-12-09' })).daten
+    await sende(`/api/shoot-days/${tag.id}/scenes`, { scene_id: szene })
+    const { buildTagesdispoHtml } = await import('../routes/pdf')
+    expect((await buildTagesdispoHtml(tag.id))!.html).toContain('Johanna entdeckt die Sickerstelle')
+    const plan = (await hole(`/api/projects/${p}/shoot-days`, tokenInhaber)).daten
+    expect(plan[0].scenes[0].summary).toBe('Johanna entdeckt die Sickerstelle')
+  })
+})
+
 describe('Szene teilen, Tage tauschen, Tagesarten (AP E6)', () => {
   const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
     hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })

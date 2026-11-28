@@ -56,6 +56,7 @@ interface DayScene {
   eighths: number
   estimated_minutes: number
   description?: string
+  summary?: string
   location_id?: number | null
   location_name?: string | null
   sort_order: number
@@ -143,7 +144,8 @@ function StripInhalt({ szene, figuren, teil }: { szene: DayScene; figuren: strin
       {/* Tag für Nacht: Nachtfarbe, Kürzel T/N (AP C5) */}
       <span className="hidden md:block truncate">{szene.day_for_night ? tt(coverT.tn) : szene.day_night}{szene.story_day ? ` · ${szene.story_day}` : ''}</span>
       <span className="truncate font-medium" title={szene.title}>{szene.title}</span>
-      <span className="hidden md:block truncate text-muted-foreground" title={szene.description || undefined}>{szene.description}</span>
+      {/* Die Kurzbeschreibung, sonst die Beschreibung (AP D4) */}
+      <span className="hidden md:block truncate text-muted-foreground" title={szene.summary || szene.description || undefined}>{szene.summary || szene.description}</span>
       <span className="hidden md:block truncate" title={szene.location_name || undefined}>{szene.location_name}</span>
       <span className="font-mono text-right">{eighthsToString(szene.eighths || 0)}</span>
       <span className="hidden md:block font-mono text-right">{dauerText(szene.estimated_minutes)}</span>
@@ -779,7 +781,7 @@ export function Component() {
     const s = szeneNachId.get(id) ?? {}
     return {
       scene_id: id, scene_number: s.scene_number ?? '', title: s.title ?? '', int_ext: s.int_ext ?? '', day_night: s.day_night ?? '',
-      eighths: s.eighths ?? 0, estimated_minutes: s.estimated_minutes ?? 0, description: s.description ?? '',
+      eighths: s.eighths ?? 0, estimated_minutes: s.estimated_minutes ?? 0, description: s.description ?? '', summary: s.summary ?? '',
       location_id: s.location_id ?? null, location_name: s.location_name ?? null, sort_order: 0,
       // Cover-Set und Tag für Nacht auch in der Ablage (AP C5)
       cover_set: !!s.cover_set, day_for_night: !!s.day_for_night, story_day: s.story_day ?? '', pretimed_seconds: s.pretimed_seconds ?? null,

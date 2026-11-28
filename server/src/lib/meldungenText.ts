@@ -231,6 +231,7 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Nur Projekt-Admins können Einladungslinks sehen': { en: 'Only project admins can view invitation links', fr: "Seuls les administrateurs du projet peuvent voir les liens d'invitation" },
   'Nur der Projektinhaber kann das Projekt löschen': { en: 'Only the project owner can delete the project', fr: 'Seul le propriétaire du projet peut le supprimer' },
   'Zum Löschen den Titel des Projekts eintippen': { en: 'Type the project title to delete it', fr: 'Saisis le titre du projet pour le supprimer' },
+  'Die Kurzbeschreibung hat höchstens 120 Zeichen': { en: 'The short summary has at most 120 characters', fr: 'Le résumé court a au plus 120 caractères' },
   // Massenaktionen (AP D3)
   'Unbekannte Aktion': { en: 'Unknown action', fr: 'Action inconnue' },
   'ids muss eine Liste von Kennungen sein': { en: 'ids must be a list of IDs', fr: 'ids doit être une liste d’identifiants' },

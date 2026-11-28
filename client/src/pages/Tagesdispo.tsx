@@ -853,6 +853,8 @@ function ScenesTable({ scenes, zeitplan, dayId, darf, onGeaendert, mittag }: {
                   )}
                   <td className="py-3 px-3">
                     <span className="font-medium">{s.title || '-'}</span>
+                    {/* Kurzbeschreibung (AP D4) */}
+                    {s.summary && <span className="block text-xs text-muted-foreground">{s.summary}</span>}
                   </td>
                   <td className="py-3 px-2 text-center">
                     <span className={cn('text-[11px] px-2 py-0.5 rounded font-bold uppercase', badgeColor)}>

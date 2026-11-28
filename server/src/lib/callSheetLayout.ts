@@ -247,7 +247,7 @@ export function renderCallSheetHtml(data: CallSheetData): string {
     <td class="c b">${esc(sc.scene_number)}</td>
     <td class="c">${esc(fmtEighths(sc.eighths))}</td>
     <td class="set ${szenenArt(sc.int_ext, sc.day_night)}">
-      <b>${esc(String(sc.int_ext || 'INT').toUpperCase())}. ${esc(String(sc.title || '').toUpperCase())}</b>
+      <b>${esc(String(sc.int_ext || 'INT').toUpperCase())}. ${esc(String(sc.title || '').toUpperCase())}</b>${sc.summary ? ` · ${esc(sc.summary)}` : ''}
       ${sc.description ? `<div class="desc">${esc(sc.description)}</div>` : ''}
     </td>
     <td class="c">${esc(mitErzaehltag(sc.day_for_night ? 'T/N' : dayNightCode(sc.day_night), sc.story_day))}</td>
@@ -294,7 +294,7 @@ export function renderCallSheetHtml(data: CallSheetData): string {
       <td class="c b">${esc(sc.scene_number)}</td>
       <td class="c">${esc(fmtEighths(sc.eighths))}</td>
       <td class="set ${szenenArt(sc.int_ext, sc.day_night)}">
-        <b>${esc(String(sc.int_ext || 'INT').toUpperCase())}. ${esc(String(sc.title || '').toUpperCase())}</b>
+        <b>${esc(String(sc.int_ext || 'INT').toUpperCase())}. ${esc(String(sc.title || '').toUpperCase())}</b>${sc.summary ? ` · ${esc(sc.summary)}` : ''}
         ${sc.description ? `<div class="desc">${esc(sc.description)}</div>` : ''}
       </td>
       <td class="c">${esc(dayNightCode(sc.day_night))}</td>

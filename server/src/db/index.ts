@@ -2089,6 +2089,8 @@ export async function initDatabase() {
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_projekt_idx ON project_files (project_id, kind)`)
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_bezug_idx ON project_files (entity_type, entity_id)`)
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_frist_idx ON project_files (valid_until) WHERE valid_until IS NOT NULL`)
+  // Kurzbeschreibung je Szene (AP D4): eine Zeile "worum geht es" für Strip, Dispo und Listen
+  await db.exec(`ALTER TABLE scenes ADD COLUMN IF NOT EXISTS summary TEXT NOT NULL DEFAULT ''`)
   // Papierkorb für Dateien (AP D2): gelöscht heißt erst markiert, nach 30 Tagen weg
   await db.exec(`ALTER TABLE project_files ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`)
 

@@ -396,7 +396,7 @@ router.get('/projects/:projectId/pdf/drehplan', async (req: Request, res: Respon
 
   for (const day of days) {
     const scenes = await db.all(`
-      SELECT sds.*, s.scene_number, s.title, s.int_ext, s.day_night, ${TEIL_SPALTEN}, l.name as location_name
+      SELECT sds.*, s.scene_number, s.title, s.summary, s.int_ext, s.day_night, ${TEIL_SPALTEN}, l.name as location_name
       FROM shoot_day_scenes sds
       JOIN scenes s ON sds.scene_id = s.id
       LEFT JOIN locations l ON s.location_id = l.id
@@ -417,7 +417,8 @@ router.get('/projects/:projectId/pdf/drehplan', async (req: Request, res: Respon
         columns: [
           { header: '#', value: (_r: any, i: number) => i + 1, width: '4%', muted: true },
           { header: 'Szene', value: (r: any) => r.scene_number, width: '9%' },
-          { header: 'Inhalt', value: (r: any) => r.title },
+          // Schauplatz, darunter die Kurzbeschreibung (AP D4)
+          { header: 'Inhalt', value: (r: any) => `${esc(r.title || '')}${r.summary ? `<br><span style="color:#666">${esc(r.summary)}</span>` : ''}`, html: true },
           { header: 'Motiv', value: (r: any) => r.location_name, width: '20%' },
           { header: 'I/E', value: (r: any) => ieBadge(r.int_ext), html: true, align: 'center', width: '7%' },
           { header: 'T/N', value: (r: any) => r.day_night, align: 'center', width: '7%' },
@@ -576,7 +577,7 @@ export async function buildTagesdispoHtml(dayId: number | string): Promise<{ htm
 
   const loadScenes = async (id: number | string) => {
     const zeilen = await db.all(`
-      SELECT sds.*, s.scene_number, s.title, s.description, s.int_ext, s.day_night, s.day_for_night,
+      SELECT sds.*, s.scene_number, s.title, s.description, s.summary, s.int_ext, s.day_night, s.day_for_night,
              s.story_day, ${TEIL_SPALTEN}, s.location_id, s.notes, l.name as location_name, l.address as location_address, l.zip as location_zip,
              l.city as location_city
       FROM shoot_day_scenes sds
@@ -832,7 +833,7 @@ router.get('/projects/:projectId/pdf/breakdown/:liste', async (req, res) => {
   if (!project) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
   const { accentColor } = await getProjectSettings(req.params.projectId)
   const zeilen = await db.all(
-    `SELECT si.item, si.quantity, si.notes, s.scene_number, s.title, s.int_ext, s.day_night, s.story_day
+    `SELECT si.item, si.quantity, si.notes, s.scene_number, s.title, s.summary, s.int_ext, s.day_night, s.story_day
        FROM scene_inventory si JOIN scenes s ON s.id = si.scene_id
       WHERE s.project_id = ? AND NOT s.omitted AND si.category = ?
       ORDER BY s.sort_order ASC, s.scene_number ASC, si.id ASC`,
@@ -847,7 +848,8 @@ router.get('/projects/:projectId/pdf/breakdown/:liste', async (req, res) => {
   const reihe = [...gruppen.keys()].sort((a, b) => (a === '') !== (b === '') ? (a === '' ? 1 : -1) : a.localeCompare(b, 'de', { numeric: true }))
   const spalten = [
     { header: 'Szene', value: (r: any) => r.scene_number, width: '10%' },
-    { header: 'Schauplatz', value: (r: any) => `${String(r.int_ext || '').toUpperCase()}. ${r.title || ''}`, width: '34%' },
+    // Neben dem Schauplatz die Kurzbeschreibung (AP D4)
+    { header: 'Schauplatz', value: (r: any) => `${String(r.int_ext || '').toUpperCase()}. ${r.title || ''}${r.summary ? ` · ${r.summary}` : ''}`, width: '34%' },
     { header: liste.kategorie, value: (r: any) => r.item, width: '30%' },
     { header: 'Menge', value: (r: any) => r.quantity, align: 'center' as const, width: '8%' },
     { header: 'Notizen', value: (r: any) => r.notes, width: '18%' },

@@ -495,7 +495,8 @@ export const scenesT = {
   filterOpen:     { en: 'Open',                 de: 'Offen',                   fr: 'Non tourné'              },
   colNumber:      { en: 'No.',                  de: 'Nr.',                     fr: 'N°'                      },
   colType:        { en: 'Type',                 de: 'Typ',                     fr: 'Type'                    },
-  colTitle:       { en: 'Title',                de: 'Titel',                   fr: 'Titre'                   },
+  // Die Zeile zeigt den ganzen Kopf, wie er im Drehbuch steht (AP D4)
+  colTitle:       { en: 'Scene heading',        de: 'Szenenkopf',              fr: 'En-tête'                 },
   colLocation:    { en: 'Location',             de: 'Motiv',                   fr: 'Décor'                   },
   colChars:       { en: 'Chars.',               de: 'Fig.',                    fr: 'Pers.'                   },
   colPages:       { en: 'Pages',                de: 'Seiten',                  fr: 'Pages'                   },
@@ -504,7 +505,10 @@ export const scenesT = {
   importHint:     { en: 'Format: 1 INT. KITCHEN - DAY (one scene per line)', de: 'Format: 1 INT. WOHNKÜCHE - TAG (eine Szene pro Zeile)', fr: 'Format: 1 INT. CUISINE - JOUR (une scène par ligne)' },
   importBtn2:     { en: 'Import',               de: 'Importieren',             fr: 'Importer'                },
   importing:      { en: 'Importing…',           de: 'Importiere…',             fr: 'Importation…'            },
-  detailTitle:    { en: 'Title',                de: 'Titel',                   fr: 'Titre'                   },
+  // Das Feld hält den Schauplatz aus der Überschrift, nicht einen Titel (AP D4)
+  detailTitle:    { en: 'Setting',              de: 'Schauplatz',              fr: 'Lieu de la scène'        },
+  detailKurz:     { en: 'Short summary',        de: 'Kurzbeschreibung',        fr: 'Résumé court'            },
+  detailKurzHilfe:{ en: 'One line: what happens. Shown on the strip, the call sheet and the lists.', de: 'Eine Zeile: worum es geht. Steht auf dem Streifen, in der Dispo und in den Listen.', fr: 'Une ligne : ce qui se passe. Sur la bande, la feuille de service et les listes.' },
   detailIntExt:   { en: 'INT / EXT',            de: 'INT / EXT',               fr: 'INT / EXT'               },
   detailDayNight: { en: 'Day / Night',          de: 'Tag / Nacht',             fr: 'Jour / Nuit'             },
   detailLocation: { en: 'Location',             de: 'Motiv',                   fr: 'Décor'                   },

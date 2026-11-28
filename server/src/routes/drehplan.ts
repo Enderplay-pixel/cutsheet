@@ -89,7 +89,7 @@ async function getShootDayWithScenes(dayId: number | bigint) {
   // sds.id als zweite Ordnung: Die Spaltenansicht legt jede gezogene Szene
   // mit sort_order 0 ab - ohne zweite Ordnung war die Reihenfolge Zufall.
   const scenes = await db.all(`
-    SELECT sds.*, s.scene_number, s.title, s.int_ext, s.day_night, s.description, s.notes,
+    SELECT sds.*, s.scene_number, s.title, s.int_ext, s.day_night, s.description, s.summary, s.notes,
            s.location_id, l.name as location_name, s.cover_set, s.day_for_night, s.story_day, ${TEIL_SPALTEN}
     FROM shoot_day_scenes sds
     JOIN scenes s ON sds.scene_id = s.id
@@ -125,7 +125,7 @@ export async function ladeDrehtageMitSzenen(projectId: number | string) {
 
   const szenen = (await db.all(
     `SELECT sds.*, s.scene_number, s.title, s.int_ext, s.day_night,
-            s.description, s.notes, s.location_id, l.name as location_name, s.cover_set, s.day_for_night,
+            s.description, s.summary, s.notes, s.location_id, l.name as location_name, s.cover_set, s.day_for_night,
             s.story_day, ${TEIL_SPALTEN}
        FROM shoot_day_scenes sds
        JOIN scenes s ON sds.scene_id = s.id
