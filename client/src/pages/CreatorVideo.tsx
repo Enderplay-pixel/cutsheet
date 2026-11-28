@@ -468,7 +468,7 @@ export function Component() {
             ))}
           </div>
 
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => addSection.mutate(sections.length)}>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => addSection.mutate(sections.length)} disabled={addSection.isPending}>
             <Plus className="w-3.5 h-3.5 mr-1.5" />Abschnitt hinzufügen
           </Button>
         </TabsContent>
@@ -630,7 +630,7 @@ export function Component() {
             ))}
           </div>
 
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => addAsset.mutate()}>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => addAsset.mutate()} disabled={addAsset.isPending}>
             <Plus className="w-3.5 h-3.5 mr-1.5" />Material hinzufügen
           </Button>
         </TabsContent>
@@ -682,7 +682,7 @@ export function Component() {
             ))}
           </div>
 
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => addClip.mutate()}>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => addClip.mutate()} disabled={addClip.isPending}>
             <Plus className="w-3.5 h-3.5 mr-1.5" />Auskopplung planen
           </Button>
         </TabsContent>
@@ -722,12 +722,13 @@ export function Component() {
               <Input
                 value={newCheck} onChange={e => setNewCheck(e.target.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' && newCheck.trim()) { addCheck.mutate(newCheck.trim()); setNewCheck('') }
+                  // Nicht zweimal, solange die Anfrage läuft (AP D10)
+                  if (e.key === 'Enter' && newCheck.trim() && !addCheck.isPending) { addCheck.mutate(newCheck.trim()); setNewCheck('') }
                 }}
                 placeholder="Eigenen Punkt ergänzen"
                 className="h-8 text-sm"
               />
-              <Button variant="outline" size="sm" disabled={!newCheck.trim()}
+              <Button variant="outline" size="sm" disabled={!newCheck.trim() || addCheck.isPending}
                 onClick={() => { addCheck.mutate(newCheck.trim()); setNewCheck('') }}
                 aria-label="Punkt ergänzen" title="Punkt ergänzen">
                 <Plus className="w-3.5 h-3.5" />

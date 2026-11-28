@@ -315,7 +315,7 @@ export function Component() {
                     */}
                     <div className="absolute right-0 top-6 sm:top-1/2 sm:-translate-y-1/2 sm:right-[170px] flex items-center gap-0.5 opacity-100 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150 bg-card/95 rounded-full">
                       {!showArchived && darfAendern(project) && (
-                        <Button variant="ghost" size="icon" className="h-8 w-8"
+                        <Button variant="ghost" size="icon" className="h-8 w-8" disabled={duplicateMutation.isPending}
                           onClick={() => duplicateMutation.mutate(project.id)} title={tt(projectsT.duplizieren)} aria-label={tt(projectsT.duplizieren)}>
                           <Copy className="w-3.5 h-3.5" />
                         </Button>

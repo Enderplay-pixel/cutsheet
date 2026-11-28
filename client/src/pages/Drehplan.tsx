@@ -137,7 +137,7 @@ function AddDayDialog({ open, onClose, projectId, units, vorgabeUnit }: {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{tt(T.abbrechen)}</Button>
-          <Button onClick={handleAdd} disabled={loading || (mode === 'single' ? !date : !startDate || !endDate || rangeCount === 0)}>
+          <Button onClick={handleAdd} disabled={loading || mutation.isPending || (mode === 'single' ? !date : !startDate || !endDate || rangeCount === 0)}>
             {loading ? tt(T.wirdAngelegt) : mode === 'range' ? tt(T.tageAnlegen).replace('{n}', String(rangeCount || 0)) : tt(T.hinzufuegen)}
           </Button>
         </DialogFooter>

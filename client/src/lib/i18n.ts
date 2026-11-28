@@ -414,7 +414,8 @@ export const crewT = {
   aufklappen:     { en: 'Expand', de: 'Aufklappen', fr: 'Déplier' },
   neuesMitglied:  { en: 'New member', de: 'Neues Mitglied', fr: 'Nouveau membre' },
   abteilung:      { en: 'Department', de: 'Abteilung', fr: 'Département' },
-  neueAbteilung:  { en: 'Department for new member', de: 'Abteilung für neues Mitglied', fr: 'Département du nouveau membre' },
+  neueAbteilung:  { en: 'New department', de: 'Neue Abteilung', fr: 'Nouveau département' },
+  abteilungAnlegen: { en: 'Add department', de: 'Abteilung anlegen', fr: 'Ajouter un département' },
   // Abteilungen werden deutsch gespeichert; angezeigt in der gewählten Sprache
   abteilungen: {
     Regie:           { en: 'Directing', de: 'Regie', fr: 'Réalisation' },

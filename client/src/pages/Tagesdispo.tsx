@@ -225,8 +225,9 @@ function AddPersonPanel({
               {tt(dispoT.castSection)}
             </p>
             <button
+              disabled={addEntryMutation.isPending}
               onClick={() => availableCast.forEach(c => addEntryMutation.mutate({ person_type: 'cast', person_id: c.id, call_time: defaultCall }))}
-              className="text-[11px] text-primary hover:underline"
+              className="text-[11px] text-primary hover:underline disabled:opacity-50 disabled:cursor-wait"
             >
               {tt(D.alleHinzufuegen)}
             </button>
@@ -234,8 +235,9 @@ function AddPersonPanel({
           <div className="flex flex-wrap gap-2">
             {availableCast.map((c: any) => (
               <button key={c.id}
+                disabled={addEntryMutation.isPending}
                 onClick={() => addEntryMutation.mutate({ person_type: 'cast', person_id: c.id, call_time: defaultCall })}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-primary/30 text-xs hover:border-primary/60 hover:bg-primary/10 transition-colors bg-card"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-primary/30 text-xs hover:border-primary/60 hover:bg-primary/10 transition-colors bg-card disabled:opacity-50 disabled:cursor-wait"
               >
                 <Plus className="w-3 h-3" />
                 <span className="font-medium">{c.actor_name}</span>
@@ -253,8 +255,9 @@ function AddPersonPanel({
               {tt(dispoT.crewSection)}
             </p>
             <button
+              disabled={addEntryMutation.isPending}
               onClick={() => availableCrew.forEach(c => addEntryMutation.mutate({ person_type: 'crew', person_id: c.id, call_time: defaultCall }))}
-              className="text-[11px] text-primary hover:underline"
+              className="text-[11px] text-primary hover:underline disabled:opacity-50 disabled:cursor-wait"
             >
               {tt(D.alleHinzufuegen)}
             </button>
@@ -262,8 +265,9 @@ function AddPersonPanel({
           <div className="flex flex-wrap gap-2">
             {availableCrew.map((c: any) => (
               <button key={c.id}
+                disabled={addEntryMutation.isPending}
                 onClick={() => addEntryMutation.mutate({ person_type: 'crew', person_id: c.id, call_time: defaultCall })}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-border/60 text-xs hover:border-primary/40 hover:bg-muted/40 transition-colors bg-card"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-border/60 text-xs hover:border-primary/40 hover:bg-muted/40 transition-colors bg-card disabled:opacity-50 disabled:cursor-wait"
               >
                 <Plus className="w-3 h-3" />
                 <span className="font-medium">{c.name}</span>
@@ -282,7 +286,7 @@ function AddPersonPanel({
             </p>
             <button
               onClick={() => availableExtras.forEach((c: any) => addEntryMutation.mutate({ person_type: 'extra', person_id: c.id, call_time: defaultCall }))}
-              className="text-[11px] text-primary hover:underline"
+              className="text-[11px] text-primary hover:underline disabled:opacity-50 disabled:cursor-wait"
             >
               {tt(D.alleHinzufuegen)}
             </button>
@@ -291,7 +295,7 @@ function AddPersonPanel({
             {availableExtras.map((c: any) => (
               <button key={c.id}
                 onClick={() => addEntryMutation.mutate({ person_type: 'extra', person_id: c.id, call_time: defaultCall })}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-border/60 text-xs hover:border-primary/40 hover:bg-muted/40 transition-colors bg-card"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-border/60 text-xs hover:border-primary/40 hover:bg-muted/40 transition-colors bg-card disabled:opacity-50 disabled:cursor-wait"
               >
                 <Plus className="w-3 h-3" />
                 <span className="font-medium">{c.name}</span>
@@ -1459,7 +1463,7 @@ export function Component() {
                   <p className="text-xs text-muted-foreground/60 mb-4">
                     {tt(dispoT.callSheetHint)}
                   </p>
-                  <Button size="sm" onClick={() => saveMutation.mutate(headerForm, { onSuccess: () => toast({ title: tt(dispoT.saved) }) })}>
+                  <Button size="sm" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate(headerForm, { onSuccess: () => toast({ title: tt(dispoT.saved) }) })}>
                     <Save className="w-3.5 h-3.5 mr-1.5" />{tt(dispoT.createDispo)}
                   </Button>
                 </div>

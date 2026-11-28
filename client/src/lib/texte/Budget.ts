@@ -57,6 +57,7 @@ export const budgetT = {
   fassungWaehlen:   { de: 'Kalkulationsfassung wählen', en: 'Choose budget version', fr: 'Choisir la version du budget' },
   kategorieWaehlen: { de: 'Kategorie wählen', en: 'Choose category', fr: 'Choisir une catégorie' },
   position:         { de: 'Position', en: 'Item', fr: 'Poste' },
+  positionIn:       { de: 'Position in {gruppe} anlegen', en: 'Add item to {gruppe}', fr: 'Ajouter un poste à {gruppe}' },
   kostenUebernehmen:{ de: 'Kosten übernehmen', en: 'Import costs', fr: 'Importer les coûts' },
   foerderTitel:     {
     de: 'Projektdaten, Kalkulation und Finanzierungsplan gebündelt für den Förderantrag',

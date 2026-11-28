@@ -367,7 +367,7 @@ export function Component() {
                     <span className="w-[5rem] shrink-0">{tt(st.besterTake)}</span>
                   </div>
                   {sceneShots.map((shot: any) => (
-                    <ShotRow key={shot.id} shot={shot} onDelete={() => deleteShot.mutate(shot.id)} onDuplicate={() => duplicateShot.mutate(shot)} />
+                    <ShotRow key={shot.id} shot={shot} onDelete={() => deleteShot.mutate(shot.id)} onDuplicate={() => { if (!duplicateShot.isPending) duplicateShot.mutate(shot) }} />
                   ))}
                   {darfSchreiben && (
                     <Button variant="ghost" size="sm" className="text-xs w-full mt-1"

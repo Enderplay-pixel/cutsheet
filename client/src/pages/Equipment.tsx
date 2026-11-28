@@ -201,7 +201,7 @@ function EquipmentListCard({ list, shootDayCount }: { list: any; shootDayCount: 
           </div>
         )}
         {canEdit && (
-          <Button variant="ghost" size="sm" className="text-xs mt-2 w-full" onClick={() => createItem.mutate()}>
+          <Button variant="ghost" size="sm" className="text-xs mt-2 w-full" onClick={() => createItem.mutate()} disabled={createItem.isPending}>
             <Plus className="w-3 h-3 mr-1" />{tt(equipT.addItem)}
           </Button>
         )}

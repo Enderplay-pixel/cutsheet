@@ -408,6 +408,16 @@ mit dem echten Server:
   als Text nicht auslesbar waren - für jede Buchhaltung, die Beträge aus dem
   PDF liest, ein Problem.
 
+Vor jedem Deploy laufen neben den Typprüfungen, den Servertests und dem Bau
+des Clients:
+
+- **`node scripts/anlegen-sperre.cjs`** sucht jede Anlegen-Mutation im
+  Client (`create…`, `add…`, `anlegen…`, `duplicate…`) und endet mit Fehler,
+  wenn ihr Auslöser nicht gesperrt ist, solange die Anfrage läuft. Auf
+  Render dauert die erste Anfrage nach Leerlauf lange; zweimal klicken legte
+  zweimal an (Testbericht SALZWIND). Gewollte Ausnahmen stehen mit Grund im
+  Skript.
+
 Daneben gilt: Ein Fehler bekommt zuerst einen Test, der rot ist, dann den
 Fix. Das Rundenprotokoll steht in `docs/RUNDEN.md`, Entscheidungen, die nur
 Florian treffen kann, in `docs/ENTSCHEIDUNGEN-FLORIAN.md`.

@@ -141,7 +141,7 @@ export function Component() {
   })
   const addItem = useMutation({
     mutationFn: (kind: string) => api.floorplans.addItem(planId as number, {
-      kind, label: nextLabel(kind, items), x: 0.5, y: 0.5, rotation: 0, size: 100,
+      kind, label: nextLabel(kind, items), ...freiePosition(), rotation: 0, size: 100,
     }),
     onSuccess: (i: any) => { setSelected(i.id); refresh() },
     onError: fail(tt(setplanT.elementNichtAngelegt)),
@@ -173,14 +173,53 @@ export function Component() {
     refresh()
   }
 
-  /** Zeigerposition auf relative Koordinaten zwischen 0 und 1 umrechnen. */
+  /**
+   * Halbe Symbolbreite als Anteil der Fläche: Der Punkt ist 22 px mal Größe
+   * plus Rand, hier wie im PDF (server/src/lib/floorplan.ts, `.dot`), und
+   * beide Flächen schneiden ab, was über den Rand ragt (AP D10).
+   */
+  function halbeBreite(rect: DOMRect, size: number | null | undefined) {
+    const px = (22 * ((size ?? 100) / 100)) / 2 + 2
+    return { x: Math.min(0.5, px / rect.width), y: Math.min(0.5, px / rect.height) }
+  }
+
+  /**
+   * Zeigerposition auf relative Koordinaten umrechnen - so geklemmt, dass das
+   * Symbol ganz in der Fläche bleibt. Vorher stand ein über den Rand gezogenes
+   * Symbol auf 0 % / 100 % und war zu drei Vierteln abgeschnitten (gemessen
+   * am 12.11.2026).
+   */
   function relativePosition(e: React.PointerEvent) {
     const rect = stageRef.current?.getBoundingClientRect()
     if (!rect || rect.width <= 0 || rect.height <= 0) return null
+    const rand = halbeBreite(rect, items.find(i => i.id === dragging)?.size)
     return {
-      x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
-      y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)),
+      x: Math.min(1 - rand.x, Math.max(rand.x, (e.clientX - rect.left) / rect.width)),
+      y: Math.min(1 - rand.y, Math.max(rand.y, (e.clientY - rect.top) / rect.height)),
     }
+  }
+
+  /**
+   * Wo ein neues Element hinkommt: die Mitte, und liegt dort schon eines
+   * (näher als eine Symbolbreite), eine Symbolbreite weiter nach rechts unten
+   * - bis frei. Vorher lagen alle neuen Elemente deckungsgleich auf 50 % / 50 %
+   * (gemessen am 12.11.2026); zog man das obere weg, schien es zurückzuspringen.
+   */
+  function freiePosition(): { x: number; y: number } {
+    const rect = stageRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0 || rect.height <= 0) return { x: 0.5, y: 0.5 }
+    const rand = halbeBreite(rect, 100)
+    const schritt = { x: rand.x * 2, y: rand.y * 2 }
+    let pos = { x: 0.5, y: 0.5 }
+    for (let n = 0; n < 200; n++) {
+      // Knapp unter einer Symbolbreite: sonst gilt ein Nachbar genau einen Schritt weiter als belegt
+      const belegt = items.some(i => Math.abs(i.x - pos.x) < schritt.x * 0.9 && Math.abs(i.y - pos.y) < schritt.y * 0.9)
+      if (!belegt) return pos
+      pos = { x: pos.x + schritt.x, y: pos.y + schritt.y }
+      // Am Rand weiter oben links neu anfangen, eine Spalte versetzt
+      if (pos.x > 1 - rand.x || pos.y > 1 - rand.y) pos = { x: rand.x + (n % 10) * schritt.x, y: rand.y }
+    }
+    return { x: 0.5, y: 0.5 }
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -224,7 +263,7 @@ export function Component() {
               </Button>
             )}
             {darfSchreiben && (
-              <Button size="sm" onClick={() => createPlan.mutate()}>
+              <Button size="sm" onClick={() => createPlan.mutate()} disabled={createPlan.isPending}>
                 <Plus className="w-4 h-4 mr-1.5" />{tt(setplanT.neuerPlan)}
               </Button>
             )}
@@ -240,7 +279,7 @@ export function Component() {
             {tt(setplanT.nochKeinerText)}
           </p>
           {darfSchreiben && (
-            <Button size="sm" className="mt-4" onClick={() => createPlan.mutate()}>
+            <Button size="sm" className="mt-4" onClick={() => createPlan.mutate()} disabled={createPlan.isPending}>
               <Plus className="w-4 h-4 mr-1.5" />{tt(setplanT.erstenPlanAnlegen)}
             </Button>
           )}
@@ -356,8 +395,9 @@ export function Component() {
               {ITEM_TYPES.map(t => (
                 <button
                   key={t.kind}
+                  disabled={addItem.isPending}
                   onClick={() => addItem.mutate(t.kind)}
-                  className="flex items-center gap-1.5 px-2 py-1 rounded-md border border-border/50 text-xs hover:bg-muted/50"
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-md border border-border/50 text-xs hover:bg-muted/50 disabled:opacity-50 disabled:cursor-wait"
                 >
                   <span className="w-3 h-3 rounded-full" style={{ background: t.color }} />
                   {tt(t.label)}

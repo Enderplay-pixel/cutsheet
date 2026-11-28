@@ -1,5 +1,6 @@
 import { Fragment, useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { useNeueZeile } from '@/lib/neueZeile'
 import { useAutosave, verfolge } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -342,7 +343,7 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
 
   return (
     <Fragment>
-    <tr data-anteile={Number(line.deferred_cents) > 0 || Number(line.in_kind_cents) > 0 ? `${Number(line.deferred_cents) > 0 ? 'rueckstellungen' : ''} ${Number(line.in_kind_cents) > 0 ? 'beistellungen' : ''}` : undefined}
+    <tr data-zeile={line.id} data-anteile={Number(line.deferred_cents) > 0 || Number(line.in_kind_cents) > 0 ? `${Number(line.deferred_cents) > 0 ? 'rueckstellungen' : ''} ${Number(line.in_kind_cents) > 0 ? 'beistellungen' : ''}` : undefined}
       className={`hover:bg-muted/10 group ${fehler ? '' : 'border-b border-border/20'} ${markiert ? 'bg-primary/5' : ''} ${hervor ? 'outline outline-2 outline-primary/60 -outline-offset-2' : ''}`}>
       {darf && (
         <td className="py-1.5 pl-3 w-6">
@@ -352,7 +353,7 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
       <td className="py-1.5 pl-4 pr-2 w-8 text-xs text-muted-foreground font-mono">{line.account_code}</td>
       <td className="py-1.5 px-2 flex-1 min-w-[150px]">
         <Input value={form.description || ''} onChange={e => update('description', e.target.value)}
-          disabled={!darf} aria-label={tt(T.beschreibungPos)}
+          disabled={!darf} aria-label={tt(T.beschreibungPos)} data-erstes-feld
           className="h-7 text-sm border-0 bg-transparent focus-visible:ring-1" />
       </td>
       <td className="py-1.5 px-2 w-24">
@@ -811,9 +812,8 @@ function BudgetSeite() {
   // alle Felder und Knöpfe offen, jede Änderung 403.
   const { canEditBudget: darf } = useProjectPerms()
   const [selectedVersionId, setSelectedVersionId] = useState<number | null>(null)
+  const { data: projektDaten } = useQuery<any>({ queryKey: ['project', pid], queryFn: () => api.projects.get(pid), enabled: !!pid })
   const [selectedFinVersionId, setSelectedFinVersionId] = useState<number | null>(null)
-  const [newCategory, setNewCategory] = useState(CATEGORIES[0])
-  const [neueKostenart, setNeueKostenart] = useState('3')
   const [neueFassungOffen, setNeueFassungOffen] = useState(false)
   const [umstellenOffen, setUmstellenOffen] = useState(false)
   const [vergleichOffen, setVergleichOffen] = useState(false)
@@ -897,7 +897,8 @@ function BudgetSeite() {
    */
   const kalkulationsFassung = async (): Promise<number> => {
     if (selectedVersionId) return selectedVersionId
-    const v = await api.budget.createVersion(pid, { name: tt(T.kalkulation) })
+    // Im Schema, das die Seite gerade zeigt
+    const v = await api.budget.createVersion(pid, { name: tt(T.kalkulation), schema: ffa ? 'ffa' : 'frei' })
     setSelectedVersionId(v.id)
     queryClient.invalidateQueries({ queryKey: ['budget-versions', pid] })
     return v.id
@@ -910,13 +911,17 @@ function BudgetSeite() {
     return v.id
   }
 
+  // Anlegen dort, wo es landet (AP D10): "+ Position" am Ende jedes Abschnitts,
+  // danach steht der Cursor in der neuen Zeile
+  const neueZeile = useNeueZeile()
   const createLine = useMutation({
-    mutationFn: async (category: string) => api.budget.createLine(await kalkulationsFassung(), {
+    mutationFn: async ({ category, kostenart }: { category: string; kostenart?: number }) => api.budget.createLine(await kalkulationsFassung(), {
       category, description: 'Neue Position', unit: 'Pauschal', quantity: 1, unit_price_cents: 0, // texte-ok
-      // Im FFA-Schema mit der gewählten Kostenart (AP B1)
-      ...(ffa ? { cost_group: Number(neueKostenart) } : {}),
+      // Im FFA-Schema mit der Kostenart des Abschnitts (AP B1)
+      ...(kostenart ? { cost_group: kostenart } : {}),
     }),
-    onSuccess: () => {
+    onSuccess: (neu: any) => {
+      neueZeile(neu?.id)
       queryClient.invalidateQueries({ queryKey: ['budget-lines'] })
       queryClient.invalidateQueries({ queryKey: ['budget-versions', pid] })
       queryClient.invalidateQueries({ queryKey: ['budget-auswertung'] })
@@ -958,7 +963,11 @@ function BudgetSeite() {
   const totalBudget = currentVersion?.total_cents || 0
   // FFA-Schema (AP B1): Gruppen sind die elf Kostenarten, auch leere - wie im
   // Formular. Die Summe der Fassung sind dann die Herstellungskosten.
-  const ffa = currentVersion?.schema === 'ffa'
+  // Ohne Fassung das Schema, das der Server anlegen würde (Spielfilm FFA, sonst
+  // frei). Gemessen am 28.11.2026: Die Seite zeigte ohne Fassung das freie
+  // Schema, "+ Position" legte eine FFA-Fassung an, und die Zeile stand unter
+  // "Ohne Kostenart" statt in der Kategorie, unter der geklickt wurde.
+  const ffa = currentVersion ? currentVersion.schema === 'ffa' : (projektDaten?.project_kind ?? 'film') === 'film'
   const OHNE = 'ohne-kostenart'
   const gruppeVon = (line: any) => ffa
     ? (line.cost_group >= 1 && line.cost_group <= 11 ? `k${line.cost_group}` : OHNE)
@@ -985,7 +994,8 @@ function BudgetSeite() {
   const sichtbareGruppen = ffa
     ? [...KOSTENARTEN.map(nr => `k${nr}`), ...(grouped[OHNE]?.length ? [OHNE] : [])]
     : [
-      ...CATEGORIES.filter(cat => grouped[cat]?.length > 0),
+      // Wer schreiben darf, sieht auch die leeren Standardgruppen - mit "+ Position" (AP D10)
+      ...CATEGORIES.filter(cat => darf || grouped[cat]?.length > 0),
       ...Object.keys(grouped).filter(cat => !CATEGORIES.includes(cat) && grouped[cat].length > 0).sort(),
     ]
 
@@ -1107,20 +1117,6 @@ function BudgetSeite() {
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                 {darf && (
                   <>
-                    {ffa ? (
-                      <Select value={neueKostenart} onValueChange={setNeueKostenart}>
-                        <SelectTrigger aria-label={tt(K.kostenart)} className="w-52 h-8 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>{KOSTENARTEN.map(nr => <SelectItem key={nr} value={String(nr)} className="text-xs">{nr} {tt(KOSTENART_TEXT[nr])}</SelectItem>)}</SelectContent>
-                      </Select>
-                    ) : (
-                      <Select value={newCategory} onValueChange={setNewCategory}>
-                        <SelectTrigger aria-label={tt(T.kategorieWaehlen)} className="w-44 h-8 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>{CATEGORIES.map(c => <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>)}</SelectContent>
-                      </Select>
-                    )}
-                    <Button size="sm" onClick={() => createLine.mutate(ffa ? tt(KOSTENART_TEXT[Number(neueKostenart)]) : newCategory)} disabled={createLine.isPending}>
-                      <Plus className="w-4 h-4 mr-1" />{tt(T.position)}
-                    </Button>
                     <Button variant="outline" size="sm" data-einfuehrung="kosten" onClick={() => kostenVorschau.mutate()}
                       disabled={kostenVorschau.isPending || kostenUebernehmen.isPending}>
                       <Wand2 className="w-4 h-4 mr-1" />{tt(T.kostenUebernehmen)}
@@ -1151,7 +1147,7 @@ function BudgetSeite() {
             {/* Category totals sidebar */}
             <div className="w-full lg:w-52 lg:shrink-0 space-y-1">
               {/* Reihenfolge wie die Tabelle - nach Text sortiert stand "10000 - Musik" an zweiter Stelle */}
-              {sichtbareGruppen.filter(cat => !ffa || (catTotals[cat] || 0) !== 0).map(cat => (
+              {sichtbareGruppen.filter(cat => ffa ? (catTotals[cat] || 0) !== 0 : (grouped[cat]?.length ?? 0) > 0).map(cat => (
                 <div key={cat} className="flex items-center justify-between text-xs p-2 rounded bg-muted/30">
                   <span className="truncate text-muted-foreground">{ffa ? gruppenName(cat) : (cat.split(' - ')[1] || cat)}</span>
                   <span className="font-mono font-medium shrink-0 ml-1">{cat === 'k11' && catTotals[cat] ? '- ' : ''}{formatCurrency(catTotals[cat] || 0)}</span>
@@ -1247,6 +1243,20 @@ function BudgetSeite() {
                             markiert={markiert.has(line.id)} onMarkieren={an => markieren([line.id], an)} regionen={regionen}
                             hervor={hervor === 'rueckstellungen' ? Number(line.deferred_cents) > 0 : hervor === 'beistellungen' ? Number(line.in_kind_cents) > 0 : false} />
                         ))}
+                        {/* Anlegen dort, wo es landet (AP D10) */}
+                        {darf && cat !== OHNE && (
+                          <tr className="border-b border-border/20">
+                            <td colSpan={(ffa ? 9 : 8) + 1} className="py-1 pl-4">
+                              <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" disabled={createLine.isPending}
+                                aria-label={tt(T.positionIn).replace('{gruppe}', ffa ? gruppenName(cat) : cat)}
+                                onClick={() => createLine.mutate(ffa
+                                  ? { category: tt(KOSTENART_TEXT[Number(cat.slice(1))]), kostenart: Number(cat.slice(1)) }
+                                  : { category: cat })}>
+                                <Plus className="w-3.5 h-3.5 mr-1" />{tt(T.position)}
+                              </Button>
+                            </td>
+                          </tr>
+                        )}
                         {ffa && cat === 'k3' && auswertung?.zusatzkosten_gagen_cent != null && (
                           <tr className="border-b border-border/20 text-muted-foreground">
                             {darf && <td />}

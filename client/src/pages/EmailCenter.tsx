@@ -647,7 +647,7 @@ function VerteilerBereich({ pid, verteiler, crew, darfSchreiben }: { pid: number
               </div>
             )}
             <Button size="sm" onClick={() => anlegen.mutate()}
-              disabled={!name.trim() || (regel === 'crew_abteilung' && !parameter)}>
+              disabled={anlegen.isPending || !name.trim() || (regel === 'crew_abteilung' && !parameter)}>
               {tt(ec.anlegen)}
             </Button>
           </CardContent>

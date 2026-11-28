@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { useNeueZeile } from '@/lib/neueZeile'
 import { meldeMassenLoeschung } from '@/lib/loeschen'
 import { massT } from '@/lib/texte/Massenaktion'
 import { Aktionsleiste, AuswahlKaestchen, AlleKaestchen, menge, type Massenaktion } from '@/components/Aktionsleiste'
@@ -69,7 +70,7 @@ function CrewRow({ member, onDelete, auswahl }: { member: any; onDelete: () => v
   }
 
   return (
-    <div className="flex items-center gap-2 lg:gap-3 py-2.5 border-b border-border/30 last:border-0 group flex-wrap lg:flex-nowrap">
+    <div data-zeile={member.id} className="flex items-center gap-2 lg:gap-3 py-2.5 border-b border-border/30 last:border-0 group flex-wrap lg:flex-nowrap">
       {/* Mehrfachauswahl (AP D3) */}
       {auswahl && <AuswahlKaestchen an={auswahl.an} name={member.name || tt(uiT.name)} onUmschalten={auswahl.umschalten} />}
       {/* Avatar */}
@@ -79,7 +80,7 @@ function CrewRow({ member, onDelete, auswahl }: { member: any; onDelete: () => v
 
       {/* Name + Role */}
       <Input disabled={!darfSchreiben} value={form.name || ''} onChange={e => update('name', e.target.value)}
-        aria-label={tt(uiT.name)}
+        aria-label={tt(uiT.name)} data-erstes-feld
         className="h-7 text-sm font-medium basis-[calc(100%-2.25rem)] lg:basis-auto lg:flex-1 min-w-0 bg-transparent border-transparent hover:border-border focus:border-border transition-colors" placeholder={tt(uiT.name)} />
       <Input disabled={!darfSchreiben} value={form.role || ''} onChange={e => update('role', e.target.value)}
         aria-label={von(tt(uiT.position))}
@@ -168,8 +169,10 @@ function CrewRow({ member, onDelete, auswahl }: { member: any; onDelete: () => v
   )
 }
 
-function DepartmentSection({ dept, members, onAdd, onDelete, onCopyEmails, auswahlFuer }: {
+function DepartmentSection({ dept, members, onAdd, onDelete, onCopyEmails, auswahlFuer, legtAn }: {
   dept: string; members: any[]; onAdd: () => void; onDelete: (id: number) => void; onCopyEmails: () => void
+  /** Anlegen läuft: nicht ein zweites Mal (AP D10) */
+  legtAn?: boolean
   auswahlFuer?: (id: number) => { an: boolean; umschalten: (bereich: boolean) => void }
 }) {
   const [open, setOpen] = useState(true)
@@ -226,8 +229,8 @@ function DepartmentSection({ dept, members, onAdd, onDelete, onCopyEmails, auswa
 
           {canEdit && (
             <button
-              onClick={onAdd}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors py-2 w-full"
+              onClick={onAdd} disabled={legtAn}
+              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors py-2 w-full disabled:opacity-50 disabled:cursor-wait"
             >
               <Plus className="w-3 h-3" /> {tt(crewT.addMember)}
             </button>
@@ -257,9 +260,11 @@ export function Component() {
     queryFn: () => api.crew.list(pid),
   })
 
+  // Nach dem Anlegen steht der Cursor im Namen der neuen Zeile (AP D10)
+  const neueZeile = useNeueZeile()
   const createMutation = useMutation({
     mutationFn: (dept: string) => api.crew.create(pid, { name: tt(crewT.neuesMitglied), department: dept, role: '' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['crew', pid] }),
+    onSuccess: (neu: any) => { queryClient.invalidateQueries({ queryKey: ['crew', pid] }); neueZeile(neu?.id) },
   })
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.crew.delete(id),
@@ -321,6 +326,8 @@ export function Component() {
     toast({ title: tt(massT.mailsKopiert).replace('{n}', String(adressen.length)) })
   }
 
+  const neueAbteilungen = DEPARTMENTS.filter(d => !activeDepts.includes(d))
+
   const exportCsv = () => {
     csvHerunterladen('stabliste.csv', [uiT.name, crewT.abteilung, uiT.position, uiT.email, uiT.phone, ...(siehtGagen ? [uiT.feePerDay] : [])].map(tt),
       (crew || []).map((m: any) => [m.name, abteilungName(m.department || 'Sonstiges', tt), m.role, m.email, m.phone, ...(siehtGagen ? [betragCsv(m.fee_per_day || 0)] : [])]))
@@ -344,14 +351,16 @@ export function Component() {
           <Button variant="outline" size="sm" onClick={() => download(api.pdf.stabliste(pid), 'stabliste.pdf')}>
               <Download className="w-3.5 h-3.5 mr-1.5" />PDF
             </Button>
-          {canEdit && (
+          {/* Ein Mitglied kommt über "+ Mitglied" in seiner Abteilung dazu; hier nur
+              eine Abteilung, die es noch nicht gibt (AP D10) */}
+          {canEdit && neueAbteilungen.length > 0 && (
             <>
-              <Select value={newDept} onValueChange={setNewDept}>
+              <Select value={neueAbteilungen.includes(newDept) ? newDept : neueAbteilungen[0]} onValueChange={setNewDept}>
                 <SelectTrigger className="w-36 h-8 text-xs" aria-label={tt(crewT.neueAbteilung)}><SelectValue /></SelectTrigger>
-                <SelectContent>{DEPARTMENTS.map(d => <SelectItem key={d} value={d} className="text-xs">{abteilungName(d, tt)}</SelectItem>)}</SelectContent>
+                <SelectContent>{neueAbteilungen.map(d => <SelectItem key={d} value={d} className="text-xs">{abteilungName(d, tt)}</SelectItem>)}</SelectContent>
               </Select>
-              <Button size="sm" onClick={() => createMutation.mutate(newDept)} disabled={createMutation.isPending}>
-                <Plus className="w-3.5 h-3.5 mr-1.5" />{tt(crewT.add)}
+              <Button size="sm" onClick={() => createMutation.mutate(neueAbteilungen.includes(newDept) ? newDept : neueAbteilungen[0])} disabled={createMutation.isPending}>
+                <Plus className="w-3.5 h-3.5 mr-1.5" />{tt(crewT.abteilungAnlegen)}
               </Button>
             </>
           )}
@@ -406,7 +415,7 @@ export function Component() {
               key={dept}
               dept={dept}
               members={grouped[dept]}
-              onAdd={() => createMutation.mutate(dept)}
+              onAdd={() => createMutation.mutate(dept)} legtAn={createMutation.isPending}
               onDelete={(id) => deleteMutation.mutate(id)}
               onCopyEmails={() => copyAllEmails(dept)}
               auswahlFuer={canEdit ? (id) => ({ an: auswahl.ist(id), umschalten: (bereich) => auswahl.umschalten(id, bereich) }) : undefined}

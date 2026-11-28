@@ -438,10 +438,10 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
                 </button>
               ))}
               {unassignedChars.map(c => (
-                <button key={c.id}
+                <button key={c.id} disabled={addCharMutation.isPending}
                   onClick={() => addCharMutation.mutate(c.id)}
                   aria-label={tt(scenesT.figurRein).replace('{name}', c.name)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-border/60 text-muted-foreground text-xs hover:border-primary/40 hover:text-primary transition-colors"
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-border/60 text-muted-foreground text-xs hover:border-primary/40 hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-wait"
                 >
                   <Plus className="w-3 h-3" />{c.name}
                 </button>
@@ -472,9 +472,9 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
                 <SelectContent>{INVENTORY_CATS.map(c => <SelectItem key={c} value={c} className="text-xs">{scenesT.inventar[c] ? tt(scenesT.inventar[c]) : c}</SelectItem>)}</SelectContent>
               </Select>
               <Input value={newItem} onChange={e => setNewItem(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && newItem && addInventoryMutation.mutate()}
+                onKeyDown={e => e.key === 'Enter' && newItem && !addInventoryMutation.isPending && addInventoryMutation.mutate()}
                 aria-label={tt(scenesT.eintragPh)} placeholder={tt(scenesT.eintragPh)} className="h-7 text-xs flex-1" />
-              <Button size="sm" variant="outline" className="h-7 px-2.5" title={tt(scenesT.addInventory)} onClick={() => newItem && addInventoryMutation.mutate()} disabled={!newItem}>
+              <Button size="sm" variant="outline" className="h-7 px-2.5" title={tt(scenesT.addInventory)} onClick={() => newItem && addInventoryMutation.mutate()} disabled={!newItem || addInventoryMutation.isPending}>
                 <Plus className="w-3 h-3" />
               </Button>
             </div>
