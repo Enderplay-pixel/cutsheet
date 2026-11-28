@@ -33,14 +33,41 @@ const DialogOverlay = React.forwardRef<
 ))
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
+/**
+ * Merkt sich, was vor dem Öffnen den Fokus hatte (AP D5). Gelesen wird beim
+ * ersten Rendern des Inhalts: Ein `autoFocus` im Dialog greift erst danach.
+ * Kam der Klick aus einem Menü, zählt dessen Auslöser - der Eintrag selbst
+ * ist weg, wenn der Dialog schließt.
+ */
+function FokusMerker({ ziel }: { ziel: React.MutableRefObject<HTMLElement | null> }) {
+  React.useState(() => {
+    const aktiv = document.activeElement as HTMLElement | null
+    const menue = aktiv?.closest('[role=menu]')?.getAttribute('aria-labelledby')
+    ziel.current = (menue && document.getElementById(menue)) || aktiv
+    return null
+  })
+  return null
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, onCloseAutoFocus, ...props }, ref) => {
+  const vorher = React.useRef<HTMLElement | null>(null)
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      // Zurück auf den Auslöser (AP D5). Radix kennt nur `DialogTrigger`; die
+      // meisten Dialoge hier öffnen über einen Zustand, und nach dem Schließen
+      // stand der Fokus auf der Seite (gemessen am 29.11.2026).
+      onCloseAutoFocus={(e) => {
+        onCloseAutoFocus?.(e)
+        if (e.defaultPrevented) return
+        const ziel = vorher.current
+        if (ziel && ziel !== document.body && ziel.isConnected) { e.preventDefault(); ziel.focus() }
+      }}
       className={cn(
         'fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4',
         'border border-border/60 bg-card p-6 shadow-2xl rounded-3xl',
@@ -53,6 +80,7 @@ const DialogContent = React.forwardRef<
       )}
       {...props}
     >
+      <FokusMerker ziel={vorher} />
       {children}
       <DialogPrimitive.Close className={cn(
         'absolute right-4 top-4 rounded-lg p-1',
@@ -66,7 +94,8 @@ const DialogContent = React.forwardRef<
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
-))
+  )
+})
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

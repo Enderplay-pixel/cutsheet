@@ -62,8 +62,10 @@ export function RueckfrageHost() {
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => offen.antworten(false)}>{tt(loeschT.abbrechen)}</Button>
-          <Button variant={offen.gefaehrlich ? 'destructive' : 'default'} onClick={() => offen.antworten(true)} autoFocus>
+          {/* Geht etwas verloren, steht der Fokus auf "Abbrechen": Zweimal Eingabe
+              hintereinander löste die Aktion sonst aus (AP D5) */}
+          <Button variant="outline" onClick={() => offen.antworten(false)} autoFocus={!!offen.gefaehrlich}>{tt(loeschT.abbrechen)}</Button>
+          <Button variant={offen.gefaehrlich ? 'destructive' : 'default'} onClick={() => offen.antworten(true)} autoFocus={!offen.gefaehrlich}>
             {offen.ja ?? tt(loeschT.weiter)}
           </Button>
         </DialogFooter>
