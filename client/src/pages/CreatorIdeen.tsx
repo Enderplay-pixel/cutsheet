@@ -107,7 +107,7 @@ export function Component() {
         <div className="flex gap-3 items-end flex-wrap">
           <div className="flex-1 min-w-[240px]">
             <Label className="text-xs text-muted-foreground">{tt(T.idee)}</Label>
-            <Input
+            <Input aria-label={tt(T.idee)}
               value={draft.title}
               onChange={e => setDraft(p => ({ ...p, title: e.target.value }))}
               onKeyDown={e => { if (e.key === 'Enter' && draft.title.trim()) create.mutate() }}
@@ -118,7 +118,7 @@ export function Component() {
           <div className="w-[110px]">
             <Label className="text-xs text-muted-foreground">{tt(T.wirkung)}</Label>
             <Select value={draft.impact} onValueChange={v => setDraft(p => ({ ...p, impact: v }))}>
-              <SelectTrigger className="mt-1 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tt(T.wirkung)} className="mt-1 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[1, 2, 3, 4, 5].map(n => <SelectItem key={n} value={String(n)} className="text-xs">{n}</SelectItem>)}
               </SelectContent>
@@ -127,7 +127,7 @@ export function Component() {
           <div className="w-[110px]">
             <Label className="text-xs text-muted-foreground">{tt(T.aufwand)}</Label>
             <Select value={draft.effort} onValueChange={v => setDraft(p => ({ ...p, effort: v }))}>
-              <SelectTrigger className="mt-1 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tt(T.aufwand)} className="mt-1 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[1, 2, 3, 4, 5].map(n => <SelectItem key={n} value={String(n)} className="text-xs">{n}</SelectItem>)}
               </SelectContent>
@@ -137,7 +137,7 @@ export function Component() {
             <Plus className="w-4 h-4 mr-1.5" />{tt(T.aufnehmen)}
           </Button>
         </div>
-        <Textarea
+        <Textarea aria-label={tt(T.notizPlatzhalter)}
           value={draft.note}
           onChange={e => setDraft(p => ({ ...p, note: e.target.value }))}
           placeholder={tt(T.notizPlatzhalter)}
@@ -172,7 +172,7 @@ export function Component() {
               </div>
 
               <div className="min-w-0 flex-1">
-                <Input
+                <Input aria-label={tt(T.idee)}
                   defaultValue={idea.title}
                   onBlur={e => e.target.value !== idea.title && update.mutate({ id: idea.id, patch: { title: e.target.value } })}
                   className="h-7 px-0 border-0 bg-transparent font-medium focus-visible:ring-0"
@@ -225,7 +225,7 @@ export function Component() {
 
                 <Button
                   variant="ghost" size="sm"
-                  className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                  className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive"
                   onClick={() => remove.mutate(idea.id)}
                   aria-label={tt(T.loeschen)} title={tt(T.loeschen)}
                 >

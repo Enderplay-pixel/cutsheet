@@ -107,7 +107,7 @@ function Auskunft({ pid }: { pid: number }) {
             <div>
               <Label className="text-xs">{tt(dw.bereich)}</Label>
               <Select value={art} onValueChange={v => { setArt(v); setPerson(''); setErgebnis(null) }}>
-                <SelectTrigger className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={tt(dw.bereich)} className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {ARTEN.map(a => <SelectItem key={a.wert} value={a.wert}>{tt(a.label)}</SelectItem>)}
                 </SelectContent>
@@ -116,7 +116,7 @@ function Auskunft({ pid }: { pid: number }) {
             <div className="sm:col-span-2">
               <Label className="text-xs">{tt(dw.person)}</Label>
               <Select value={person} onValueChange={setPerson}>
-                <SelectTrigger className="h-8 text-sm mt-1"><SelectValue placeholder={tt(dw.waehlen)} /></SelectTrigger>
+                <SelectTrigger aria-label={tt(dw.person)} className="h-8 text-sm mt-1"><SelectValue placeholder={tt(dw.waehlen)} /></SelectTrigger>
                 <SelectContent>
                   {liste.map((p: any) => (
                     <SelectItem key={p.id} value={String(p.id)}>
@@ -212,7 +212,7 @@ function Entfernen({ pid }: { pid: number }) {
           <div>
             <Label className="text-xs">{tt(dw.bereich)}</Label>
             <Select value={art} onValueChange={v => { setArt(v); setPerson('') }}>
-              <SelectTrigger className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tt(dw.bereich)} className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {ARTEN.map(a => <SelectItem key={a.wert} value={a.wert}>{tt(a.label)}</SelectItem>)}
               </SelectContent>
@@ -221,7 +221,7 @@ function Entfernen({ pid }: { pid: number }) {
           <div className="sm:col-span-2">
             <Label className="text-xs">{tt(dw.person)}</Label>
             <Select value={person} onValueChange={setPerson}>
-              <SelectTrigger className="h-8 text-sm mt-1"><SelectValue placeholder={tt(dw.waehlen)} /></SelectTrigger>
+              <SelectTrigger aria-label={tt(dw.person)} className="h-8 text-sm mt-1"><SelectValue placeholder={tt(dw.waehlen)} /></SelectTrigger>
               <SelectContent>
                 {liste.map((p: any) => (
                   <SelectItem key={p.id} value={String(p.id)}>

@@ -95,18 +95,18 @@ function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => voi
         <div className="space-y-4 py-2">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(projectsT.labelTitle)}</Label>
-            <Input value={form.title} onChange={e => f('title', e.target.value)}
+            <Input aria-label={tt(projectsT.labelTitle)} value={form.title} onChange={e => f('title', e.target.value)}
               placeholder={tt(projectsT.phTitel)} className="mt-1 h-10 text-base font-medium" autoFocus />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(projectsT.labelGenre)}</Label>
-              <Input value={form.genre} onChange={e => f('genre', e.target.value)} placeholder={tt(projectsT.phGenre)} className="mt-1" />
+              <Input aria-label={tt(projectsT.labelGenre)} value={form.genre} onChange={e => f('genre', e.target.value)} placeholder={tt(projectsT.phGenre)} className="mt-1" />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(projectsT.labelFormat)}</Label>
               <Select value={form.format} onValueChange={v => f('format', v)}>
-                <SelectTrigger className="mt-1 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={tt(projectsT.labelFormat)} className="mt-1 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {FORMATS.map(v =>
                     <SelectItem key={v} value={v} className="text-xs">{formatName(v, tt)}</SelectItem>
@@ -118,18 +118,18 @@ function NewProjectDialog({ open, onClose }: { open: boolean; onClose: () => voi
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(projectsT.regie)}</Label>
-              <Input value={form.director} onChange={e => f('director', e.target.value)} className="mt-1" />
+              <Input aria-label={tt(projectsT.regie)} value={form.director} onChange={e => f('director', e.target.value)} className="mt-1" />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(projectsT.produzent)}</Label>
-              <Input value={form.producer} onChange={e => f('producer', e.target.value)} className="mt-1" />
+              <Input aria-label={tt(projectsT.produzent)} value={form.producer} onChange={e => f('producer', e.target.value)} className="mt-1" />
             </div>
           </div>
           {(firmen || []).length > 0 && (
             <div>
               <Label className="text-xs text-muted-foreground">{tt(projectsT.firma)}</Label>
               <Select value={form.company_id || 'keine'} onValueChange={v => f('company_id', v === 'keine' ? '' : v)}>
-                <SelectTrigger className="mt-1 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={tt(projectsT.firma)} className="mt-1 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="keine" className="text-xs">{tt(projectsT.ohneFirma)}</SelectItem>
                   {(firmen || []).map((firma: any) => (

@@ -54,7 +54,7 @@ function Figure({ label, value, sub, onClick, format }: {
       {sub && (
         <div className="text-[12px] text-muted-foreground mt-2 flex items-center gap-1">
           {sub}
-          <ChevronRight className="w-3 h-3 opacity-0 -translate-x-0.5 transition-[opacity,transform] duration-200 group-hover:opacity-100 group-hover:translate-x-0" />
+          <ChevronRight className="w-3 h-3 opacity-0 -translate-x-0.5 transition-[opacity,transform] duration-200 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 group-hover:translate-x-0" />
         </div>
       )}
     </button>
@@ -498,7 +498,7 @@ export function Component() {
                             <item.icon className="w-4 h-4" />
                           </span>
                           <span className="flex-1 text-left">{item.label}</span>
-                          {item.key && <kbd className="opacity-0 group-hover:opacity-100 transition-opacity">{item.key}</kbd>}
+                          {item.key && <kbd className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">{item.key}</kbd>}
                           <ChevronRight className="w-4 h-4 text-muted-foreground/60" />
                         </button>
                       </li>

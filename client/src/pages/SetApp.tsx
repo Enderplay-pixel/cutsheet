@@ -238,7 +238,7 @@ function ContinuityTab({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-4">
       <Select value={selectedSceneId} onValueChange={setSelectedSceneId}>
-        <SelectTrigger className="h-12 text-base">
+        <SelectTrigger aria-label={tt(T.szeneAuswaehlen)} className="h-12 text-base">
           <SelectValue placeholder={tt(T.szeneAuswaehlen)} />
         </SelectTrigger>
         <SelectContent>
@@ -384,7 +384,7 @@ export function Component() {
               <Skeleton className="h-12 rounded-xl" />
             ) : (
               <Select value={selectedProjectId} onValueChange={v => { setSelectedProjectId(v); setSelectedDayId('') }}>
-                <SelectTrigger className="h-12 text-base rounded-xl">
+                <SelectTrigger aria-label={tt(T.projektWaehlen)} className="h-12 text-base rounded-xl">
                   <SelectValue placeholder={tt(T.projektWaehlen)} />
                 </SelectTrigger>
                 <SelectContent>
@@ -398,7 +398,7 @@ export function Component() {
           <div>
             <div className="text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">{tt(T.drehtag)}</div>
             <Select value={selectedDayId} onValueChange={setSelectedDayId} disabled={!selectedProjectId}>
-              <SelectTrigger className="h-12 text-base rounded-xl">
+              <SelectTrigger aria-label={tt(T.drehtag)} className="h-12 text-base rounded-xl">
                 <SelectValue placeholder={tt(T.drehtagWaehlen)} />
               </SelectTrigger>
               <SelectContent>

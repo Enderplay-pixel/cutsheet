@@ -214,10 +214,10 @@ export function Component() {
 
                 <form onSubmit={handleAuth} className="space-y-3">
                   {mode === 'register' && (
-                    <Input placeholder={tt(uiT.name)} value={name} onChange={e => setName(e.target.value)} required />
+                    <Input aria-label={tt(uiT.name)} placeholder={tt(uiT.name)} value={name} onChange={e => setName(e.target.value)} required />
                   )}
-                  <Input type="email" placeholder={tt(uiT.email)} value={email} onChange={e => setEmail(e.target.value)} required />
-                  <Input
+                  <Input aria-label={tt(uiT.email)} type="email" placeholder={tt(uiT.email)} value={email} onChange={e => setEmail(e.target.value)} required />
+                  <Input aria-label={tt(einladungT.passwort)}
                     type="password"
                     placeholder={tt(einladungT.passwort)}
                     value={password}

@@ -218,7 +218,7 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
             <button
               disabled={gesperrt}
               onClick={() => onDelete(t)}
-              className="shrink-0 p-1.5 rounded-md text-muted-foreground/40 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-[color,background-color,opacity] duration-150 active:scale-[0.88]"
+              className="shrink-0 p-1.5 rounded-md text-muted-foreground/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-[color,background-color,opacity] duration-150 active:scale-[0.88]"
               title={tt(at.aufgabeLoeschen)}
             >
               <Trash2 className="w-3.5 h-3.5" />

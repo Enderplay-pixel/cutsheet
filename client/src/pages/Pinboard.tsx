@@ -70,7 +70,7 @@ function StickyNoteCard({ note, pid }: { note: any; pid: number }) {
       {/* Delete button */}
       <button
         onClick={() => deleteMutation.mutate()}
-        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity w-6 h-6 flex items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-destructive"
+        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity w-6 h-6 flex items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/10 text-muted-foreground hover:text-destructive"
         title={tt(pinboardT.notizLoeschen)}
         disabled={deleteMutation.isPending}
       >
@@ -78,7 +78,7 @@ function StickyNoteCard({ note, pid }: { note: any; pid: number }) {
       </button>
 
       {/* Content */}
-      <textarea
+      <textarea aria-label={tt(pinboardT.notizEingeben)}
         className={`w-full flex-1 resize-none bg-transparent text-sm leading-relaxed placeholder:text-muted-foreground/60 focus:outline-none min-h-[120px]`}
         placeholder={tt(pinboardT.notizEingeben)}
         value={content}

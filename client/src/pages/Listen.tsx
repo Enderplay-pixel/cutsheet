@@ -98,7 +98,7 @@ export function Component() {
                 <div>
                   <Label className="text-xs">{tt(listenT.wasEingelesen)}</Label>
                   <Select value={art} onValueChange={v => { setArt(v); setVorschau(null) }}>
-                    <SelectTrigger className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={tt(listenT.wasEingelesen)} className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {LISTEN.map(l => <SelectItem key={l.wert} value={l.wert}>{tt(l.label)}</SelectItem>)}
                     </SelectContent>

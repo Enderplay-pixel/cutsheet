@@ -215,7 +215,7 @@ function KostenstandSeite() {
               <span>{tt(T.warnungBei)}</span>
               {schwelleBearbeiten ? (
                 <>
-                  <Input disabled={!darfSchreiben}
+                  <Input disabled={!darfSchreiben} aria-label={tt(T.warnungBei)}
                     type="number" min={1} max={200} defaultValue={schwelle}
                     className="h-7 w-20 text-[12px]"
                     onKeyDown={e => {
@@ -367,7 +367,7 @@ function KostenstandSeite() {
         }}
         className="grid grid-cols-2 lg:grid-cols-6 gap-2 mb-6"
       >
-        <Input disabled={!darfSchreiben} value={desc} onChange={e => setDesc(e.target.value)} placeholder={tt(T.beschreibung)} className="col-span-2" required />
+        <Input aria-label={tt(T.beschreibung)} disabled={!darfSchreiben} value={desc} onChange={e => setDesc(e.target.value)} placeholder={tt(T.beschreibung)} className="col-span-2" required />
         {ffa ? (
           <select disabled={!darfSchreiben} value={kostenart} onChange={e => { setKostenart(e.target.value); setZeileId('') }}
             aria-label={tt(K.kostenart)} className="h-10 rounded-md border border-input bg-background px-2 text-sm">
@@ -376,7 +376,7 @@ function KostenstandSeite() {
           </select>
         ) : (
           <>
-            <Input disabled={!darfSchreiben} value={category} onChange={e => setCategory(e.target.value)} placeholder={tt(T.kategorie)} list="kostenstand-categories" />
+            <Input aria-label={tt(T.kategorie)} disabled={!darfSchreiben} value={category} onChange={e => setCategory(e.target.value)} placeholder={tt(T.kategorie)} list="kostenstand-categories" />
             <datalist id="kostenstand-categories">
               {rows.map((r: any) => <option key={r.category} value={r.category} />)}
             </datalist>
@@ -389,10 +389,10 @@ function KostenstandSeite() {
             {zeilenDerArt.map((z: any) => <option key={z.id} value={z.id}>{z.description}</option>)}
           </select>
         )}
-        <Input disabled={!darfSchreiben} value={amount} onChange={e => setAmount(e.target.value)} placeholder={tt(T.betragEuro)} inputMode="decimal" required />
+        <Input aria-label={tt(T.betragEuro)} disabled={!darfSchreiben} value={amount} onChange={e => setAmount(e.target.value)} placeholder={tt(T.betragEuro)} inputMode="decimal" required />
         <Input disabled={!darfSchreiben} value={date} onChange={e => setDate(e.target.value)} type="date" aria-label={tt(T.belegdatum)} />
         <div className="flex gap-2">
-          <Input disabled={!darfSchreiben} value={receiptNo} onChange={e => setReceiptNo(e.target.value)} placeholder={tt(T.belegNr)} className="flex-1" />
+          <Input aria-label={tt(T.belegNr)} disabled={!darfSchreiben} value={receiptNo} onChange={e => setReceiptNo(e.target.value)} placeholder={tt(T.belegNr)} className="flex-1" />
           <Button type="submit" size="icon" disabled={!darfSchreiben || createMutation.isPending}
             title={tt(T.belegHinzufuegen)} aria-label={tt(T.belegHinzufuegen)}>
             <Plus className="w-4 h-4" />
@@ -425,7 +425,7 @@ function KostenstandSeite() {
                   <td className="w-8">
                     {darfSchreiben && <button
                       onClick={() => deleteMutation.mutate(e.id)}
-                      className="p-1.5 rounded-md text-muted-foreground/40 opacity-0 group-hover:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-[color,background-color,opacity] duration-150 active:scale-[0.88]"
+                      className="p-1.5 rounded-md text-muted-foreground/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-[color,background-color,opacity] duration-150 active:scale-[0.88]"
                       title={tt(T.belegLoeschen)} aria-label={tt(T.belegLoeschen)}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

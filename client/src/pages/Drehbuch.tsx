@@ -295,7 +295,7 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
               onKeyDown={e => e.stopPropagation()}
               title={gesperrt ? tt(fassungT.entfallenLassen).replace('{n}', scene.scene_number) : tt(uiT.delete)}
               aria-label={gesperrt ? tt(fassungT.entfallenLassen).replace('{n}', scene.scene_number) : tt(scenesT.szeneLoeschen).replace('{n}', scene.scene_number)}
-              className="w-6 h-6 flex items-center justify-center rounded hover:bg-destructive/10 text-muted-foreground/40 hover:text-destructive transition-colors opacity-0 group-hover:opacity-100"
+              className="w-6 h-6 flex items-center justify-center rounded hover:bg-destructive/10 text-muted-foreground/40 hover:text-destructive transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100"
             >
               <Trash2 className="w-3 h-3" />
             </button>
@@ -519,7 +519,7 @@ function ImportDialog({ open, onClose, projectId }: { open: boolean; onClose: ()
         <p className="text-sm text-muted-foreground">
           {tt(scenesT.importHint)}
         </p>
-        <Textarea value={text} onChange={e => setText(e.target.value)} rows={10}
+        <Textarea aria-label={tt(scenesT.importHint)} value={text} onChange={e => setText(e.target.value)} rows={10}
           placeholder={"1 INT. WOHNKÜCHE - TAG\n2 EXT. PARK - TAG\n3 INT. CAFÉ - NACHT"} className="font-mono text-sm" />
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{tt(uiT.cancel)}</Button>

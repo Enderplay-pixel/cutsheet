@@ -75,7 +75,7 @@ export function ArbeitsplatzRaster({ kategorien, projektId, badges, className }:
                         {zahl}
                       </span>
                     ) : null}
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0 text-muted-foreground/60 opacity-0 -translate-x-0.5 transition-[opacity,transform] duration-150 group-hover:opacity-100 group-hover:translate-x-0" aria-hidden />
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 text-muted-foreground/60 opacity-0 -translate-x-0.5 transition-[opacity,transform] duration-150 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 group-hover:translate-x-0" aria-hidden />
                   </Link>
                 </li>
               )

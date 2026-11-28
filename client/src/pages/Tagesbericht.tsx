@@ -232,22 +232,22 @@ export function Component() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.callTime)}</Label>
-                <TimeInput value={form.call_time} onChange={v => update('call_time', v)} className="mt-1.5 h-10 text-lg font-bold" />
+                <TimeInput label={tt(tagesberichtT.callTime)} value={form.call_time} onChange={v => update('call_time', v)} className="mt-1.5 h-10 text-lg font-bold" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.firstShot)}</Label>
-                <TimeInput value={form.first_shot} onChange={v => update('first_shot', v)} className="mt-1.5 h-10 text-lg font-bold" />
+                <TimeInput label={tt(tagesberichtT.firstShot)} value={form.first_shot} onChange={v => update('first_shot', v)} className="mt-1.5 h-10 text-lg font-bold" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.mittagspause)}</Label>
                 <div className="flex gap-1 mt-1.5">
-                  <TimeInput value={form.lunch_in || 720} onChange={v => update('lunch_in', v)} className="h-10 px-1 min-w-0" />
-                  <TimeInput value={form.lunch_out || 780} onChange={v => update('lunch_out', v)} className="h-10 px-1 min-w-0" />
+                  <TimeInput label={tt(tagesberichtT.mittagVon)} value={form.lunch_in || 720} onChange={v => update('lunch_in', v)} className="h-10 px-1 min-w-0" />
+                  <TimeInput label={tt(tagesberichtT.mittagBis)} value={form.lunch_out || 780} onChange={v => update('lunch_out', v)} className="h-10 px-1 min-w-0" />
                 </div>
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.drehschluss)}</Label>
-                <TimeInput value={form.wrap} onChange={v => update('wrap', v)} className="mt-1.5 h-10 text-lg font-bold" />
+                <TimeInput label={tt(tagesberichtT.drehschluss)} value={form.wrap} onChange={v => update('wrap', v)} className="mt-1.5 h-10 text-lg font-bold" />
               </div>
             </div>
             {shootDuration > 0 && (
@@ -283,12 +283,12 @@ export function Component() {
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.kamerarollen)}</Label>
-                <Input value={form.camera_rolls || ''} onChange={e => update('camera_rolls', e.target.value)}
+                <Input aria-label={tt(tagesberichtT.kamerarollen)} value={form.camera_rolls || ''} onChange={e => update('camera_rolls', e.target.value)}
                   className="mt-1.5 h-9 text-sm" placeholder="A001-A003" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.tonrollen)}</Label>
-                <Input value={form.sound_rolls || ''} onChange={e => update('sound_rolls', e.target.value)}
+                <Input aria-label={tt(tagesberichtT.tonrollen)} value={form.sound_rolls || ''} onChange={e => update('sound_rolls', e.target.value)}
                   className="mt-1.5 h-9 text-sm" placeholder="T001-T003" />
               </div>
             </div>
@@ -397,13 +397,13 @@ export function Component() {
             </h2>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.drehbericht)}</Label>
-              <Textarea value={form.production_notes || ''} onChange={e => update('production_notes', e.target.value)}
+              <Textarea aria-label={tt(tagesberichtT.drehbericht)} value={form.production_notes || ''} onChange={e => update('production_notes', e.target.value)}
                 rows={3} className="mt-1.5 text-sm resize-none"
                 placeholder={tt(tagesberichtT.drehberichtPh)} />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.interneNotizen)}</Label>
-              <Textarea value={form.notes || ''} onChange={e => update('notes', e.target.value)}
+              <Textarea aria-label={tt(tagesberichtT.interneNotizen)} value={form.notes || ''} onChange={e => update('notes', e.target.value)}
                 rows={2} className="mt-1.5 text-sm resize-none" placeholder={tt(tagesberichtT.interneAnmerkPh)} />
             </div>
           </div>

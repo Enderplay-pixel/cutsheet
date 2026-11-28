@@ -105,17 +105,17 @@ function CharacterCard({ char, scenes, onDelete }: { char: any; scenes: any[]; o
         <fieldset disabled={!darfSchreiben} className="border-0 border-t border-border/40 m-0 min-w-0 p-4 bg-muted/20 space-y-3 animate-fade-up">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(uiT.name)}</Label>
-            <Input value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
+            <Input aria-label={tt(uiT.name)} value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(castT.labelAge)}</Label>
-              <Input value={form.age_range || ''} onChange={e => update('age_range', e.target.value)} className="mt-1 h-8 text-sm" placeholder={tt(castT.alterBeispiel)} />
+              <Input aria-label={tt(castT.labelAge)} value={form.age_range || ''} onChange={e => update('age_range', e.target.value)} className="mt-1 h-8 text-sm" placeholder={tt(castT.alterBeispiel)} />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(castT.labelGender)}</Label>
               <Select value={form.gender || ''} onValueChange={v => update('gender', v)}>
-                <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue placeholder="-" /></SelectTrigger>
+                <SelectTrigger aria-label={tt(castT.labelGender)} className="mt-1 h-8 text-xs"><SelectValue placeholder="-" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Männlich" className="text-xs">{tt(castT.genderM)}</SelectItem>
                   <SelectItem value="Weiblich" className="text-xs">{tt(castT.genderF)}</SelectItem>
@@ -127,7 +127,7 @@ function CharacterCard({ char, scenes, onDelete }: { char: any; scenes: any[]; o
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{tt(castT.labelDescr)}</Label>
-            <Textarea value={form.description || ''} onChange={e => update('description', e.target.value)}
+            <Textarea aria-label={tt(castT.labelDescr)} value={form.description || ''} onChange={e => update('description', e.target.value)}
               rows={2} className="mt-1 text-xs resize-none" />
           </div>
           {sceneList.length > 0 && (
@@ -227,12 +227,12 @@ function CastCard({ castMember, characters, daysCount, onDelete, auswahl }: {
         <fieldset disabled={!darfSchreiben} className="border-0 border-t border-border/40 m-0 min-w-0 p-4 bg-muted/20 space-y-3 animate-fade-up">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(castT.labelActor)}</Label>
-            <Input value={form.actor_name || ''} onChange={e => update('actor_name', e.target.value)} className="mt-1 h-8 text-sm" />
+            <Input aria-label={tt(castT.labelActor)} value={form.actor_name || ''} onChange={e => update('actor_name', e.target.value)} className="mt-1 h-8 text-sm" />
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{tt(castT.labelRole)}</Label>
             <Select value={String(form.character_id || '__none__')} onValueChange={v => update('character_id', v === '__none__' ? null : Number(v))}>
-              <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue placeholder={tt(castT.rolleWaehlen)} /></SelectTrigger>
+              <SelectTrigger aria-label={tt(castT.labelRole)} className="mt-1 h-8 text-xs"><SelectValue placeholder={tt(castT.rolleWaehlen)} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__" className="text-xs">{tt(castT.noRole)}</SelectItem>
                 {characters.map(c => <SelectItem key={c.id} value={String(c.id)} className="text-xs">{c.name}</SelectItem>)}
@@ -242,22 +242,22 @@ function CastCard({ castMember, characters, daysCount, onDelete, auswahl }: {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground flex items-center gap-1"><Mail className="w-3 h-3" />{tt(uiT.email)}</Label>
-              <Input value={form.email || ''} onChange={e => update('email', e.target.value)} className="mt-1 h-8 text-xs" type="email" />
+              <Input aria-label={tt(uiT.email)} value={form.email || ''} onChange={e => update('email', e.target.value)} className="mt-1 h-8 text-xs" type="email" />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="w-3 h-3" />{tt(uiT.phone)}</Label>
-              <Input value={form.phone || ''} onChange={e => update('phone', e.target.value)} className="mt-1 h-8 text-xs" />
+              <Input aria-label={tt(uiT.phone)} value={form.phone || ''} onChange={e => update('phone', e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(castT.labelAgency)}</Label>
-              <Input value={form.agency || ''} onChange={e => update('agency', e.target.value)} className="mt-1 h-8 text-xs" />
+              <Input aria-label={tt(castT.labelAgency)} value={form.agency || ''} onChange={e => update('agency', e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
             {siehtGagen && (
             <div>
               <Label className="text-xs text-muted-foreground">{tt(castT.labelFee)}</Label>
-              <Input type="number" value={(form.fee_per_day || 0) / 100}
+              <Input aria-label={tt(castT.labelFee)} type="number" value={(form.fee_per_day || 0) / 100}
                 onChange={e => update('fee_per_day', Math.round(Number(e.target.value) * 100))}
                 className="mt-1 h-8 text-xs" />
             </div>

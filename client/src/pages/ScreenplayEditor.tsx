@@ -513,7 +513,7 @@ function SceneSection({
             {ueberschriftAusSzene(scene)}
           </p>
           {allBlocks.length === 0 && !nurLesen && (
-            <p className="font-mono text-xs text-muted-foreground/30 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <p className="font-mono text-xs text-muted-foreground/30 mt-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">
               {tt(screenplayT.klickInhalt)}
             </p>
           )}
@@ -1245,7 +1245,7 @@ export function Component() {
                     {sd.scene.int_ext} · {scenesT.tageszeit[sd.scene.day_night] ? tt(scenesT.tageszeit[sd.scene.day_night]) : sd.scene.day_night} · {sd.blocks.length} {tt(screenplayT.blocks)}
                   </p>
                 </div>
-                <ChevronRight className="w-3 h-3 text-muted-foreground/30 shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ChevronRight className="w-3 h-3 text-muted-foreground/30 shrink-0 mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity" />
               </button>
             ))
           )}

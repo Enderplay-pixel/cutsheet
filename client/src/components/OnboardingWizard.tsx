@@ -112,7 +112,7 @@ function StepProjekt({
       <div className="space-y-4">
         <div>
           <Label className="text-xs text-muted-foreground">{tt(onboardingT.titelPflicht)}</Label>
-          <Input
+          <Input aria-label={tt(onboardingT.titelPflicht)}
             value={data.title}
             onChange={e => onChange('title', e.target.value)}
             placeholder={tt(onboardingT.meinFilm)}
@@ -123,7 +123,7 @@ function StepProjekt({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(onboardingT.genre)}</Label>
-            <Input
+            <Input aria-label={tt(onboardingT.genre)}
               value={data.genre}
               onChange={e => onChange('genre', e.target.value)}
               placeholder={tt(onboardingT.genreBeispiel)}
@@ -133,7 +133,7 @@ function StepProjekt({
           <div>
             <Label className="text-xs text-muted-foreground">{tt(onboardingT.format)}</Label>
             <Select value={data.format} onValueChange={v => onChange('format', v)}>
-              <SelectTrigger className="mt-1 h-8 text-xs">
+              <SelectTrigger aria-label={tt(onboardingT.format)} className="mt-1 h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -182,7 +182,7 @@ function StepTeam({
       <div className="space-y-4">
         <div>
           <Label className="text-xs text-muted-foreground">{tt(onboardingT.regie)}</Label>
-          <Input
+          <Input aria-label={tt(onboardingT.regie)}
             value={data.director}
             onChange={e => onChange('director', e.target.value)}
             placeholder={tt(onboardingT.regieName)}
@@ -191,7 +191,7 @@ function StepTeam({
         </div>
         <div>
           <Label className="text-xs text-muted-foreground">{tt(onboardingT.produktion)}</Label>
-          <Input
+          <Input aria-label={tt(onboardingT.produktion)}
             value={data.producer}
             onChange={e => onChange('producer', e.target.value)}
             placeholder={tt(onboardingT.produktionName)}
@@ -200,7 +200,7 @@ function StepTeam({
         </div>
         <div>
           <Label className="text-xs text-muted-foreground">{tt(onboardingT.dop)}</Label>
-          <Input
+          <Input aria-label={tt(onboardingT.dop)}
             value={data.dop}
             onChange={e => onChange('dop', e.target.value)}
             placeholder={tt(onboardingT.dopName)}

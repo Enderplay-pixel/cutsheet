@@ -15,6 +15,7 @@ export const activityFeedT = {
   heute:        { de: 'Heute', en: 'Today', fr: "Aujourd'hui" },
   gestern:      { de: 'Gestern', en: 'Yesterday', fr: 'Hier' },
   alle:         { de: 'Alle', en: 'All', fr: 'Tout' },
+  filterName:   { de: 'Aktivitäten filtern', en: 'Filter activity', fr: 'Filtrer l’activité' },
   szenen:       { de: 'Szenen', en: 'Scenes', fr: 'Scènes' },
   cast:         { de: 'Cast', en: 'Cast', fr: 'Casting' },
   stab:         { de: 'Stab', en: 'Crew', fr: 'Équipe' },

@@ -15,6 +15,8 @@ export const tagesberichtT = {
   callTime:          { de: 'Call Time', en: 'Call time', fr: 'Heure de convocation' },
   firstShot:         { de: 'First Shot', en: 'First shot', fr: 'Premier plan' },
   mittagspause:      { de: 'Mittagspause', en: 'Lunch break', fr: 'Pause déjeuner' },
+  mittagVon:         { de: 'Mittagspause von', en: 'Lunch break from', fr: 'Pause déjeuner de' },
+  mittagBis:         { de: 'Mittagspause bis', en: 'Lunch break until', fr: 'Pause déjeuner à' },
   drehschluss:       { de: 'Drehschluss', en: 'Wrap', fr: 'Fin de tournage' },
   drehdauer:         { de: 'Drehdauer:', en: 'Shoot duration:', fr: 'Durée de tournage :' },
   pause:             { de: 'Pause:', en: 'Break:', fr: 'Pause :' },

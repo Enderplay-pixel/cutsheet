@@ -163,7 +163,7 @@ function TakeRow({ take, szenenListe, darf, onUpdate, onDelete }: { take: any; s
         )}
       </td>
       <td className="py-2.5 px-3 text-xs text-muted-foreground max-w-[120px] truncate">{take.notes || ''}</td>
-      <td className="py-2.5 px-3 opacity-0 group-hover:opacity-100 transition-opacity">
+      <td className="py-2.5 px-3 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">
         {darf && (
           <div className="flex gap-1">
             <button onClick={bearbeiten} aria-label={tt(T.takeBearbeiten).replace('{n}', String(take.take_number))} className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors">

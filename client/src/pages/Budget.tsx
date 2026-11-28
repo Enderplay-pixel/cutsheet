@@ -408,7 +408,7 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
         </td>
       )}
       <td className="py-1.5 pr-3 w-8">
-        {darf && <button onClick={onDelete} aria-label={tt(T.positionLoeschenN).replace('{name}', line.description || line.account_code || '')} title={tt(T.positionLoeschen)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-all">
+        {darf && <button onClick={onDelete} aria-label={tt(T.positionLoeschenN).replace('{name}', line.description || line.account_code || '')} title={tt(T.positionLoeschen)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive transition-all">
           <Trash2 className="w-3.5 h-3.5" />
         </button>}
       </td>
@@ -600,7 +600,7 @@ function FinancingRow({ entry, total, onDelete, darf, regionen }: { entry: any; 
             {(form.raten ?? []).length > 0 && <span>{form.raten.length}</span>}
           </button>
           {form.recoupment_rank && <span className="text-[10px] text-muted-foreground whitespace-nowrap" title={form.recoupment_terms || tt(F.rang)}>{tt(F.rangKurz).replace('{n}', String(form.recoupment_rank))}</span>}
-          {darf && <button onClick={onDelete} aria-label={tt(T.finPostenLoeschen)} title={tt(T.postenLoeschen)} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive">
+          {darf && <button onClick={onDelete} aria-label={tt(T.finPostenLoeschen)} title={tt(T.postenLoeschen)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive">
             <Trash2 className="w-3.5 h-3.5" />
           </button>}
         </div>

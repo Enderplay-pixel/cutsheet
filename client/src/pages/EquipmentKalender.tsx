@@ -399,7 +399,7 @@ export function Component() {
             <div>
               <Label className="text-sm font-medium">{tt(T.position)}</Label>
               <Select value={form.equipment_item_id} onValueChange={v => setForm(f => ({ ...f, equipment_item_id: v }))}>
-                <SelectTrigger className="mt-1.5">
+                <SelectTrigger aria-label={tt(T.positionWaehlen)} className="mt-1.5">
                   <SelectValue placeholder={tt(T.positionWaehlen)} />
                 </SelectTrigger>
                 <SelectContent>
@@ -414,7 +414,7 @@ export function Component() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-sm font-medium">{tt(T.von)}</Label>
-                <Input
+                <Input aria-label={tt(T.von)}
                   type="date"
                   value={form.start_date}
                   onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))}
@@ -423,7 +423,7 @@ export function Component() {
               </div>
               <div>
                 <Label className="text-sm font-medium">{tt(T.bis)}</Label>
-                <Input
+                <Input aria-label={tt(T.bis)}
                   type="date"
                   value={form.end_date}
                   onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))}
@@ -434,7 +434,7 @@ export function Component() {
             {endeVorBeginn && <p role="alert" className="text-xs text-destructive">{tt(T.endeVorBeginn)}</p>}
             <div>
               <Label className="text-sm font-medium">{tt(T.notizen)} <span className="text-muted-foreground/50 font-normal">{tt(T.optional)}</span></Label>
-              <Textarea
+              <Textarea aria-label={tt(T.notizenPlatz)}
                 value={form.notes}
                 onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
                 rows={2}

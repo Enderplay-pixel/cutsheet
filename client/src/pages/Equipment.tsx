@@ -105,7 +105,7 @@ function EquipmentItemRow({ item, shootDayCount, onDelete }: { item: any; shootD
       </td>
       <td className="py-2 pr-3 w-8">
         {canEdit && (
-          <button onClick={onDelete} className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+          <button onClick={onDelete} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive"
             title={tt(uiT.delete)} aria-label={`${tt(uiT.delete)}: ${name}`}>
             <Trash2 className="w-3.5 h-3.5" />
           </button>

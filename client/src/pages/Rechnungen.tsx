@@ -140,7 +140,7 @@ function Uebersicht({ firmaId }: { firmaId: number }) {
               <CardTitle className="text-sm">{tt(T.rechnungsausgang)}</CardTitle>
               <div className="flex items-center gap-2">
                 <Select value={filter || 'alle'} onValueChange={v => setFilter(v === 'alle' ? '' : v)}>
-                  <SelectTrigger className="h-7 text-xs w-36"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label={tt(T.rechnungsausgang)} className="h-7 text-xs w-36"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="alle">{tt(T.alle)}</SelectItem>
                     {Object.entries(STATUS).map(([k, s]) => (
@@ -548,7 +548,7 @@ function RechnungBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
               <Select value={werte.client_id ? String(werte.client_id) : 'keiner'}
                 onValueChange={v => setKopf({ ...werte, client_id: v === 'keiner' ? null : Number(v) })}
                 disabled={!istEntwurf}>
-                <SelectTrigger className="h-8 text-sm mt-1"><SelectValue placeholder={tt(T.waehlen)} /></SelectTrigger>
+                <SelectTrigger aria-label={tt(T.auftraggeberEins)} className="h-8 text-sm mt-1"><SelectValue placeholder={tt(T.waehlen)} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="keiner">{tt(T.keiner)}</SelectItem>
                   {(kunden || []).map((k: any) => <SelectItem key={k.id} value={String(k.id)}>{k.name}</SelectItem>)}
@@ -560,7 +560,7 @@ function RechnungBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
               <Select value={werte.project_id ? String(werte.project_id) : 'keines'}
                 onValueChange={v => setKopf({ ...werte, project_id: v === 'keines' ? null : Number(v) })}
                 disabled={!istEntwurf}>
-                <SelectTrigger className="h-8 text-sm mt-1"><SelectValue placeholder={tt(T.ohneProjekt)} /></SelectTrigger>
+                <SelectTrigger aria-label={tt(T.projekt)} className="h-8 text-sm mt-1"><SelectValue placeholder={tt(T.ohneProjekt)} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="keines">{tt(T.ohneProjekt)}</SelectItem>
                   {firmenProjekte.map((p: any) => <SelectItem key={p.id} value={String(p.id)}>{p.title}</SelectItem>)}

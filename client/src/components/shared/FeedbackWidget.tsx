@@ -83,7 +83,9 @@ export function FeedbackWidget({ collapsed }: { collapsed: boolean }) {
             ))}
           </div>
 
-          <textarea
+          <textarea aria-label={category === 'fehler'
+              ? tt(feedbackT.wasPassiert)
+              : tt(feedbackT.erzaehl)}
             value={message}
             onChange={e => setMessage(e.target.value)}
             placeholder={category === 'fehler'

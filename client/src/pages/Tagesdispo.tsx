@@ -570,7 +570,7 @@ function PersonSection({
                     onClick={() => onDelete(entry.id)}
                     aria-label={tt(D.ausDispo).replace('{name}', wer(entry))}
                     title={tt(D.ausDispoKurz)}
-                    className="w-6 h-6 inline-flex items-center justify-center rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all"
+                    className="w-6 h-6 inline-flex items-center justify-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>

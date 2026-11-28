@@ -165,7 +165,7 @@ function VFXRow({ shot, pid, onEdit }: { shot: VFXShot; pid: number; onEdit: (s:
       <td className="py-2.5 px-3 text-sm text-muted-foreground">{shot.deadline ? formatDate(shot.deadline) : '-'}</td>
       <td className="py-2.5 px-3 text-sm text-muted-foreground max-w-[120px] truncate" title={shot.notes}>{shot.notes || '-'}</td>
       <td className="py-2.5 px-3 text-right">
-        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">
           {canEdit && (
             <>
               <button

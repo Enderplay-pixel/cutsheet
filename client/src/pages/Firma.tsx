@@ -99,7 +99,7 @@ function FirmenListe() {
       <Card>
         <CardHeader className="pb-2 pt-3"><CardTitle className="text-sm">Neue Firma</CardTitle></CardHeader>
         <CardContent className="flex gap-2">
-          <Input
+          <Input aria-label="Nordlicht Film"
             value={name}
             onChange={e => setName(e.target.value)}
             placeholder="Nordlicht Film"
@@ -329,7 +329,7 @@ function Adressbuch({ firmaId, projekte }: { firmaId: number; projekte: any[] })
           <CardContent className="space-y-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-              <Input value={suche} onChange={e => setSuche(e.target.value)}
+              <Input aria-label="Name, Funktion, Abteilung, Stichwort" value={suche} onChange={e => setSuche(e.target.value)}
                 placeholder="Name, Funktion, Abteilung, Stichwort" className="h-8 text-sm pl-8" />
             </div>
 
@@ -423,7 +423,7 @@ function Adressbuch({ firmaId, projekte }: { firmaId: number; projekte: any[] })
               <div>
                 <Label className="text-xs">Art</Label>
                 <Select value={entwurf.kind || 'crew'} onValueChange={v => setEntwurf({ ...entwurf, kind: v })}>
-                  <SelectTrigger className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Art" className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="crew">Stab</SelectItem>
                     <SelectItem value="cast">Besetzung</SelectItem>
@@ -449,7 +449,7 @@ function Adressbuch({ firmaId, projekte }: { firmaId: number; projekte: any[] })
             <div>
               <Label className="text-xs">Projekt</Label>
               <Select value={zielProjekt} onValueChange={setZielProjekt}>
-                <SelectTrigger className="h-8 text-sm mt-1"><SelectValue placeholder="Projekt wählen" /></SelectTrigger>
+                <SelectTrigger aria-label="Projekt" className="h-8 text-sm mt-1"><SelectValue placeholder="Projekt wählen" /></SelectTrigger>
                 <SelectContent>
                   {projekte.map((p: any) => <SelectItem key={p.id} value={String(p.id)}>{p.title}</SelectItem>)}
                 </SelectContent>
@@ -616,7 +616,7 @@ function Mitglieder({ firmaId, mitglieder, istInhaber }: { firmaId: number; mitg
             <div>
               <Label className="text-xs">Rolle in der Firma</Label>
               <Select value={rolle} onValueChange={setRolle}>
-                <SelectTrigger className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Rolle in der Firma" className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(FIRMENROLLEN).map(([k, label]) => (
                     <SelectItem key={k} value={k}>{label}</SelectItem>

@@ -382,7 +382,7 @@ export function Component() {
             <div>
               <Label className="text-sm font-medium">Darsteller</Label>
               <Select value={form.cast_id} onValueChange={v => setForm(f => ({ ...f, cast_id: v }))}>
-                <SelectTrigger className="mt-1.5">
+                <SelectTrigger aria-label="Darsteller wählen" className="mt-1.5">
                   <SelectValue placeholder="Darsteller wählen" />
                 </SelectTrigger>
                 <SelectContent>
@@ -397,7 +397,7 @@ export function Component() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-sm font-medium">Von</Label>
-                <Input
+                <Input aria-label="Von"
                   type="date"
                   value={form.start_date}
                   onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))}
@@ -406,7 +406,7 @@ export function Component() {
               </div>
               <div>
                 <Label className="text-sm font-medium">Bis</Label>
-                <Input
+                <Input aria-label="Bis"
                   type="date"
                   value={form.end_date}
                   onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))}
@@ -419,7 +419,7 @@ export function Component() {
               <Label className="text-sm font-medium">
                 Grund <span className="text-muted-foreground/50 font-normal">(optional)</span>
               </Label>
-              <Textarea
+              <Textarea aria-label="z.B. anderes Projekt, Urlaub..."
                 value={form.reason}
                 onChange={e => setForm(f => ({ ...f, reason: e.target.value }))}
                 rows={2}

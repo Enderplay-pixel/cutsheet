@@ -223,7 +223,7 @@ export function Component() {
                   <div>
                     <Label className="text-xs">{tt(ec.verteiler)}</Label>
                     <Select value={verteilerId || 'keiner'} onValueChange={v => setVerteilerId(v === 'keiner' ? '' : v)}>
-                      <SelectTrigger className="h-8 text-xs mt-1">
+                      <SelectTrigger aria-label={tt(ec.verteiler)} className="h-8 text-xs mt-1">
                         <SelectValue placeholder={tt(ec.einzelnAuswaehlen)} />
                       </SelectTrigger>
                       <SelectContent>
@@ -627,7 +627,7 @@ function VerteilerBereich({ pid, verteiler, crew, darfSchreiben }: { pid: number
             <div>
               <Label className="text-xs">{tt(ec.werGehoert)}</Label>
               <Select value={regel} onValueChange={setRegel}>
-                <SelectTrigger className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={tt(ec.werGehoert)} className="h-8 text-sm mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(REGEL_TEXT).filter(([k]) => k !== 'manuell' && k !== 'drehtag').map(([k, label]) => (
                     <SelectItem key={k} value={k}>{tt(label)}</SelectItem>
@@ -639,7 +639,7 @@ function VerteilerBereich({ pid, verteiler, crew, darfSchreiben }: { pid: number
               <div>
                 <Label className="text-xs">{tt(ec.abteilung)}</Label>
                 <Select value={parameter} onValueChange={setParameter}>
-                  <SelectTrigger className="h-8 text-sm mt-1"><SelectValue placeholder={tt(ec.abteilungWaehlen)} /></SelectTrigger>
+                  <SelectTrigger aria-label={tt(ec.abteilung)} className="h-8 text-sm mt-1"><SelectValue placeholder={tt(ec.abteilungWaehlen)} /></SelectTrigger>
                   <SelectContent>
                     {abteilungen.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}
                   </SelectContent>

@@ -69,7 +69,7 @@ function NewVideoDialog({ open, onClose, projectId }: { open: boolean; onClose: 
         <div className="space-y-4 py-2">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(vt.arbeitstitel)}</Label>
-            <Input
+            <Input aria-label={tt(vt.arbeitstitel)}
               value={form.title} autoFocus className="mt-1 h-10 text-base font-medium"
               placeholder={tt(vt.titelPlatzhalter)}
               onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
@@ -79,7 +79,7 @@ function NewVideoDialog({ open, onClose, projectId }: { open: boolean; onClose: 
             <div>
               <Label className="text-xs text-muted-foreground">{tt(vt.plattform)}</Label>
               <Select value={form.platform} onValueChange={v => setForm(p => ({ ...p, platform: v }))}>
-                <SelectTrigger className="mt-1 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={tt(vt.plattform)} className="mt-1 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PLATFORMS.map(p => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
                 </SelectContent>
@@ -87,7 +87,7 @@ function NewVideoDialog({ open, onClose, projectId }: { open: boolean; onClose: 
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(vt.zielLaufzeit)}</Label>
-              <Input
+              <Input aria-label={tt(vt.zielLaufzeit)}
                 type="number" min="0" step="0.5" value={form.targetMinutes} className="mt-1"
                 onChange={e => setForm(p => ({ ...p, targetMinutes: e.target.value }))}
               />
@@ -95,7 +95,7 @@ function NewVideoDialog({ open, onClose, projectId }: { open: boolean; onClose: 
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{tt(vt.hook)}</Label>
-            <Textarea
+            <Textarea aria-label={tt(vt.hook)}
               value={form.hook} rows={2} className="mt-1 text-sm"
               placeholder={tt(vt.hookPlatzhalter)}
               onChange={e => setForm(p => ({ ...p, hook: e.target.value }))}
@@ -240,7 +240,7 @@ export function Component() {
 
               <Button
                 variant="ghost" size="sm"
-                className="shrink-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive"
                 aria-label={tt(vt.loeschen)} title={tt(vt.loeschen)}
                 onClick={e => {
                   e.stopPropagation()

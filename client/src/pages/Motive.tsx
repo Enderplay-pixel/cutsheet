@@ -206,7 +206,7 @@ function LocationReleaseSection({ locId, locName }: { locId: number; locName: st
         <div>
           <Label className="text-xs text-muted-foreground">{tt(locT.eigentuemer)}</Label>
           <div className="flex gap-2 mt-1">
-            <Input
+            <Input aria-label={tt(locT.eigentuemer)}
               value={ownerName}
               onChange={e => setOwnerName(e.target.value)}
               placeholder={tt(locT.eigentuemerPh)}
@@ -525,40 +525,40 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
           <fieldset disabled={!darfSchreiben} className="space-y-3 border-0 p-0 m-0 min-w-0">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(locT.labelName)}</Label>
-            <Input value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
+            <Input aria-label={tt(locT.labelName)} value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <Label className="text-xs text-muted-foreground">{tt(locT.labelAddress)}</Label>
-              <Input value={form.address || ''} onChange={e => update('address', e.target.value)} className="mt-1 h-8 text-xs" />
+              <Input aria-label={tt(locT.labelAddress)} value={form.address || ''} onChange={e => update('address', e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(locT.plz)}</Label>
-              <Input value={form.zip || ''} onChange={e => update('zip', e.target.value)} className="mt-1 h-8 text-xs" />
+              <Input aria-label={tt(locT.plz)} value={form.zip || ''} onChange={e => update('zip', e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
           </div>
 
           <div>
             <Label className="text-xs text-muted-foreground">{tt(locT.stadt)}</Label>
-            <Input value={form.city || ''} onChange={e => update('city', e.target.value)} className="mt-1 h-8 text-sm" />
+            <Input aria-label={tt(locT.stadt)} value={form.city || ''} onChange={e => update('city', e.target.value)} className="mt-1 h-8 text-sm" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(locT.ansprechpartner)}</Label>
-              <Input value={form.contact_name || ''} onChange={e => update('contact_name', e.target.value)} className="mt-1 h-8 text-xs" />
+              <Input aria-label={tt(locT.ansprechpartner)} value={form.contact_name || ''} onChange={e => update('contact_name', e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(locT.telefon)}</Label>
-              <Input value={form.contact_phone || ''} onChange={e => update('contact_phone', e.target.value)} className="mt-1 h-8 text-xs" />
+              <Input aria-label={tt(locT.telefon)} value={form.contact_phone || ''} onChange={e => update('contact_phone', e.target.value)} className="mt-1 h-8 text-xs" />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 items-end">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(locT.mieteTag)}</Label>
-              <Input type="number" value={(form.rental_fee || 0) / 100}
+              <Input aria-label={tt(locT.mieteTag)} type="number" value={(form.rental_fee || 0) / 100}
                 onChange={e => update('rental_fee', Math.round(Number(e.target.value) * 100))}
                 className="mt-1 h-8 text-sm" />
             </div>
@@ -579,30 +579,30 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(DT.krankenhaus)}</Label>
-                <Input value={form.hospital_name || ''} onChange={e => update('hospital_name', e.target.value)} className="mt-1 h-8 text-xs" />
+                <Input aria-label={tt(DT.krankenhaus)} value={form.hospital_name || ''} onChange={e => update('hospital_name', e.target.value)} className="mt-1 h-8 text-xs" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(DT.krankenhausAdresse)}</Label>
-                <Input value={form.hospital_address || ''} onChange={e => update('hospital_address', e.target.value)} className="mt-1 h-8 text-xs" />
+                <Input aria-label={tt(DT.krankenhausAdresse)} value={form.hospital_address || ''} onChange={e => update('hospital_address', e.target.value)} className="mt-1 h-8 text-xs" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(DT.krankenhausTelefon)}</Label>
-                <Input value={form.hospital_phone || ''} onChange={e => update('hospital_phone', e.target.value)} className="mt-1 h-8 text-xs" />
+                <Input aria-label={tt(DT.krankenhausTelefon)} value={form.hospital_phone || ''} onChange={e => update('hospital_phone', e.target.value)} className="mt-1 h-8 text-xs" />
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(DT.basecamp)}</Label>
-                <Input value={form.basecamp || ''} onChange={e => update('basecamp', e.target.value)} className="mt-1 h-8 text-xs" />
+                <Input aria-label={tt(DT.basecamp)} value={form.basecamp || ''} onChange={e => update('basecamp', e.target.value)} className="mt-1 h-8 text-xs" />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{tt(DT.parken)}</Label>
-                <Input value={form.parking_info || ''} onChange={e => update('parking_info', e.target.value)} className="mt-1 h-8 text-xs" />
+                <Input aria-label={tt(DT.parken)} value={form.parking_info || ''} onChange={e => update('parking_info', e.target.value)} className="mt-1 h-8 text-xs" />
               </div>
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(DT.anfahrt)}</Label>
-              <Textarea value={form.directions || ''} onChange={e => update('directions', e.target.value)} rows={2} className="mt-1 text-xs resize-none" />
+              <Textarea aria-label={tt(DT.anfahrt)} value={form.directions || ''} onChange={e => update('directions', e.target.value)} rows={2} className="mt-1 text-xs resize-none" />
             </div>
             <div className="flex items-center gap-2.5">
               <Switch checked={!!form.permit_required} onCheckedChange={v => update('permit_required', v)} id={`genehmigung-${loc.id}`} />
@@ -619,7 +619,7 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
 
           <div>
             <Label className="text-xs text-muted-foreground">{tt(locT.labelNotes)}</Label>
-            <Textarea value={form.notes || ''} onChange={e => update('notes', e.target.value)}
+            <Textarea aria-label={tt(locT.labelNotes)} value={form.notes || ''} onChange={e => update('notes', e.target.value)}
               rows={2} className="mt-1 text-xs resize-none" placeholder={tt(locT.notizenPh)} />
           </div>
           </fieldset>
@@ -632,12 +632,12 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
           <fieldset disabled={!darfSchreiben} className="grid grid-cols-2 gap-3 border-0 p-0 m-0 min-w-0">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(locT.breitengrad)}</Label>
-              <Input type="number" value={form.lat || ''} onChange={e => update('lat', e.target.value ? Number(e.target.value) : null)}
+              <Input aria-label={tt(locT.breitengrad)} type="number" value={form.lat || ''} onChange={e => update('lat', e.target.value ? Number(e.target.value) : null)}
                 className="mt-1 h-8 text-xs font-mono" placeholder="52.520008" step="any" />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">{tt(locT.laengengrad)}</Label>
-              <Input type="number" value={form.lng || ''} onChange={e => update('lng', e.target.value ? Number(e.target.value) : null)}
+              <Input aria-label={tt(locT.laengengrad)} type="number" value={form.lng || ''} onChange={e => update('lng', e.target.value ? Number(e.target.value) : null)}
                 className="mt-1 h-8 text-xs font-mono" placeholder="13.404954" step="any" />
             </div>
           </fieldset>

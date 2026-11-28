@@ -154,7 +154,7 @@ function CrewRow({ member, onDelete, auswahl }: { member: any; onDelete: () => v
       )}
 
       {/* Actions */}
-      <div className="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+      <div className="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">
         <button onClick={copyEmail} className="w-6 h-6 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-primary transition-colors" title={tt(crewT.copyEmail)}>
           {copied ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
         </button>

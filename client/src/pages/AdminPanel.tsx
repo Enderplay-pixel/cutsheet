@@ -280,19 +280,19 @@ function UsersTab({ me }: { me: { id: number } }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">Name</label>
-              <Input value={newUser.name} onChange={e => setNewUser(p => ({ ...p, name: e.target.value }))} placeholder="Vorname Nachname" className="h-8 text-sm" />
+              <Input aria-label="Name" value={newUser.name} onChange={e => setNewUser(p => ({ ...p, name: e.target.value }))} placeholder="Vorname Nachname" className="h-8 text-sm" />
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">E-Mail *</label>
-              <Input value={newUser.email} onChange={e => setNewUser(p => ({ ...p, email: e.target.value }))} placeholder="mail@example.com" className="h-8 text-sm" type="email" />
+              <Input aria-label="E-Mail" value={newUser.email} onChange={e => setNewUser(p => ({ ...p, email: e.target.value }))} placeholder="mail@example.com" className="h-8 text-sm" type="email" />
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">Passwort *</label>
-              <Input value={newUser.password} onChange={e => setNewUser(p => ({ ...p, password: e.target.value }))} placeholder="Min. 8 Zeichen" className="h-8 text-sm" type="password" />
+              <Input aria-label="Passwort" value={newUser.password} onChange={e => setNewUser(p => ({ ...p, password: e.target.value }))} placeholder="Min. 8 Zeichen" className="h-8 text-sm" type="password" />
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">Rolle</label>
-              <select
+              <select aria-label="Rolle"
                 value={newUser.role}
                 onChange={e => setNewUser(p => ({ ...p, role: e.target.value }))}
                 className="h-8 w-full text-sm bg-background border border-border rounded-md px-2"

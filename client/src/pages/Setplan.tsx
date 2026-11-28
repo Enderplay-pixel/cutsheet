@@ -64,7 +64,8 @@ function nextLabel(kind: string, items: any[]): string {
  * als eigene Anfrage hinaus: zehn Schritte, zehn Anfragen (gemessen am
  * 31.10.2026), ein Zug über die Blickrichtung leicht dreihundert.
  */
-function Regler({ wert, min, max, step, onFertig, beschriftung, disabled }: {
+function Regler({ name, wert, min, max, step, onFertig, beschriftung, disabled }: {
+  name: string
   wert: number; min: number; max: number; step?: number
   onFertig: (wert: number) => void
   beschriftung: (wert: number) => React.ReactNode
@@ -76,7 +77,7 @@ function Regler({ wert, min, max, step, onFertig, beschriftung, disabled }: {
   return (
     <div>
       {beschriftung(lokal)}
-      <input
+      <input aria-label={name}
         type="range" min={min} max={max} step={step} value={lokal} disabled={disabled} className="w-full mt-1"
         onChange={e => setLokal(Number(e.target.value))}
         onPointerUp={fertig} onKeyUp={fertig} onBlur={fertig}
@@ -447,7 +448,7 @@ export function Component() {
           <fieldset disabled={!darfSchreiben} className="space-y-4 border-0 p-0 m-0 min-w-0">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(setplanT.name)}</Label>
-              <Input
+              <Input aria-label={tt(setplanT.name)}
                 key={plan?.id} defaultValue={plan?.name} className="mt-1 text-sm"
                 onBlur={e => e.target.value !== plan?.name && updatePlan.mutate({ name: e.target.value })}
               />
@@ -472,7 +473,7 @@ export function Component() {
 
                 <div>
                   <Label className="text-xs text-muted-foreground">{tt(setplanT.beschriftung)}</Label>
-                  <Input
+                  <Input aria-label={tt(setplanT.beschriftung)}
                     key={selectedItem.id} defaultValue={selectedItem.label} className="mt-1 text-sm"
                     onBlur={e => e.target.value !== selectedItem.label &&
                       updateItem.mutate({ id: selectedItem.id, patch: { label: e.target.value } })}
@@ -483,7 +484,7 @@ export function Component() {
                   <Label className="text-xs text-muted-foreground">{tt(setplanT.typ)}</Label>
                   <Select value={selectedItem.kind}
                     onValueChange={k => updateItem.mutate({ id: selectedItem.id, patch: { kind: k } })}>
-                    <SelectTrigger className="mt-1 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={tt(setplanT.typ)} className="mt-1 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {ITEM_TYPES.map(t => <SelectItem key={t.kind} value={t.kind} className="text-xs">{tt(t.label)}</SelectItem>)}
                     </SelectContent>
@@ -493,7 +494,7 @@ export function Component() {
                 {typeOf(selectedItem.kind).directional && (
                   <Regler
                     key={`r-${selectedItem.id}`}
-                    wert={selectedItem.rotation ?? 0} min={0} max={359}
+                    name={tt(setplanT.richtungName)} wert={selectedItem.rotation ?? 0} min={0} max={359}
                     onFertig={w => updateItem.mutate({ id: selectedItem.id, patch: { rotation: w } })}
                     beschriftung={w => (
                       <Label className="text-xs text-muted-foreground flex items-center gap-1">
@@ -505,7 +506,7 @@ export function Component() {
 
                 <Regler
                   key={`g-${selectedItem.id}`}
-                  wert={selectedItem.size ?? 100} min={40} max={300} step={10}
+                  name={tt(setplanT.groesseName)} wert={selectedItem.size ?? 100} min={40} max={300} step={10}
                   onFertig={w => updateItem.mutate({ id: selectedItem.id, patch: { size: w } })}
                   beschriftung={w => <Label className="text-xs text-muted-foreground">{tt(setplanT.groesse).replace('{n}', String(w))}</Label>}
                 />
@@ -523,7 +524,7 @@ export function Component() {
 
             <div className="pt-3 border-t border-border/50">
               <Label className="text-xs text-muted-foreground">{tt(setplanT.notizen)}</Label>
-              <Textarea
+              <Textarea aria-label={tt(setplanT.notizen)}
                 key={plan?.id} defaultValue={plan?.notes} rows={4} className="mt-1 text-sm"
                 placeholder={tt(setplanT.notizenBeispiel)}
                 onBlur={e => e.target.value !== plan?.notes && updatePlan.mutate({ notes: e.target.value })}

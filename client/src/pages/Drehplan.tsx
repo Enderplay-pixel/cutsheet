@@ -108,17 +108,17 @@ function AddDayDialog({ open, onClose, projectId, units, vorgabeUnit }: {
           {mode === 'single' ? (
             <div>
               <label className="text-sm font-medium block mb-1">{tt(T.datum)}</label>
-              <Input type="date" value={date} onChange={e => setDate(e.target.value)} />
+              <Input aria-label={tt(T.datum)} type="date" value={date} onChange={e => setDate(e.target.value)} />
             </div>
           ) : (
             <div className="space-y-2">
               <div>
                 <label className="text-sm font-medium block mb-1">{tt(T.von)}</label>
-                <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                <Input aria-label={tt(T.von)} type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
               </div>
               <div>
                 <label className="text-sm font-medium block mb-1">{tt(T.bis)}</label>
-                <Input type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} />
+                <Input aria-label={tt(T.bis)} type="date" value={endDate} min={startDate} onChange={e => setEndDate(e.target.value)} />
               </div>
               <div className="flex items-center gap-2 pt-1">
                 <Switch id="zeitraum-wochenenden" checked={wochenenden} onCheckedChange={setWochenenden} />

@@ -182,7 +182,7 @@ function CueRow({ cue, pid, onEdit }: { cue: MusicCue; pid: number; onEdit: (c: 
       <td className="py-2.5 px-3 text-sm text-muted-foreground">{cue.scene_number ? tt(musiklisteT.szeneN).replace('{n}', cue.scene_number) : '-'}</td>
       <td className="py-2.5 px-3 text-sm text-muted-foreground max-w-[120px] truncate" title={cue.notes}>{cue.notes || '-'}</td>
       <td className="py-2.5 px-3 text-right">
-        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">
           {canEdit && (
             <>
               <button

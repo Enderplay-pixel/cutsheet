@@ -128,7 +128,7 @@ function Teleprompter({ sections, wpm, onClose }: { sections: any[]; wpm: number
         </label>
         <span className="text-white/50 text-xs">Leertaste startet und pausiert, Esc schließt</span>
         <div className="flex-1" />
-        <Button variant="ghost" size="sm" className="text-white hover:bg-white/10" onClick={onClose}>
+        <Button variant="ghost" size="sm" className="text-white hover:bg-white/10" onClick={onClose} aria-label="Teleprompter schließen">
           <X className="w-4 h-4" />
         </Button>
       </div>
@@ -336,7 +336,7 @@ export function Component() {
         </Button>
       </div>
 
-      <Input
+      <Input aria-label="Arbeitstitel des Videos"
         defaultValue={video.title}
         onChange={e => saveTitle(e.target.value)}
         placeholder="Arbeitstitel des Videos"
@@ -366,7 +366,7 @@ export function Component() {
         </span>
         <span className="text-xs text-muted-foreground">
           Sprechtempo
-          <Input
+          <Input aria-label="Sprechtempo in Wörtern je Minute"
             type="number" min="80" max="260" defaultValue={video.wpm}
             onBlur={e => updateVideo.mutate({ wpm: Math.max(80, Math.min(260, Number(e.target.value) || 150)) })}
             className="inline-block h-6 w-16 mx-1.5 px-1.5 text-center text-xs"
@@ -389,7 +389,7 @@ export function Component() {
         <TabsContent value="script" className="mt-5">
           <div className="mb-5">
             <Label className="text-xs text-muted-foreground">Hook - die ersten Sekunden entscheiden</Label>
-            <Textarea
+            <Textarea aria-label="Hook - die ersten Sekunden entscheiden"
               defaultValue={video.hook} rows={2}
               onChange={e => saveHook(e.target.value)}
               placeholder="Womit hältst du die Leute in den ersten fünf Sekunden?"
@@ -407,7 +407,7 @@ export function Component() {
                 <div className="space-y-1.5">
                   <div className="font-mono text-sm font-bold">{s.timecode}</div>
                   <Select value={s.kind} onValueChange={k => updateSection.mutate({ id: s.id, patch: { kind: k } })}>
-                    <SelectTrigger className={cn('h-6 text-[10px] px-1.5', KIND_COLOR[s.kind])}><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={s.timecode} className={cn('h-6 text-[10px] px-1.5', KIND_COLOR[s.kind])}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {SECTION_KINDS.map(k => <SelectItem key={k.value} value={k.value} className="text-xs">{k.label}</SelectItem>)}
                     </SelectContent>
@@ -423,12 +423,12 @@ export function Component() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Input
+                  <Input aria-label="Überschrift (wird zur Kapitelmarke)"
                     defaultValue={s.heading} placeholder="Überschrift (wird zur Kapitelmarke)"
                     onBlur={e => e.target.value !== s.heading && updateSection.mutate({ id: s.id, patch: { heading: e.target.value } })}
                     className="h-7 text-xs font-semibold"
                   />
-                  <Textarea
+                  <Textarea aria-label={s.kind === 'broll' ? 'B-Roll braucht keinen Sprechtext' : 'Was sagst du hier? [Regieanweisungen in Klammern zählen nicht mit]'}
                     defaultValue={s.spoken} rows={4}
                     placeholder={s.kind === 'broll' ? 'B-Roll braucht keinen Sprechtext' : 'Was sagst du hier? [Regieanweisungen in Klammern zählen nicht mit]'}
                     onBlur={e => e.target.value !== s.spoken && updateSection.mutate({ id: s.id, patch: { spoken: e.target.value } })}
@@ -437,12 +437,12 @@ export function Component() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Input
+                  <Input aria-label="Soll-Sekunden"
                     type="number" min="0" defaultValue={s.target_seconds} placeholder="Soll-Sekunden"
                     onBlur={e => Number(e.target.value) !== s.target_seconds && updateSection.mutate({ id: s.id, patch: { target_seconds: Math.max(0, Number(e.target.value) || 0) } })}
                     className="h-7 text-xs"
                   />
-                  <Textarea
+                  <Textarea aria-label="Was ist zu sehen? Einblendungen, Screencast, Schnittnotizen"
                     defaultValue={s.visuals} rows={4}
                     placeholder="Was ist zu sehen? Einblendungen, Screencast, Schnittnotizen"
                     onBlur={e => e.target.value !== s.visuals && updateSection.mutate({ id: s.id, patch: { visuals: e.target.value } })}
@@ -478,7 +478,7 @@ export function Component() {
           <div className="grid md:grid-cols-2 gap-6 max-w-5xl">
             <div>
               <Label className="text-xs text-muted-foreground">Titel-Varianten <span className="opacity-60">- eine pro Zeile</span></Label>
-              <Textarea
+              <Textarea aria-label={'Ich habe 30 Tage lang …\nWarum niemand über … spricht'}
                 defaultValue={video.title_variants} rows={5} className="mt-1 text-sm"
                 placeholder={'Ich habe 30 Tage lang …\nWarum niemand über … spricht'}
                 onBlur={e => e.target.value !== video.title_variants && updateVideo.mutate({ title_variants: e.target.value })}
@@ -486,7 +486,7 @@ export function Component() {
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">Thumbnail-Ideen <span className="opacity-60">- eine pro Zeile</span></Label>
-              <Textarea
+              <Textarea aria-label={'Großes Gesicht links, Pfeil rechts\nVorher/Nachher gesplittet'}
                 defaultValue={video.thumbnail_ideas} rows={5} className="mt-1 text-sm"
                 placeholder={'Großes Gesicht links, Pfeil rechts\nVorher/Nachher gesplittet'}
                 onBlur={e => e.target.value !== video.thumbnail_ideas && updateVideo.mutate({ thumbnail_ideas: e.target.value })}
@@ -495,12 +495,12 @@ export function Component() {
 
             <div>
               <Label className="text-xs text-muted-foreground">Serie / Format</Label>
-              <Input defaultValue={video.series} className="mt-1 text-sm" placeholder="z. B. Studio-Tour, Q&A"
+              <Input aria-label="Serie / Format" defaultValue={video.series} className="mt-1 text-sm" placeholder="z. B. Studio-Tour, Q&A"
                 onBlur={e => e.target.value !== video.series && updateVideo.mutate({ series: e.target.value })} />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">Such-Keyword</Label>
-              <Input defaultValue={video.keyword} className="mt-1 text-sm" placeholder="Wonach wird gesucht?"
+              <Input aria-label="Such-Keyword" defaultValue={video.keyword} className="mt-1 text-sm" placeholder="Wonach wird gesucht?"
                 onBlur={e => e.target.value !== video.keyword && updateVideo.mutate({ keyword: e.target.value })} />
             </div>
 
@@ -527,7 +527,7 @@ export function Component() {
 
             <div className="md:col-span-2">
               <Label className="text-xs text-muted-foreground">Videobeschreibung</Label>
-              <Textarea
+              <Textarea aria-label="Videobeschreibung"
                 defaultValue={video.description} rows={7} className="mt-1 text-sm"
                 placeholder="Was steht unter dem Video? Links, Kapitel, Quellen."
                 onBlur={e => e.target.value !== video.description && updateVideo.mutate({ description: e.target.value })}
@@ -535,7 +535,7 @@ export function Component() {
             </div>
             <div className="md:col-span-2">
               <Label className="text-xs text-muted-foreground">Tags <span className="opacity-60">- kommagetrennt</span></Label>
-              <Input defaultValue={video.tags} className="mt-1 text-sm" placeholder="schnitt, workflow, tutorial"
+              <Input aria-label="schnitt, workflow, tutorial" defaultValue={video.tags} className="mt-1 text-sm" placeholder="schnitt, workflow, tutorial"
                 onBlur={e => e.target.value !== video.tags && updateVideo.mutate({ tags: e.target.value })} />
             </div>
 
@@ -545,22 +545,22 @@ export function Component() {
               <div className="grid md:grid-cols-3 gap-4">
                 <div>
                   <Label className="text-xs text-muted-foreground">Marke</Label>
-                  <Input defaultValue={video.sponsor_brand} className="mt-1 text-sm"
+                  <Input aria-label="Marke" defaultValue={video.sponsor_brand} className="mt-1 text-sm"
                     onBlur={e => e.target.value !== video.sponsor_brand && updateVideo.mutate({ sponsor_brand: e.target.value })} />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Honorar (€)</Label>
-                  <Input type="number" min="0" step="0.01" defaultValue={(video.sponsor_fee_cents || 0) / 100} className="mt-1 text-sm"
+                  <Input aria-label="Honorar (€)" type="number" min="0" step="0.01" defaultValue={(video.sponsor_fee_cents || 0) / 100} className="mt-1 text-sm"
                     onBlur={e => updateVideo.mutate({ sponsor_fee_cents: Math.max(0, Math.round((Number(e.target.value) || 0) * 100)) })} />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Deadline</Label>
-                  <Input type="date" defaultValue={video.sponsor_deadline || ''} className="mt-1 text-sm"
+                  <Input aria-label="Deadline" type="date" defaultValue={video.sponsor_deadline || ''} className="mt-1 text-sm"
                     onBlur={e => updateVideo.mutate({ sponsor_deadline: e.target.value || null })} />
                 </div>
                 <div className="md:col-span-2">
                   <Label className="text-xs text-muted-foreground">Zugesagte Leistungen</Label>
-                  <Textarea defaultValue={video.sponsor_deliverables} rows={2} className="mt-1 text-sm"
+                  <Textarea aria-label="Zugesagte Leistungen" defaultValue={video.sponsor_deliverables} rows={2} className="mt-1 text-sm"
                     placeholder="60s Integration, Link in der Beschreibung, ein Story-Post"
                     onBlur={e => e.target.value !== video.sponsor_deliverables && updateVideo.mutate({ sponsor_deliverables: e.target.value })} />
                 </div>
@@ -603,19 +603,19 @@ export function Component() {
             {assets.map(a => (
               <div key={a.id} className="grid grid-cols-1 md:grid-cols-[110px_1fr_1fr_1fr_130px_auto] gap-2 p-2.5 rounded-lg border border-border/50 bg-card items-center">
                 <Select value={a.kind} onValueChange={k => updateAsset.mutate({ id: a.id, patch: { kind: k } })}>
-                  <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Art des Materials" className="h-7 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {ASSET_KINDS.map(k => <SelectItem key={k} value={k} className="text-xs">{k}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <Input defaultValue={a.name} placeholder="Titel / Bezeichnung" className="h-7 text-xs"
+                <Input aria-label="Titel / Bezeichnung" defaultValue={a.name} placeholder="Titel / Bezeichnung" className="h-7 text-xs"
                   onBlur={e => e.target.value !== a.name && updateAsset.mutate({ id: a.id, patch: { name: e.target.value } })} />
-                <Input defaultValue={a.source} placeholder="Quelle (Epidemic, Artlist …)" className="h-7 text-xs"
+                <Input aria-label="Quelle (Epidemic, Artlist …)" defaultValue={a.source} placeholder="Quelle (Epidemic, Artlist …)" className="h-7 text-xs"
                   onBlur={e => e.target.value !== a.source && updateAsset.mutate({ id: a.id, patch: { source: e.target.value } })} />
-                <Input defaultValue={a.license} placeholder="Lizenz / Nachweis" className="h-7 text-xs"
+                <Input aria-label="Lizenz / Nachweis" defaultValue={a.license} placeholder="Lizenz / Nachweis" className="h-7 text-xs"
                   onBlur={e => e.target.value !== a.license && updateAsset.mutate({ id: a.id, patch: { license: e.target.value } })} />
                 <Select value={a.claim_risk} onValueChange={r => updateAsset.mutate({ id: a.id, patch: { claim_risk: r } })}>
-                  <SelectTrigger className={cn('h-7 text-xs', CLAIM_RISKS.find(r => r.value === a.claim_risk)?.style)}>
+                  <SelectTrigger aria-label="Claim-Risiko" className={cn('h-7 text-xs', CLAIM_RISKS.find(r => r.value === a.claim_risk)?.style)}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -645,20 +645,20 @@ export function Component() {
             {clips.map(c => (
               <div key={c.id} className="p-3 rounded-lg border border-border/50 bg-card">
                 <div className="grid grid-cols-1 md:grid-cols-[1fr_90px_90px_150px_130px_auto] gap-2 items-center">
-                  <Input defaultValue={c.title} placeholder="Worum geht es im Clip?" className="h-7 text-xs font-medium"
+                  <Input aria-label="Worum geht es im Clip?" defaultValue={c.title} placeholder="Worum geht es im Clip?" className="h-7 text-xs font-medium"
                     onBlur={e => e.target.value !== c.title && updateClip.mutate({ id: c.id, patch: { title: e.target.value } })} />
-                  <Input type="number" min="0" defaultValue={c.start_seconds} placeholder="von (s)" className="h-7 text-xs"
+                  <Input aria-label="von (s)" type="number" min="0" defaultValue={c.start_seconds} placeholder="von (s)" className="h-7 text-xs"
                     onBlur={e => Number(e.target.value) !== c.start_seconds && updateClip.mutate({ id: c.id, patch: { start_seconds: e.target.value } })} />
-                  <Input type="number" min="0" defaultValue={c.end_seconds} placeholder="bis (s)" className="h-7 text-xs"
+                  <Input aria-label="bis (s)" type="number" min="0" defaultValue={c.end_seconds} placeholder="bis (s)" className="h-7 text-xs"
                     onBlur={e => Number(e.target.value) !== c.end_seconds && updateClip.mutate({ id: c.id, patch: { end_seconds: e.target.value } })} />
                   <Select value={c.platform} onValueChange={p => updateClip.mutate({ id: c.id, patch: { platform: p } })}>
-                    <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Plattform des Clips" className="h-7 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {CLIP_PLATFORMS.map(p => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Select value={c.status} onValueChange={s => updateClip.mutate({ id: c.id, patch: { status: s } })}>
-                    <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Status des Clips" className="h-7 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {CLIP_STATUS.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
                     </SelectContent>
@@ -709,7 +709,7 @@ export function Component() {
                   />
                   <span className={cn('text-sm flex-1', item.done && 'line-through text-muted-foreground')}>{item.label}</span>
                   <Button variant="ghost" size="sm"
-                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 text-muted-foreground hover:text-destructive"
                     onClick={e => { e.preventDefault(); removeCheck.mutate(item.id) }}
                     aria-label="Punkt löschen" title="Punkt löschen">
                     <Trash2 className="w-3 h-3" />
@@ -719,7 +719,7 @@ export function Component() {
             </div>
 
             <div className="flex gap-2 mt-4">
-              <Input
+              <Input aria-label="Eigenen Punkt ergänzen"
                 value={newCheck} onChange={e => setNewCheck(e.target.value)}
                 onKeyDown={e => {
                   // Nicht zweimal, solange die Anfrage läuft (AP D10)
@@ -748,12 +748,12 @@ export function Component() {
             <div className="grid md:grid-cols-3 gap-4">
               <div>
                 <Label className="text-xs text-muted-foreground">Geplante Veröffentlichung</Label>
-                <Input type="date" defaultValue={video.publish_at || ''} className="mt-1 text-sm"
+                <Input aria-label="Geplante Veröffentlichung" type="date" defaultValue={video.publish_at || ''} className="mt-1 text-sm"
                   onBlur={e => updateVideo.mutate({ publish_at: e.target.value || null })} />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Tatsächlich veröffentlicht</Label>
-                <Input type="date" defaultValue={video.published_at || ''} className="mt-1 text-sm"
+                <Input aria-label="Tatsächlich veröffentlicht" type="date" defaultValue={video.published_at || ''} className="mt-1 text-sm"
                   onBlur={e => updateVideo.mutate({ published_at: e.target.value || null })} />
               </div>
               <div>
@@ -765,7 +765,7 @@ export function Component() {
                     value={video.youtube_video_id || 'keins'}
                     onValueChange={v => updateVideo.mutate({ youtube_video_id: v === 'keins' ? '' : v })}
                   >
-                    <SelectTrigger className="mt-1 text-xs"><SelectValue placeholder="Video auswählen" /></SelectTrigger>
+                    <SelectTrigger aria-label="Video auswählen" className="mt-1 text-xs"><SelectValue placeholder="Video auswählen" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="keins" className="text-xs">- nicht verknüpft -</SelectItem>
                       {ytVideos.map((v: any) => (
@@ -774,7 +774,7 @@ export function Component() {
                     </SelectContent>
                   </Select>
                 ) : (
-                  <Input defaultValue={video.video_url} className="mt-1 text-sm" placeholder="https://youtu.be/…"
+                  <Input aria-label="https://youtu.be/…" defaultValue={video.video_url} className="mt-1 text-sm" placeholder="https://youtu.be/…"
                     onBlur={e => e.target.value !== video.video_url && updateVideo.mutate({ video_url: e.target.value })} />
                 )}
               </div>
@@ -790,7 +790,7 @@ export function Component() {
               ] as const).map(([field, label]) => (
                 <div key={field}>
                   <Label className="text-xs text-muted-foreground">{label}</Label>
-                  <Input type="number" min="0" defaultValue={video[field]} className="mt-1 text-sm"
+                  <Input aria-label={label} type="number" min="0" defaultValue={video[field]} className="mt-1 text-sm"
                     onBlur={e => updateVideo.mutate({ [field]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
                 </div>
               ))}

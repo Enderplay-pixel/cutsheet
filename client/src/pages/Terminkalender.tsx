@@ -98,22 +98,22 @@ function AddEventDialog({ open, onClose, projectId, defaultDate }: { open: boole
         <div className="space-y-3">
           <div>
             <Label className="text-xs">{tt(T.titel)}</Label>
-            <Input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="mt-1" placeholder={tt(T.bezeichnung)} />
+            <Input aria-label={tt(T.titel)} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="mt-1" placeholder={tt(T.bezeichnung)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs">{tt(T.datumVon)}</Label>
-              <Input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} className="mt-1" />
+              <Input aria-label={tt(T.datumVon)} type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} className="mt-1" />
             </div>
             <div>
               <Label className="text-xs">{tt(T.datumBis)}</Label>
-              <Input type="date" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} className="mt-1" />
+              <Input aria-label={tt(T.datumBis)} type="date" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} className="mt-1" />
             </div>
           </div>
           <div>
             <Label className="text-xs">{tt(T.termintyp)}</Label>
             <Select value={form.type} onValueChange={updateType}>
-              <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tt(T.termintyp)} className="mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {EVENT_TYPES.map(et => (
                   <SelectItem key={et.value} value={et.value}>
@@ -125,7 +125,7 @@ function AddEventDialog({ open, onClose, projectId, defaultDate }: { open: boole
           </div>
           <div>
             <Label className="text-xs">{tt(T.notizen)}</Label>
-            <Textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className="mt-1 resize-none" />
+            <Textarea aria-label={tt(T.notizen)} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className="mt-1 resize-none" />
           </div>
           {MIT_BESETZUNG.has(form.type) && (
             <fieldset className="border-0 p-0 m-0 min-w-0">

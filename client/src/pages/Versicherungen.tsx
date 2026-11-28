@@ -140,37 +140,37 @@ function InsuranceCard({ ins, pid, canEdit }: { ins: Insurance; pid: number; can
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.versicherungsart)}</label>
-            <select className={sel} value={form.ins_type} onChange={e => set('ins_type', e.target.value)}>
+            <select aria-label={tt(versicherungenT.versicherungsart)} className={sel} value={form.ins_type} onChange={e => set('ins_type', e.target.value)}>
               {INS_TYPES.map(t => <option key={t} value={t}>{artBeschriftung(t, tt)}</option>)}
             </select>
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.gesellschaft)}</label>
-            <Input className={i} value={form.provider} onChange={e => set('provider', e.target.value)} placeholder={tt(versicherungenT.beispielGesell)} />
+            <Input aria-label={tt(versicherungenT.gesellschaft)} className={i} value={form.provider} onChange={e => set('provider', e.target.value)} placeholder={tt(versicherungenT.beispielGesell)} />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.policennummer)}</label>
-            <Input className={i} value={form.policy_number} onChange={e => set('policy_number', e.target.value)} placeholder={tt(versicherungenT.beispielPolice)} />
+            <Input aria-label={tt(versicherungenT.policennummer)} className={i} value={form.policy_number} onChange={e => set('policy_number', e.target.value)} placeholder={tt(versicherungenT.beispielPolice)} />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.deckungEuro)}</label>
-            <Input className={i} inputMode="decimal" value={coverageInput} onChange={e => setCoverageInput(e.target.value)} placeholder="1000000" />
+            <Input aria-label={tt(versicherungenT.deckungEuro)} className={i} inputMode="decimal" value={coverageInput} onChange={e => setCoverageInput(e.target.value)} placeholder="1000000" />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.praemieEuro)}</label>
-            <Input className={i} inputMode="decimal" value={premiumInput} onChange={e => setPremiumInput(e.target.value)} placeholder="1200" />
+            <Input aria-label={tt(versicherungenT.praemieEuro)} className={i} inputMode="decimal" value={premiumInput} onChange={e => setPremiumInput(e.target.value)} placeholder="1200" />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.beginn)}</label>
-            <Input className={i} type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} />
+            <Input aria-label={tt(versicherungenT.beginn)} className={i} type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} />
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.ende)}</label>
-            <Input className={i} type="date" value={form.end_date} onChange={e => set('end_date', e.target.value)} />
+            <Input aria-label={tt(versicherungenT.ende)} className={i} type="date" value={form.end_date} onChange={e => set('end_date', e.target.value)} />
           </div>
           <div className="col-span-2">
             <label className="text-xs text-muted-foreground mb-1 block">{tt(uiT.notes)}</label>
-            <Input className={i} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder={tt(versicherungenT.notizenPh)} />
+            <Input aria-label={tt(uiT.notes)} className={i} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder={tt(versicherungenT.notizenPh)} />
           </div>
         </div>
         <div className="flex gap-2 mt-3 justify-end">
@@ -225,7 +225,7 @@ function InsuranceCard({ ins, pid, canEdit }: { ins: Insurance; pid: number; can
           )}
         </div>
         {canEdit && (
-          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+          <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
             <button
               onClick={() => { setForm({ ...ins }); setCoverageInput(alsText(ins.coverage_amount_cents)); setPremiumInput(alsText(ins.premium_cents)); setEditing(true) }}
               className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -279,37 +279,37 @@ function NewInsuranceForm({ pid, onDone }: { pid: number; onDone: () => void }) 
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.versicherungsart)}</label>
-          <select className={sel} value={form.ins_type} onChange={e => set('ins_type', e.target.value)}>
+          <select aria-label={tt(versicherungenT.versicherungsart)} className={sel} value={form.ins_type} onChange={e => set('ins_type', e.target.value)}>
             {INS_TYPES.map(t => <option key={t} value={t}>{artBeschriftung(t, tt)}</option>)}
           </select>
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.gesellschaft)}</label>
-          <Input className={i} value={form.provider} onChange={e => set('provider', e.target.value)} placeholder={tt(versicherungenT.beispielGesell)} />
+          <Input aria-label={tt(versicherungenT.gesellschaft)} className={i} value={form.provider} onChange={e => set('provider', e.target.value)} placeholder={tt(versicherungenT.beispielGesell)} />
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.policennummer)}</label>
-          <Input className={i} value={form.policy_number} onChange={e => set('policy_number', e.target.value)} placeholder={tt(versicherungenT.beispielPolice)} />
+          <Input aria-label={tt(versicherungenT.policennummer)} className={i} value={form.policy_number} onChange={e => set('policy_number', e.target.value)} placeholder={tt(versicherungenT.beispielPolice)} />
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.deckungEuro)}</label>
-          <Input className={i} inputMode="decimal" value={coverageInput} onChange={e => setCoverageInput(e.target.value)} placeholder="1000000" />
+          <Input aria-label={tt(versicherungenT.deckungEuro)} className={i} inputMode="decimal" value={coverageInput} onChange={e => setCoverageInput(e.target.value)} placeholder="1000000" />
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.praemieEuro)}</label>
-          <Input className={i} inputMode="decimal" value={premiumInput} onChange={e => setPremiumInput(e.target.value)} placeholder="1200" />
+          <Input aria-label={tt(versicherungenT.praemieEuro)} className={i} inputMode="decimal" value={premiumInput} onChange={e => setPremiumInput(e.target.value)} placeholder="1200" />
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.beginn)}</label>
-          <Input className={i} type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} />
+          <Input aria-label={tt(versicherungenT.beginn)} className={i} type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} />
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">{tt(versicherungenT.ende)}</label>
-          <Input className={i} type="date" value={form.end_date} onChange={e => set('end_date', e.target.value)} />
+          <Input aria-label={tt(versicherungenT.ende)} className={i} type="date" value={form.end_date} onChange={e => set('end_date', e.target.value)} />
         </div>
         <div className="col-span-2">
           <label className="text-xs text-muted-foreground mb-1 block">{tt(uiT.notes)}</label>
-          <Input className={i} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder={tt(versicherungenT.notizenPh)} />
+          <Input aria-label={tt(uiT.notes)} className={i} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder={tt(versicherungenT.notizenPh)} />
         </div>
       </div>
       <div className="flex gap-2 mt-3 justify-end">

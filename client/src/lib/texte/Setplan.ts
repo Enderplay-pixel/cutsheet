@@ -55,6 +55,8 @@ export const setplanT = {
   bildHochladen: { de: 'Bild hochladen', en: 'Upload image', fr: 'Téléverser une image' },
   beschriftung: { de: 'Beschriftung', en: 'Label', fr: 'Libellé' },
   typ: { de: 'Typ', en: 'Type', fr: 'Type' },
+  richtungName: { de: 'Blickrichtung in Grad', en: 'Direction in degrees', fr: 'Orientation en degrés' },
+  groesseName: { de: 'Größe in Prozent', en: 'Size in percent', fr: 'Taille en pour cent' },
   blickrichtung: { de: 'Blickrichtung: {n}°', en: 'Direction: {n}°', fr: 'Orientation : {n}°' },
   groesse: { de: 'Größe: {n} %', en: 'Size: {n} %', fr: 'Taille : {n} %' },
   elementEntfernen: { de: 'Element entfernen', en: 'Remove element', fr: "Supprimer l'élément" },

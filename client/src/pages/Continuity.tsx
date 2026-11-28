@@ -143,7 +143,7 @@ function ContinuityCard({
       )}
 
       {/* Actions (hover) */}
-      {darf && <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity pt-0.5 border-t border-border/30">
+      {darf && <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity pt-0.5 border-t border-border/30">
         <Button
           variant="ghost"
           size="sm"

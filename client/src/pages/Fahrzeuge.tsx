@@ -45,7 +45,7 @@ function VehicleRow({ vehicle, pid, onEdit }: { vehicle: Vehicle; pid: number; o
       <td className="py-2.5 px-4 text-sm text-muted-foreground">{vehicle.driver_name || '-'}</td>
       <td className="py-2.5 px-4 text-sm text-muted-foreground">{vehicle.driver_phone || '-'}</td>
       <td className="py-2.5 px-3 text-right">
-        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity">
           {canEdit && (
             <>
               <button onClick={() => onEdit(vehicle)} className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground" title={tt(uiT.edit)}>
@@ -83,12 +83,12 @@ function VehicleFormRow({ initial, pid, onDone }: { initial?: Vehicle; pid: numb
   const i = 'h-7 text-sm'
   return (
     <tr className="border-b border-primary/20 bg-primary/5">
-      <td className={c}><Input className={i} placeholder={tt(vehicleT.phName)} value={form.name} onChange={e => set('name', e.target.value)} /></td>
-      <td className={c}><Input className={i} placeholder="B-AB 1234" /* texte-ok: Beispielkennzeichen */ value={form.license_plate} onChange={e => set('license_plate', e.target.value)} /></td>
-      <td className={c}><Input className={i} placeholder={tt(vehicleT.phType)} value={form.type} onChange={e => set('type', e.target.value)} /></td>
-      <td className={c}><Input className={i} type="number" min={1} placeholder="7" value={String(form.capacity)} onChange={e => set('capacity', Number(e.target.value))} /></td>
-      <td className={c}><Input className={i} placeholder={tt(vehicleT.phDriver)} value={form.driver_name} onChange={e => set('driver_name', e.target.value)} /></td>
-      <td className={c}><Input className={i} placeholder="+49 151…" value={form.driver_phone} onChange={e => set('driver_phone', e.target.value)} /></td>
+      <td className={c}><Input aria-label={tt(vehicleT.phName)} className={i} placeholder={tt(vehicleT.phName)} value={form.name} onChange={e => set('name', e.target.value)} /></td>
+      <td className={c}><Input aria-label="B-AB 1234" className={i} placeholder="B-AB 1234" /* texte-ok: Beispielkennzeichen */ value={form.license_plate} onChange={e => set('license_plate', e.target.value)} /></td>
+      <td className={c}><Input aria-label={tt(vehicleT.phType)} className={i} placeholder={tt(vehicleT.phType)} value={form.type} onChange={e => set('type', e.target.value)} /></td>
+      <td className={c}><Input aria-label="7" className={i} type="number" min={1} placeholder="7" value={String(form.capacity)} onChange={e => set('capacity', Number(e.target.value))} /></td>
+      <td className={c}><Input aria-label={tt(vehicleT.phDriver)} className={i} placeholder={tt(vehicleT.phDriver)} value={form.driver_name} onChange={e => set('driver_name', e.target.value)} /></td>
+      <td className={c}><Input aria-label="+49 151…" className={i} placeholder="+49 151…" value={form.driver_phone} onChange={e => set('driver_phone', e.target.value)} /></td>
       <td className="py-1.5 px-3">
         <div className="flex items-center gap-1 justify-end">
           <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !form.name.trim()} className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted text-green-500 disabled:opacity-40" title={tt(uiT.save)}>

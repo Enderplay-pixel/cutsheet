@@ -186,7 +186,7 @@ function PhaseRow({
           <GanttBar phase={phase} minDate={minDate} totalDays={totalDays} />
         </div>
         {canEdit && (
-          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+          <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
             <button
               onClick={() => { setForm({ ...phase }); setEditing(true) }}
               className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground text-xs"

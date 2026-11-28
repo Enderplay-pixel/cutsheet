@@ -273,9 +273,9 @@ function ClaimCard({ token, project, myName, email }: { token: string; project: 
         onSubmit={e => { e.preventDefault(); setError(null); claimMutation.mutate() }}
         className="space-y-3"
       >
-        <Input value={name} onChange={e => setName(e.target.value)} placeholder={tt(T.deinName)} autoComplete="name" />
-        <Input value={email} disabled readOnly className="opacity-60" />
-        <Input
+        <Input aria-label={tt(T.deinName)} value={name} onChange={e => setName(e.target.value)} placeholder={tt(T.deinName)} autoComplete="name" />
+        <Input aria-label="E-Mail" value={email} disabled readOnly className="opacity-60" />
+        <Input aria-label={tt(T.passwortWaehlen)}
           type="password"
           value={password}
           onChange={e => setPassword(e.target.value)}

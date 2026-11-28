@@ -317,7 +317,7 @@ export function Component() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground/40">
                   {tt(sk.neuerKommentar)}
                 </p>
-                <Textarea
+                <Textarea aria-label={tt(sk.neuerKommentar)}
                   placeholder={tt(sk.schreiben)}
                   value={newComment}
                   onChange={e => setNewComment(e.target.value)}

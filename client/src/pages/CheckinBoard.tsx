@@ -212,7 +212,7 @@ export function Component() {
               value={selectedDayId ? String(selectedDayId) : ''}
               onValueChange={v => setSelectedDayId(Number(v))}
             >
-              <SelectTrigger className="w-72">
+              <SelectTrigger aria-label={tt(ct.drehtagWaehlen)} className="w-72">
                 <SelectValue placeholder={tt(ct.drehtagWaehlen)} />
               </SelectTrigger>
               <SelectContent>

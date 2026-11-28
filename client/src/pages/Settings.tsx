@@ -116,7 +116,7 @@ export function Component() {
       <Section icon={User} title={tt(settingsT.account)} description={tt(settingsT.accountDesc)}>
         <div className="space-y-1.5">
           <Label className="text-xs">{tt(settingsT.name)}</Label>
-          <Input
+          <Input aria-label={tt(settingsT.name)}
             value={name}
             onChange={e => setName(e.target.value)}
             placeholder={tt(settingsT.name)}
@@ -126,7 +126,7 @@ export function Component() {
 
         <div className="space-y-1.5">
           <Label className="text-xs">{tt(settingsT.email)}</Label>
-          <Input
+          <Input aria-label={tt(settingsT.email)}
             value={user?.email ?? ''}
             readOnly
             disabled
@@ -150,7 +150,7 @@ export function Component() {
         <form onSubmit={handlePasswordChange} className="space-y-3">
           <div className="space-y-1.5">
             <Label className="text-xs">{tt(settingsT.currentPassword)}</Label>
-            <Input
+            <Input aria-label={tt(settingsT.currentPassword)}
               type="password"
               value={currentPw}
               onChange={e => setCurrentPw(e.target.value)}
@@ -160,7 +160,7 @@ export function Component() {
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">{tt(settingsT.newPassword)}</Label>
-            <Input
+            <Input aria-label={tt(settingsT.newPassword)}
               type="password"
               value={newPw}
               onChange={e => setNewPw(e.target.value)}
@@ -170,7 +170,7 @@ export function Component() {
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">{tt(settingsT.confirmPassword)}</Label>
-            <Input
+            <Input aria-label={tt(settingsT.confirmPassword)}
               type="password"
               value={confirmPw}
               onChange={e => setConfirmPw(e.target.value)}
@@ -490,7 +490,7 @@ function PrivacySection() {
           </DialogHeader>
           <div className="space-y-1.5">
             <Label className="text-xs">{tt(settingsT.passwortBestaetigung)}</Label>
-            <Input
+            <Input aria-label={tt(settingsT.passwortBestaetigung)}
               type="password"
               value={deletePw}
               onChange={e => setDeletePw(e.target.value)}
@@ -629,7 +629,7 @@ function Sicherheitsabschnitt() {
               </a>
               <div className="space-y-1.5">
                 <Label className="text-xs">{tt(settingsT.zfCode)}</Label>
-                <Input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric"
+                <Input aria-label={tt(settingsT.zfCode)} value={code} onChange={e => setCode(e.target.value)} inputMode="numeric"
                   placeholder="123456" className="h-9 text-sm tracking-widest font-mono" />
               </div>
               <div className="flex gap-2">
@@ -661,7 +661,7 @@ function Sicherheitsabschnitt() {
             <div className="mt-3 flex gap-2 items-end">
               <div className="space-y-1.5 flex-1 max-w-xs">
                 <Label className="text-xs">{tt(settingsT.zfAusPasswort)}</Label>
-                <Input type="password" value={ausPasswort} onChange={e => setAusPasswort(e.target.value)}
+                <Input aria-label={tt(settingsT.zfAusPasswort)} type="password" value={ausPasswort} onChange={e => setAusPasswort(e.target.value)}
                   className="h-9 text-sm" autoComplete="current-password" />
               </div>
               <Button variant="ghost" size="sm" className="h-9 text-xs text-destructive"

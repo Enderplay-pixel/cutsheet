@@ -64,7 +64,7 @@ function LoeschKnopf({ item, onDelete }: { item: MoodItem; onDelete?: () => void
       onPointerDown={e => e.stopPropagation()}
       onClick={e => { e.stopPropagation(); onDelete() }}
       aria-label={tt(moodboardT.loeschenN).replace('{name}', item.title || tt(moodboardT.eintrag))}
-      className="absolute -top-2.5 -right-2.5 z-20 w-6 h-6 rounded-full bg-destructive text-foreground flex items-center justify-center opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity shadow-lg active:scale-90"
+      className="absolute -top-2.5 -right-2.5 z-20 w-6 h-6 rounded-full bg-destructive text-foreground flex items-center justify-center opacity-100 md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity shadow-lg active:scale-90"
     >
       <X className="w-3 h-3" />
     </button>
