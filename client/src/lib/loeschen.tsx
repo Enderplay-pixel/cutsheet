@@ -23,14 +23,52 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
 
+/**
+ * Wohin der Fokus nach dem Löschen geht (AP D5): auf die nächste Zeile,
+ * sonst die vorige. Gemerkt wird beim Klick auf einen Knopf in einer Zeile
+ * (Tabellenzeile, Listeneintrag, `data-zeile`); gesetzt wird, sobald die
+ * Löschung gemeldet ist und die Zeile weg ist.
+ */
+let letzteZeile: { zeile: Element; naechste: Element | null; vorige: Element | null } | null = null
+const ZEILE = 'tr, li, [data-zeile], [role=listitem]'
+function zeileMerken(e: Event) {
+  const knopf = (e.target as Element | null)?.closest?.('button, [role=button], [role=menuitem]')
+  const zeile = knopf?.closest(ZEILE)
+  if (!zeile) return
+  letzteZeile = { zeile, naechste: zeile.nextElementSibling, vorige: zeile.previousElementSibling }
+}
+function fokusNachLoeschen() {
+  const gemerkt = letzteZeile
+  letzteZeile = null
+  if (!gemerkt) return
+  let versuche = 0
+  const pruefen = () => {
+    // Erst, wenn die Zeile aus der Liste ist und der Fokus nirgends steht
+    if (gemerkt.zeile.isConnected && ++versuche < 40) { setTimeout(pruefen, 50); return }
+    if (document.activeElement && document.activeElement !== document.body) return
+    for (const ziel of [gemerkt.naechste, gemerkt.vorige]) {
+      if (!ziel?.isConnected) continue
+      const feld = ziel.matches('button, a, input, [tabindex="0"]') ? ziel as HTMLElement
+        : ziel.querySelector<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]')
+      if (feld) { feld.focus(); return }
+    }
+  }
+  setTimeout(pruefen, 50)
+}
+
 /** Einmal im Rahmen der App: zeigt nach jedem Löschen die Meldung mit "Rückgängig". */
 export function PapierkorbMelder() {
   const tt = useT()
   const qc = useQueryClient()
   useEffect(() => {
+    document.addEventListener('click', zeileMerken, true)
+    return () => document.removeEventListener('click', zeileMerken, true)
+  }, [])
+  useEffect(() => {
     setzePapierkorbMelder(({ id, projektId, titel: gemeldet, art: gemeldeteArt }) => {
       let titel = gemeldet
       let art = gemeldeteArt
+      fokusNachLoeschen()
       const name = (t: string) => (t.length > 60 ? `${t.slice(0, 59)}…` : t)
       // Ein Datum als Titel (Sperrtag, Drehtag) liest sich als "Sperrtag 10.12.2027"
       const datum = /^\d{4}-\d{2}-\d{2}/.test(titel.trim()) ? `${art} ${formatDate(titel.trim().slice(0, 10))}` : ''
