@@ -17,7 +17,7 @@ import {
   SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Check, GripVertical, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, GripVertical, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/useT'
@@ -180,7 +180,13 @@ function Anordnen({ bloecke, istStandard, onChange, onStandard, className }: {
       >
         <SortableContext items={bloecke.map(b => b.id)} strategy={verticalListSortingStrategy}>
           <ol className="mt-4 space-y-2">
-            {bloecke.map((b, i) => <Leiste key={b.id} block={b} nummer={i + 1} />)}
+            {bloecke.map((b, i) => (
+              <Leiste key={b.id} block={b} nummer={i + 1}
+                // Knöpfe statt nur Ziehen (AP D5): Gemessen am 28.11.2026 nahm die
+                // Tastatur einen Abschnitt auf und legte ihn ab, der Pfeil bewegte ihn nicht
+                hoch={i > 0 ? () => { const ids = bloecke.map(x => x.id); onChange(arrayMove(ids, i, i - 1)) } : undefined}
+                runter={i < bloecke.length - 1 ? () => { const ids = bloecke.map(x => x.id); onChange(arrayMove(ids, i, i + 1)) } : undefined} />
+            ))}
           </ol>
         </SortableContext>
         {createPortal(
@@ -194,7 +200,7 @@ function Anordnen({ bloecke, istStandard, onChange, onStandard, className }: {
   )
 }
 
-function Leiste({ block, nummer }: { block: SeitenBlock; nummer: number }) {
+function Leiste({ block, nummer, hoch, runter }: { block: SeitenBlock; nummer: number; hoch?: () => void; runter?: () => void }) {
   const tt = useT()
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: block.id,
@@ -212,7 +218,29 @@ function Leiste({ block, nummer }: { block: SeitenBlock; nummer: number }) {
         isDragging && 'opacity-40',
       )}
     >
-      <LeisteInhalt titel={tt(block.titel)} nummer={nummer} />
+      <div className="flex items-center gap-1">
+        <div className="flex-1 min-w-0"><LeisteInhalt titel={tt(block.titel)} nummer={nummer} /></div>
+        {[
+          { an: hoch, icon: ChevronUp, text: arbeitsplatzT.nachOben },
+          { an: runter, icon: ChevronDown, text: arbeitsplatzT.nachUnten },
+        ].map(({ an, icon: Icon, text }) => (
+          <button key={text.de} type="button" disabled={!an}
+            onClick={e => {
+              const zeile = e.currentTarget.closest('li')
+              an?.()
+              // Ganz oben oder unten wird dieser Knopf gesperrt - der Fokus geht
+              // dann auf den anderen, nicht verloren (AP D5)
+              setTimeout(() => {
+                if (!document.activeElement || document.activeElement === document.body) zeile?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
+              }, 50)
+            }}
+            aria-label={fuellen(tt(text), { name: tt(block.titel) })} title={fuellen(tt(text), { name: tt(block.titel) })}
+            onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
+            className="w-8 h-8 shrink-0 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-foreground/[0.05] disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Icon className="w-4 h-4" aria-hidden="true" />
+          </button>
+        ))}
+      </div>
     </li>
   )
 }

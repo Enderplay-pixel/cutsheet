@@ -40,6 +40,8 @@ export const moodboardT = {
   loeschenN:        { de: '{name} löschen', en: 'Delete {name}', fr: 'Supprimer {name}' },
   loeschenFrage:    { de: '„{name}“ vom Board löschen? Das lässt sich nicht rückgängig machen.', en: 'Delete "{name}" from the board? This cannot be undone.', fr: 'Supprimer « {name} » de la planche ? Cette action est irréversible.' },
   eintrag:          { de: 'Eintrag', en: 'Item', fr: 'Élément' },
+  // Tastaturweg (AP D5)
+  karteBewegen:     { de: '{name} - mit den Pfeiltasten verschieben, mit Umschalt in großen Schritten', en: '{name} - move with the arrow keys, with Shift in large steps', fr: '{name} - déplacer avec les flèches, avec Maj par grands pas' },
   bildUrlFeld:      { de: 'Adresse des Bildes', en: 'Image address', fr: "Adresse de l'image" },
   farbwert:         { de: 'Farbwert', en: 'Colour value', fr: 'Valeur de couleur' },
 } satisfies Record<string, Text>

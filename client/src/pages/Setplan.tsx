@@ -139,6 +139,9 @@ export function Component() {
     onSuccess: () => { setActiveId(null); refresh() },
     onError: fail(tt(setplanT.loeschenFehlgeschlagen)),
   })
+  // Pfeiltasten im Set-Plan (AP D5): gesammelte Position je Element bis zum Speichern
+  const tastenPos = useRef<Record<number, { x: number; y: number }>>({})
+  const tastenZeit = useRef<ReturnType<typeof setTimeout>>()
   const addItem = useMutation({
     mutationFn: (kind: string) => api.floorplans.addItem(planId as number, {
       kind, label: nextLabel(kind, items), ...freiePosition(), rotation: 0, size: 100,
@@ -347,8 +350,37 @@ export function Component() {
                       setDragging(i.id)
                     }}
                     style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%` }}
+                    // Tastaturweg (AP D5): Pfeiltasten um 1 %, mit Umschalt um 5 %,
+                    // geklemmt wie beim Ziehen
+                    tabIndex={darfSchreiben ? 0 : undefined}
+                    role={darfSchreiben ? 'button' : undefined}
+                    aria-label={tt(setplanT.symbolBewegen).replace('{name}', [tt(t.label), i.label].filter(Boolean).join(' '))}
+                    onFocus={() => setSelected(i.id)}
+                    onKeyDown={e => {
+                      const schritt = e.shiftKey ? 0.05 : 0.01
+                      const d = ({ ArrowLeft: [-schritt, 0], ArrowRight: [schritt, 0], ArrowUp: [0, -schritt], ArrowDown: [0, schritt] } as Record<string, number[]>)[e.key]
+                      const rect = stageRef.current?.getBoundingClientRect()
+                      if (!darfSchreiben || !d || !rect) return
+                      e.preventDefault()
+                      // Schritte sammeln, sonst rechnet jeder Druck vom alten Serverstand
+                      // (gemessen: dreimal rechts ergab einen Schritt); gespeichert wird
+                      // kurz nach dem letzten Druck
+                      const basis = tastenPos.current[i.id] ?? { x: i.x, y: i.y }
+                      const rand = halbeBreite(rect, i.size)
+                      const x = Math.min(1 - rand.x, Math.max(rand.x, basis.x + d[0]))
+                      const y = Math.min(1 - rand.y, Math.max(rand.y, basis.y + d[1]))
+                      tastenPos.current[i.id] = { x, y }
+                      e.currentTarget.style.left = `${x * 100}%`
+                      e.currentTarget.style.top = `${y * 100}%`
+                      clearTimeout(tastenZeit.current)
+                      tastenZeit.current = setTimeout(() => {
+                        const ziel = tastenPos.current[i.id]
+                        delete tastenPos.current[i.id]
+                        if (ziel) updateItem.mutate({ id: i.id, patch: ziel })
+                      }, 300)
+                    }}
                     className={cn(
-                      'absolute -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none',
+                      'absolute -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       dragging === i.id && 'cursor-grabbing'
                     )}
                   >

@@ -207,12 +207,33 @@ function CanvasCard({
   }
 
   const type = getType(item)
+  const tt = useT()
+
+  // Tastaturweg (AP D5): Pfeiltasten verschieben um 10 px, mit Umschalt um 50;
+  // gespeichert wird kurz nach dem letzten Tastendruck
+  const tastenZeit = useRef<ReturnType<typeof setTimeout>>()
+  function handleKeyDown(e: React.KeyboardEvent) {
+    const schritt = e.shiftKey ? 50 : 10
+    const d = { ArrowLeft: [-schritt, 0], ArrowRight: [schritt, 0], ArrowUp: [0, -schritt], ArrowDown: [0, schritt] }[e.key]
+    if (!darf || !d || e.target !== e.currentTarget) return
+    e.preventDefault()
+    const nx = Math.max(0, posRef.current.x + d[0])
+    const ny = Math.max(0, posRef.current.y + d[1])
+    posRef.current = { x: nx, y: ny }
+    if (elRef.current) { elRef.current.style.left = `${nx}px`; elRef.current.style.top = `${ny}px` }
+    if (tastenZeit.current) clearTimeout(tastenZeit.current)
+    tastenZeit.current = setTimeout(() => onMoveEnd(item.id, posRef.current.x, posRef.current.y), 400)
+  }
 
   return (
     <div
       ref={elRef}
-      className={cn('absolute select-none', darf && 'cursor-grab active:cursor-grabbing touch-none')}
+      className={cn('absolute select-none rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', darf && 'cursor-grab active:cursor-grabbing touch-none')}
       style={{ left: item.position_x, top: item.position_y, zIndex: 10 }}
+      tabIndex={darf ? 0 : undefined}
+      role={darf ? 'group' : undefined}
+      aria-label={darf ? tt(moodboardT.karteBewegen).replace('{name}', item.title || tt(moodboardT.eintrag)) : undefined}
+      onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

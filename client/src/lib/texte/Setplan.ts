@@ -42,6 +42,8 @@ export const setplanT = {
   element: { de: '{n} Element', en: '{n} element', fr: '{n} élément' },
   elemente: { de: '{n} Elemente', en: '{n} elements', fr: '{n} éléments' },
   keinGrundriss: { de: 'Noch kein Grundriss hochgeladen', en: 'No floor plan uploaded yet', fr: 'Aucun plan au sol téléversé' },
+  // Tastaturweg (AP D5)
+  symbolBewegen: { de: '{name} - mit den Pfeiltasten verschieben, mit Umschalt in großen Schritten', en: '{name} - move with the arrow keys, with Shift in large steps', fr: '{name} - déplacer avec les flèches, avec Maj par grands pas' },
   symbolHinweis: {
     de: 'Symbol anklicken, um es hinzuzufügen - dann auf dem Plan an die richtige Stelle ziehen.',
     en: 'Click a symbol to add it - then drag it to the right spot on the plan.',
