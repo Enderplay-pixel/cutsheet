@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
+import { sceneStripT, shootDayColumnT } from '@/lib/texte/komponenten/Drehplan'
+import { VerschiebenKontext, type VerschiebeZiel } from '@/components/drehplan/Verschieben'
 import { folgenDesTags } from '@/lib/loeschen'
 import { loeschT } from '@/lib/texte/Loeschen'
 import { rueckfrage } from '@/components/ui/rueckfrage'
@@ -337,6 +339,11 @@ export function Component() {
       return
     }
 
+    await szeneVerschieben(scene, fromDayId || null, toDayId || null)
+  }
+
+  /** Eine Szene in einen anderen Tag oder in die Ablage - beim Ziehen und über das Menü (AP D5). */
+  const szeneVerschieben = async (scene: any, fromDayId: number | null, toDayId: number | null) => {
     if (toDayId && (shootDays || []).find((d: any) => d.id === toDayId)?.status === 'Sperrtag') {
       toast({ title: tt(T.sperrtagZiel), variant: 'destructive' })
       return
@@ -359,6 +366,21 @@ export function Component() {
       sortOrder: 0,
     })
   }
+
+  /** Reihenfolge im Tag mit Alt und Pfeiltasten (AP D5). */
+  const szeneReihe = (scene: any, dayId: number, richtung: -1 | 1) => {
+    const tag = (shootDays || []).find((d: any) => d.id === dayId)
+    if (!tag) return
+    const ids: number[] = (tag.scenes || []).map((sz: any) => sz.scene_id ?? sz.id)
+    const von = ids.indexOf(scene.scene_id ?? scene.id)
+    const nach = von + richtung
+    if (von < 0 || nach < 0 || nach >= ids.length) return
+    reorderMutation.mutate({ dayId, sceneIds: arrayMove(ids, von, nach) })
+  }
+  const verschiebeZiele: VerschiebeZiel[] = [
+    { id: null, label: tt(sceneStripT.ablage) },
+    ...(shootDays || []).filter((d: any) => d.status !== 'Sperrtag').map((d: any) => ({ id: d.id, label: `${tt(shootDayColumnT.tagN).replace('{n}', tagNummer(d))}${d.date ? ` · ${formatDate(d.date)}` : ''}` })),
+  ]
 
   if (daysLoading || scenesLoading) {
     return (
@@ -408,6 +430,7 @@ export function Component() {
       <div className="flex-1 overflow-hidden">
         <ScrollArea className="h-full w-full">
           <div className="flex gap-4 p-4 sm:p-6 pt-0 min-h-full">
+            <VerschiebenKontext.Provider value={canEdit ? { ziele: verschiebeZiele, verschiebe: szeneVerschieben, reihe: szeneReihe } : null}>
             <DndContext
               sensors={canEdit ? sensors : []}
               collisionDetection={zielUnterDemZeiger}
@@ -449,6 +472,7 @@ export function Component() {
                 )}
               </DragOverlay>
             </DndContext>
+            </VerschiebenKontext.Provider>
           </div>
         </ScrollArea>
       </div>

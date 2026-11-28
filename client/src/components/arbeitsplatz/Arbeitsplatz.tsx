@@ -5,7 +5,8 @@
  * Drücken, damit Scrollen frei bleibt) und Tastatur. Beide teilen das Raster,
  * damit der Wechsel zwischen Ansehen und Anordnen nichts umsortiert.
  */
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import {
@@ -20,7 +21,7 @@ import {
   useSortable, verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ChevronRight, GripVertical } from 'lucide-react'
+import { ChevronRight, GripVertical, MoveRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/useT'
 import { arbeitsplatzT } from '@/lib/texte/Arbeitsplatz'
@@ -243,10 +244,24 @@ export function ArbeitsplatzEditor({ art, anordnung, onChange, className }: {
     onDragCancel: ({ active }) => fuellen(tt(arbeitsplatzT.abgebrochen), { name: name(active.id) }),
   }
 
+  // Tastaturweg (AP D5): Ein Bereich lässt sich über sein Menü in eine andere
+  // Kategorie legen - der Tastatursensor trägt ihn nur innerhalb einer Kategorie
+  const inKategorie = (pfad: string, nach: string) => {
+    const neu: Anordnung = {
+      ...sicht,
+      kategorien: sicht.kategorien.map(k => k.id === nach
+        ? { ...k, bereiche: [...k.bereiche.filter(p => p !== pfad), pfad] }
+        : { ...k, bereiche: k.bereiche.filter(p => p !== pfad) }),
+    }
+    onChange(neu)
+  }
+  const kategorienFuerMenue = sicht.kategorien.map(k => ({ id: k.id, titel: tt(kategorieText(art, k.id)) }))
+
   const aktiveKategorie = aktiv && istKat(aktiv) ? sicht.kategorien.find(k => k.id === ohne(aktiv)) : undefined
   const aktiverBereich = aktiv && !istKat(aktiv) ? bereichFuer(art, ohne(aktiv)) : undefined
 
   return (
+    <KategorieMenueKontext.Provider value={{ kategorien: kategorienFuerMenue, inKategorie, kategorieVon: (pfad) => kategorieVon(sicht, pfad) }}>
     <DndContext
       sensors={sensors}
       collisionDetection={kollision}
@@ -276,6 +291,40 @@ export function ArbeitsplatzEditor({ art, anordnung, onChange, className }: {
         document.body,
       )}
     </DndContext>
+    </KategorieMenueKontext.Provider>
+  )
+}
+
+const KategorieMenueKontext = createContext<{
+  kategorien: Array<{ id: string; titel: string }>
+  inKategorie: (pfad: string, nach: string) => void
+  kategorieVon: (pfad: string) => string | undefined
+} | null>(null)
+
+/** Menü "In Kategorie …" je Bereich im Bearbeiten-Modus (AP D5). */
+function KategorieMenue({ pfad, name }: { pfad: string; name: string }) {
+  const tt = useT()
+  const k = useContext(KategorieMenueKontext)
+  if (!k) return null
+  const eigene = k.kategorieVon(pfad)
+  const label = fuellen(tt(arbeitsplatzT.inKategorie), { name })
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={label} title={label}
+          // Weder Ziehen beginnen noch den Tastatursensor der Zeile auslösen
+          onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
+          className="w-7 h-7 shrink-0 rounded-md flex items-center justify-center text-muted-foreground/70 hover:text-foreground hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <MoveRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="text-xs">{label}</DropdownMenuLabel>
+        {k.kategorien.filter(x => x.id !== eigene).map(x => (
+          <DropdownMenuItem key={x.id} className="text-xs" onSelect={() => k.inKategorie(pfad, x.id)}>{x.titel}</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -344,7 +393,10 @@ function BereichZeile({ bereich }: { bereich: Bereich }) {
         isDragging && 'opacity-40',
       )}
     >
-      <BereichInhalt bereich={bereich} />
+      <div className="flex items-center">
+        <div className="flex-1 min-w-0"><BereichInhalt bereich={bereich} /></div>
+        <KategorieMenue pfad={bereich.pfad} name={tt(bereich.text)} />
+      </div>
     </li>
   )
 }

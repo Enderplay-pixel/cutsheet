@@ -17,6 +17,8 @@ export const arbeitsplatzT = {
   standardBehalten:  { de: 'Standard behalten', en: 'Keep the default', fr: "Garder l'ordre par défaut" },
   leer:              { de: 'Bereich hierher ziehen', en: 'Drag an area here', fr: 'Fais glisser un espace ici' },
   griff:             { de: 'Kategorie {name} verschieben', en: 'Move category {name}', fr: 'Déplacer la catégorie {name}' },
+  // Tastaturweg in eine andere Kategorie (AP D5)
+  inKategorie:       { de: '{name} in Kategorie …', en: 'Move {name} to category …', fr: 'Déplacer {name} vers la catégorie …' },
   verschiebbar:      { de: 'verschiebbar', en: 'movable', fr: 'déplaçable' },
   anleitung:         { de: 'Zum Aufnehmen Leertaste oder Eingabetaste drücken. Mit den Pfeiltasten verschieben, mit Leertaste oder Eingabetaste ablegen, mit Escape abbrechen.', en: 'Press space or enter to pick up. Use the arrow keys to move, space or enter to drop, escape to cancel.', fr: 'Appuie sur espace ou entrée pour saisir. Déplace avec les flèches, dépose avec espace ou entrée, annule avec échap.' },
   aufgenommen:       { de: '{name} aufgenommen.', en: 'Picked up {name}.', fr: '{name} saisi.' },

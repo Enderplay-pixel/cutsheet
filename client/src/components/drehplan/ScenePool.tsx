@@ -1,5 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { sceneStripT } from '@/lib/texte/komponenten/Drehplan'
+import { VerschiebenMenue } from './Verschieben'
 import { vorstoppT } from '@/lib/texte/Vorstopp'
 import { cn, getStripClass, eighthsToString } from '@/lib/utils'
 import { useSortable } from '@dnd-kit/sortable'
@@ -32,8 +34,10 @@ function PoolSceneStrip({ scene }: { scene: any }) {
         isDragging && 'opacity-50 ring-1 ring-primary'
       )}
     >
-      <div {...attributes} className="px-1 py-2 text-muted-foreground">
-        <GripVertical className="w-3 h-3" />
+      {/* Mit Namen für Vorleseprogramme (AP D5) */}
+      <div {...attributes} className="px-1 py-2 text-muted-foreground"
+        aria-label={tt(sceneStripT.verschieben).replace('{szene}', tt(sceneStripT.szene).replace('{n}', scene.scene_number).replace('{titel}', scene.title ?? ''))}>
+        <GripVertical className="w-3 h-3" aria-hidden="true" />
       </div>
       <div className="flex-1 py-1.5 min-w-0">
         <div className="flex items-center gap-1 flex-wrap">
@@ -48,6 +52,8 @@ function PoolSceneStrip({ scene }: { scene: any }) {
           <span className="ml-auto font-mono">{eighthsToString(scene.eighths)}</span>
         </div>
       </div>
+      {/* Tastaturweg in einen Tag (AP D5) */}
+      <VerschiebenMenue scene={{ ...scene, scene_id: scene.id }} vonTag={null} name={`${scene.scene_number} ${scene.title ?? ''}`.trim()} />
     </div>
   )
 }

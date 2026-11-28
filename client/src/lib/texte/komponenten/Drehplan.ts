@@ -14,6 +14,10 @@ export const sceneStripT = {
   szene:           { de: 'Szene {n}: {titel}', en: 'Scene {n}: {titel}', fr: 'Scène {n} : {titel}' },
   verschieben:     { de: '{szene} verschieben', en: 'Move {szene}', fr: 'Déplacer {szene}' },
   entfernen:       { de: '{szene} aus dem Drehtag entfernen', en: 'Remove {szene} from the shoot day', fr: 'Retirer {szene} du jour de tournage' },
+  // Tastaturweg (AP D5)
+  verschiebenNach: { de: '{szene} verschieben nach…', en: 'Move {szene} to…', fr: 'Déplacer {szene} vers…' },
+  reiheHilfe:      { de: 'Alt mit Pfeil hoch oder runter ändert die Reihenfolge', en: 'Alt with arrow up or down changes the order', fr: 'Alt avec flèche haut ou bas change l’ordre' },
+  ablage:          { de: 'Ablage (nicht disponiert)', en: 'Pool (not scheduled)', fr: 'Réserve (non planifiée)' },
 } satisfies Record<string, Text>
 
 /** Texte für components/drehplan/ShootDayColumn.tsx */

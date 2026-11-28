@@ -1,5 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { VerschiebenMenue, useReiheTasten } from './Verschieben'
 import { teilenT } from '@/lib/texte/Teilen'
 import { vorstoppT } from '@/lib/texte/Vorstopp'
 import { coverT } from '@/lib/texte/CoverSets'
@@ -29,7 +30,8 @@ export function SceneStrip({ scene, shootDayId, onRemove, draggable = true, teil
   const tt = useT()
   const stripClass = getStripClass(scene.int_ext, scene.day_night)
   const sceneLabel = tt(sceneStripT.szene).replace('{n}', scene.scene_number).replace('{titel}', scene.title)
-  const verschieben = tt(sceneStripT.verschieben).replace('{szene}', sceneLabel)
+  const verschieben = `${tt(sceneStripT.verschieben).replace('{szene}', sceneLabel)} - ${tt(sceneStripT.reiheHilfe)}`
+  const reiheTasten = useReiheTasten(scene, shootDayId || null)
 
   return (
     <div
@@ -41,6 +43,7 @@ export function SceneStrip({ scene, shootDayId, onRemove, draggable = true, teil
       // Die ganze Karte ist Greiffläche; der Entfernen-Knopf bleibt ein Klick
       // (MouseSensor startet erst nach 8 px Bewegung)
       {...(draggable ? listeners : {})}
+      onKeyDown={draggable ? reiheTasten : undefined}
       className={cn(
         'group flex items-center gap-1 rounded text-xs mb-1 cursor-grab active:cursor-grabbing select-none',
         stripClass,
@@ -77,11 +80,13 @@ export function SceneStrip({ scene, shootDayId, onRemove, draggable = true, teil
         </div>
       </div>
 
+      {draggable && <VerschiebenMenue scene={scene} vonTag={shootDayId || null} name={sceneLabel} />}
       {onRemove && (
         <button
           onClick={() => onRemove(scene.scene_id || scene.id)}
           aria-label={tt(sceneStripT.entfernen).replace('{szene}', sceneLabel)}
-          className="px-1 py-2 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+          // Mit der Tastatur sichtbar, nicht nur beim Überfahren (AP D5)
+          className="px-1 py-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
         >
           <X className="w-3 h-3" aria-hidden="true" />
         </button>
