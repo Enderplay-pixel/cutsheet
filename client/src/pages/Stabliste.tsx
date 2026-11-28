@@ -1,5 +1,9 @@
 import { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldeMassenLoeschung } from '@/lib/loeschen'
+import { massT } from '@/lib/texte/Massenaktion'
+import { Aktionsleiste, AuswahlKaestchen, AlleKaestchen, menge, type Massenaktion } from '@/components/Aktionsleiste'
+import { useAuswahl } from '@/lib/auswahl'
 import { useAutosave } from '@/lib/speicherstand'
 import { useUnits } from '@/lib/units'
 import { unitsT as U } from '@/lib/texte/Units'
@@ -29,7 +33,7 @@ type Tt = ReturnType<typeof useT>
 /** Bekannte Abteilung übersetzt, eine eigene (etwa aus dem Firmen-Adressbuch) wie geschrieben. */
 const abteilungName = (dept: string, tt: Tt) => (crewT.abteilungen[dept] ? tt(crewT.abteilungen[dept]) : dept)
 
-function CrewRow({ member, onDelete }: { member: any; onDelete: () => void }) {
+function CrewRow({ member, onDelete, auswahl }: { member: any; onDelete: () => void; auswahl?: { an: boolean; umschalten: (bereich: boolean) => void } }) {
   const { darfSchreiben, siehtGagen } = useSchreibrecht()
   const [form, setForm] = useState(member)
   const [copied, setCopied] = useState(false)
@@ -66,6 +70,8 @@ function CrewRow({ member, onDelete }: { member: any; onDelete: () => void }) {
 
   return (
     <div className="flex items-center gap-2 lg:gap-3 py-2.5 border-b border-border/30 last:border-0 group flex-wrap lg:flex-nowrap">
+      {/* Mehrfachauswahl (AP D3) */}
+      {auswahl && <AuswahlKaestchen an={auswahl.an} name={member.name || tt(uiT.name)} onUmschalten={auswahl.umschalten} />}
       {/* Avatar */}
       <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-semibold text-muted-foreground shrink-0">
         {member.name?.[0] || '?'}
@@ -162,8 +168,9 @@ function CrewRow({ member, onDelete }: { member: any; onDelete: () => void }) {
   )
 }
 
-function DepartmentSection({ dept, members, onAdd, onDelete, onCopyEmails }: {
+function DepartmentSection({ dept, members, onAdd, onDelete, onCopyEmails, auswahlFuer }: {
   dept: string; members: any[]; onAdd: () => void; onDelete: (id: number) => void; onCopyEmails: () => void
+  auswahlFuer?: (id: number) => { an: boolean; umschalten: (bereich: boolean) => void }
 }) {
   const [open, setOpen] = useState(true)
   const deptTotal = members.reduce((s, m) => s + (m.fee_per_day || 0), 0)
@@ -214,7 +221,7 @@ function DepartmentSection({ dept, members, onAdd, onDelete, onCopyEmails }: {
           </div>
 
           {members.map(m => (
-            <CrewRow key={m.id} member={m} onDelete={() => onDelete(m.id)} />
+            <CrewRow key={m.id} member={m} onDelete={() => onDelete(m.id)} auswahl={auswahlFuer?.(Number(m.id))} />
           ))}
 
           {canEdit && (
@@ -284,6 +291,35 @@ export function Component() {
     ...DEPARTMENTS.filter(d => grouped[d]?.length > 0),
     ...Object.keys(grouped).filter(d => !DEPARTMENTS.includes(d)).sort((a, b) => a.localeCompare(b)),
   ]
+
+  // Massenaktionen (AP D3): gewählt wird aus den sichtbaren Abteilungen
+  const sichtbareAbteilungen = deptFilter === 'all' ? activeDepts : activeDepts.filter(d => d === deptFilter)
+  const auswahl = useAuswahl(sichtbareAbteilungen.flatMap(d => (grouped[d] || []).map((m: any) => Number(m.id))))
+  const massen = useMutation({
+    mutationFn: ({ aktion, wert }: { aktion: string; wert?: unknown }) => api.massen.stab(pid, auswahl.liste(), aktion, wert),
+    meta: { stumm: true },
+    onSuccess: (r: any, { aktion }) => {
+      queryClient.invalidateQueries({ queryKey: ['crew', pid] })
+      queryClient.invalidateQueries({ queryKey: ['units', pid] })
+      if (aktion === 'loeschen') meldeMassenLoeschung({ projektId: pid, papierkorb: r.papierkorb ?? [], tt, qc: queryClient, titel: tt(massT.geloescht).replace('{n}', menge(r.geloescht, [tt(massT.person), tt(massT.stab)])) })
+      else toast({ title: tt(massT.geaendert).replace('{n}', menge(r.geaendert, [tt(massT.person), tt(massT.stab)])) })
+      auswahl.keine()
+    },
+    onError: (e: any) => toast({ variant: 'destructive', title: tt(massT.fehler), description: e?.message }),
+  })
+  const stabAktionen: Massenaktion[] = [
+    { schluessel: 'department', label: tt(massT.abteilung), eingabe: { art: 'text', max: 100, vorschlaege: [...new Set([...DEPARTMENTS, ...activeDepts])] } },
+    ...((units?.length ?? 0) > 1 ? [{ schluessel: 'unit_id', label: tt(massT.unit), eingabe: { art: 'auswahl' as const, optionen: [
+      { wert: 'haupt', label: tt(massT.hauptunit) },
+      ...(units ?? []).filter((u) => !u.is_main).map((u) => ({ wert: String(u.id), label: u.name })),
+    ] } }] : []),
+  ]
+  const mailsKopieren = async () => {
+    const adressen = (crew || []).filter((m: any) => auswahl.ist(Number(m.id)) && m.email).map((m: any) => m.email)
+    if (adressen.length === 0) { toast({ title: tt(massT.keineMails) }); return }
+    await navigator.clipboard.writeText(adressen.join(', '))
+    toast({ title: tt(massT.mailsKopiert).replace('{n}', String(adressen.length)) })
+  }
 
   const exportCsv = () => {
     csvHerunterladen('stabliste.csv', [uiT.name, crewT.abteilung, uiT.position, uiT.email, uiT.phone, ...(siehtGagen ? [uiT.feePerDay] : [])].map(tt),
@@ -359,7 +395,13 @@ export function Component() {
         </div>
       ) : (
         <div className="space-y-3">
-          {(deptFilter === 'all' ? activeDepts : activeDepts.filter(d => d === deptFilter)).map(dept => (
+          {canEdit && (
+            <label className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+              <AlleKaestchen an={auswahl.alleGewaehlt} onUmschalten={() => (auswahl.alleGewaehlt ? auswahl.keine() : auswahl.alle())} />
+              {tt(massT.alle)}
+            </label>
+          )}
+          {sichtbareAbteilungen.map(dept => (
             <DepartmentSection
               key={dept}
               dept={dept}
@@ -367,8 +409,13 @@ export function Component() {
               onAdd={() => createMutation.mutate(dept)}
               onDelete={(id) => deleteMutation.mutate(id)}
               onCopyEmails={() => copyAllEmails(dept)}
+              auswahlFuer={canEdit ? (id) => ({ an: auswahl.ist(id), umschalten: (bereich) => auswahl.umschalten(id, bereich) }) : undefined}
             />
           ))}
+          <Aktionsleiste anzahl={auswahl.anzahl} was={[tt(massT.person), tt(massT.stab)]} aktionen={stabAktionen} laeuft={massen.isPending}
+            onAnwenden={(aktion, roh) => massen.mutate({ aktion, wert: aktion === 'unit_id' ? (roh === 'haupt' ? null : Number(roh)) : roh })}
+            onLoeschen={() => massen.mutate({ aktion: 'loeschen' })} onAufheben={auswahl.keine}
+            extra={<Button size="sm" variant="outline" className="h-8" onClick={mailsKopieren}>{tt(massT.mailsKopieren)}</Button>} />
         </div>
       )}
     </div>

@@ -1,5 +1,9 @@
 import { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldeMassenLoeschung } from '@/lib/loeschen'
+import { massT } from '@/lib/texte/Massenaktion'
+import { Aktionsleiste, AuswahlKaestchen, AlleKaestchen, menge, type Massenaktion } from '@/components/Aktionsleiste'
+import { useAuswahl } from '@/lib/auswahl'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -144,7 +148,10 @@ function CharacterCard({ char, scenes, onDelete }: { char: any; scenes: any[]; o
   )
 }
 
-function CastCard({ castMember, characters, daysCount, onDelete }: { castMember: any; characters: any[]; daysCount: number; onDelete: () => void }) {
+function CastCard({ castMember, characters, daysCount, onDelete, auswahl }: {
+  castMember: any; characters: any[]; daysCount: number; onDelete: () => void
+  auswahl?: { an: boolean; umschalten: (bereich: boolean) => void }
+}) {
   const [expanded, setExpanded] = useState(false)
   const [form, setForm] = useState(castMember)
   const queryClient = useQueryClient()
@@ -195,6 +202,8 @@ function CastCard({ castMember, characters, daysCount, onDelete }: { castMember:
   return (
     <div data-einfuehrung="darsteller" className="border border-border/60 rounded-xl overflow-hidden bg-card hover:border-border transition-colors">
       <div className="flex items-center gap-3 p-4 cursor-pointer" {...aufklappbar(expanded, () => setExpanded(!expanded))}>
+        {/* Mehrfachauswahl (AP D3) */}
+        {auswahl && <AuswahlKaestchen an={auswahl.an} name={form.actor_name || tt(castT.keinName)} onUmschalten={auswahl.umschalten} />}
         <Avatar name={form.actor_name} color="amber" />
         <div className="flex-1 min-w-0">
           <div className="text-sm font-semibold truncate">{form.actor_name || tt(castT.keinName)}</div>
@@ -362,6 +371,19 @@ export function Component() {
     mutationFn: () => api.cast.create(pid, { actor_name: tt(castT.neuerDarstellerName) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cast', pid] }),
   })
+  // Massenaktionen in der Besetzung (AP D3): löschen, Agentur setzen
+  const castAuswahl = useAuswahl((castList || []).map((c: any) => Number(c.id)))
+  const castMassen = useMutation({
+    mutationFn: ({ aktion, wert }: { aktion: string; wert?: unknown }) => api.massen.besetzung(pid, castAuswahl.liste(), aktion, wert),
+    meta: { stumm: true },
+    onSuccess: (r: any, { aktion }) => {
+      queryClient.invalidateQueries({ queryKey: ['cast', pid] })
+      if (aktion === 'loeschen') meldeMassenLoeschung({ projektId: pid, papierkorb: r.papierkorb ?? [], tt, qc: queryClient, titel: tt(massT.geloescht).replace('{n}', menge(r.geloescht, [tt(massT.person), tt(massT.stab)])) })
+      else toast({ title: tt(massT.geaendert).replace('{n}', menge(r.geaendert, [tt(massT.person), tt(massT.stab)])) })
+      castAuswahl.keine()
+    },
+    onError: (e: any) => toast({ variant: 'destructive', title: tt(massT.fehler), description: e?.message }),
+  })
   const deleteCast = useMutation({
     mutationFn: (id: number) => api.cast.delete(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cast', pid] }),
@@ -443,7 +465,13 @@ export function Component() {
 
         <TabsContent value="cast">
           {canEdit && (
-            <div className="flex justify-end mb-4">
+            <div className="flex items-center justify-between mb-4">
+              {(castList || []).length > 0 ? (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <AlleKaestchen an={castAuswahl.alleGewaehlt} onUmschalten={() => (castAuswahl.alleGewaehlt ? castAuswahl.keine() : castAuswahl.alle())} />
+                  {tt(massT.alle)}
+                </label>
+              ) : <span />}
               <Button size="sm" onClick={() => createCast.mutate()} disabled={createCast.isPending}>
                 <Plus className="w-3.5 h-3.5 mr-1.5" />{tt(castT.newCast)}
               </Button>
@@ -456,8 +484,15 @@ export function Component() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {(castList || []).map((c: any) => (
-                <CastCard key={c.id} castMember={c} characters={characters || []} daysCount={drehtage?.get(Number(c.id)) ?? 0} onDelete={() => deleteCast.mutate(c.id)} />
+                <CastCard key={c.id} castMember={c} characters={characters || []} daysCount={drehtage?.get(Number(c.id)) ?? 0} onDelete={() => deleteCast.mutate(c.id)}
+                  auswahl={canEdit ? { an: castAuswahl.ist(Number(c.id)), umschalten: (bereich) => castAuswahl.umschalten(Number(c.id), bereich) } : undefined} />
               ))}
+              <div className="md:col-span-2">
+                <Aktionsleiste anzahl={castAuswahl.anzahl} was={[tt(massT.person), tt(massT.stab)]} laeuft={castMassen.isPending}
+                  aktionen={[{ schluessel: 'agency', label: tt(massT.agentur), eingabe: { art: 'text', max: 200, vorschlaege: [...new Set((castList || []).map((c: any) => c.agency).filter(Boolean))] as string[] } }]}
+                  onAnwenden={(aktion, roh) => castMassen.mutate({ aktion, wert: roh })}
+                  onLoeschen={() => castMassen.mutate({ aktion: 'loeschen' })} onAufheben={castAuswahl.keine} />
+              </div>
               {(!castList || castList.length === 0) && (
                 <div className="col-span-2 text-center py-16 text-muted-foreground">
                   <User className="w-10 h-10 mx-auto mb-3 opacity-20" />

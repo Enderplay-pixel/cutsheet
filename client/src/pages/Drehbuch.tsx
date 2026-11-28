@@ -19,13 +19,17 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { Skeleton } from '@/components/ui/skeleton'
-import { cn, eighthsToString, szenenArt } from '@/lib/utils'
+import { cn, eighthsToString, szenenArt, formatDate } from '@/lib/utils'
 import { Plus, Trash2, Upload, Download, FileText, MapPin, Users, ChevronDown, ChevronUp, Tag, Search, Film, Umbrella } from 'lucide-react'
 import { useProjectPerms } from '@/contexts/ProjectRoleContext'
 import { useT } from '@/lib/useT'
 import { scenesT, uiT } from '@/lib/i18n'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { fassungT } from '@/lib/texte/Fassungen'
+import { useAuswahl } from '@/lib/auswahl'
+import { Aktionsleiste, AuswahlKaestchen, AlleKaestchen, menge, type Massenaktion } from '@/components/Aktionsleiste'
+import { massT } from '@/lib/texte/Massenaktion'
+import { meldeMassenLoeschung } from '@/lib/loeschen'
 
 const INT_EXT_OPTIONS = ['INT', 'EXT', 'INT/EXT']
 const DAY_NIGHT_OPTIONS = ['TAG', 'NACHT', 'DÄMMERUNG', 'MORGEN']
@@ -52,7 +56,11 @@ function szenenErneuern(queryClient: ReturnType<typeof useQueryClient>, projectI
   queryClient.invalidateQueries({ queryKey: ['screenplay', projectId] })
 }
 
-function SceneRow({ scene, locations, characters, projectId, gesperrt }: { scene: any; locations: any[]; characters: any[]; projectId: number; gesperrt: boolean }) {
+function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }: {
+  scene: any; locations: any[]; characters: any[]; projectId: number; gesperrt: boolean
+  /** Mehrfachauswahl (AP D3) - nur mit Schreibrecht */
+  auswahl?: { an: boolean; umschalten: (bereich: boolean) => void }
+}) {
   const { canEdit } = useProjectPerms()
   const tt = useT()
   const [expanded, setExpanded] = useState(false)
@@ -201,6 +209,7 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt }: { scene
         onClick={umschalten}
         onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); umschalten() } }}
       >
+        {auswahl && <AuswahlKaestchen an={auswahl.an} name={tt(scenesT.colNumber) + ' ' + scene.scene_number} onUmschalten={auswahl.umschalten} />}
         {/* Color dot + number */}
         <div className="flex items-center gap-2.5 shrink-0 w-14">
           <span className={cn('w-2 h-2 rounded-full shrink-0', color.dot)} />
@@ -584,6 +593,54 @@ export function Component() {
     return matchSearch && matchFilter
   })
 
+  // Massenaktionen (AP D3): Bericht SALZWIND - "20 Duplikate einzeln löschen,
+  // 32 Szenen einzeln ziehen". Gewählt wird aus den sichtbaren Szenen.
+  const auswahl = useAuswahl(filtered.map((s: any) => Number(s.id)))
+  const { data: drehtage } = useQuery<any[]>({ queryKey: ['shoot-days', pid], queryFn: () => api.drehplan.listDays(pid), enabled: !!pid && darfSchreiben })
+  const massen = useMutation({
+    mutationFn: ({ aktion, wert }: { aktion: string; wert?: unknown }) => api.massen.szenen(pid, auswahl.liste(), aktion, wert),
+    meta: { stumm: true },
+    onSuccess: (r: any, { aktion }) => {
+      szenenErneuern(queryClient, pid)
+      for (const k of ['shoot-days', 'dood-report', 'drehtage', 'screenplay']) queryClient.invalidateQueries({ queryKey: [k, pid] })
+      queryClient.invalidateQueries({ queryKey: ['call-sheet'] })
+      if (aktion === 'loeschen') {
+        meldeMassenLoeschung({
+          projektId: pid, papierkorb: r.papierkorb ?? [], tt, qc: queryClient,
+          titel: r.entfaellt ? tt(massT.entfallen).replace('{n}', String(r.entfaellt)) : tt(massT.geloescht).replace('{n}', menge(r.geloescht, [tt(massT.szene), tt(massT.szenen)])),
+        })
+      } else if (aktion === 'figur_dazu') {
+        toast({ title: tt(massT.figurDazu).replace('{dazu}', String(r.dazu)).replace('{schon}', String(r.schon)) })
+      } else if (aktion === 'figur_weg') {
+        toast({ title: tt(massT.figurWeg).replace('{weg}', String(r.weg)).replace('{ohne}', String(r.ohne)) })
+      } else {
+        toast({ title: tt(massT.geaendert).replace('{n}', menge(r.geaendert, [tt(massT.szene), tt(massT.szenen)])) })
+      }
+      auswahl.keine()
+    },
+    onError: (e: any) => toast({ variant: 'destructive', title: tt(massT.fehler), description: e?.message }),
+  })
+  const anwenden = (aktion: string, roh: string) => {
+    const zahlOderNull = (w: string) => (w === 'ohne' ? null : Number(w))
+    const wert = aktion === 'location_id' || aktion === 'drehtag' ? zahlOderNull(roh)
+      : aktion === 'cover_set' ? roh === 'ja'
+      : aktion === 'figur_dazu' || aktion === 'figur_weg' ? Number(roh)
+      : roh
+    massen.mutate({ aktion, wert })
+  }
+  const figurOptionen = (characters || []).map((c: any) => ({ wert: String(c.id), label: c.name }))
+  const szenenAktionen: Massenaktion[] = [
+    { schluessel: 'int_ext', label: tt(massT.intExt), eingabe: { art: 'auswahl', optionen: INT_EXT_OPTIONS.map((o) => ({ wert: o, label: o })) } },
+    { schluessel: 'day_night', label: tt(massT.tageszeit), eingabe: { art: 'auswahl', optionen: DAY_NIGHT_OPTIONS.map((o) => ({ wert: o, label: scenesT.tageszeit[o] ? tt(scenesT.tageszeit[o]) : o })) } },
+    { schluessel: 'location_id', label: tt(massT.motiv), eingabe: { art: 'auswahl', optionen: [{ wert: 'ohne', label: tt(massT.ohneMotiv) }, ...(locations || []).map((l: any) => ({ wert: String(l.id), label: l.name }))] } },
+    { schluessel: 'shot_status', label: tt(massT.status), eingabe: { art: 'auswahl', optionen: [{ wert: 'offen', label: tt(massT.offen) }, { wert: 'abgedreht', label: tt(massT.abgedreht) }] } },
+    { schluessel: 'drehtag', label: tt(massT.drehtag), eingabe: { art: 'auswahl', optionen: [{ wert: 'ohne', label: tt(massT.ausDemPlan) }, ...(drehtage || []).map((d: any) => ({ wert: String(d.id), label: `${tt(massT.tagN).replace('{n}', String(d.day_number))}${d.date ? ` · ${formatDate(d.date)}` : ''}` }))] } },
+    { schluessel: 'cover_set', label: tt(massT.coverSet), eingabe: { art: 'auswahl', optionen: [{ wert: 'ja', label: tt(massT.ja) }, { wert: 'nein', label: tt(massT.nein) }] } },
+    { schluessel: 'story_day', label: tt(massT.erzaehltag), eingabe: { art: 'text', max: 12 } },
+    { schluessel: 'figur_dazu', label: tt(massT.figurHinzu), eingabe: { art: 'auswahl', optionen: figurOptionen } },
+    { schluessel: 'figur_weg', label: tt(massT.figurEntfernen), eingabe: { art: 'auswahl', optionen: figurOptionen } },
+  ]
+
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Header */}
@@ -672,6 +729,7 @@ export function Component() {
 
         {/* Table header */}
         <div className="flex items-center gap-4 px-4 text-[11px] font-medium text-muted-foreground/60 uppercase tracking-wider">
+          {darfSchreiben && filtered.length > 0 && <AlleKaestchen an={auswahl.alleGewaehlt} onUmschalten={() => (auswahl.alleGewaehlt ? auswahl.keine() : auswahl.alle())} />}
           <div className="w-14">{tt(scenesT.colNumber)}</div>
           <div className="w-24">{tt(scenesT.colType)}</div>
           <div className="flex-1">{tt(scenesT.colTitle)}</div>
@@ -706,8 +764,14 @@ export function Component() {
         ) : (
           <div>
             {filtered.map((scene: any) => (
-              <SceneRow key={scene.id} scene={scene} locations={locations || []} characters={characters || []} projectId={pid} gesperrt={gesperrt} />
+              <SceneRow key={scene.id} scene={scene} locations={locations || []} characters={characters || []} projectId={pid} gesperrt={gesperrt}
+                auswahl={darfSchreiben ? { an: auswahl.ist(Number(scene.id)), umschalten: (bereich) => auswahl.umschalten(Number(scene.id), bereich) } : undefined} />
             ))}
+            <Aktionsleiste anzahl={auswahl.anzahl} was={[tt(massT.szene), tt(massT.szenen)]} aktionen={szenenAktionen} laeuft={massen.isPending}
+              onAnwenden={anwenden} onAufheben={auswahl.keine}
+              // Im gesperrten Drehbuch entfällt eine Szene statt zu verschwinden (AP A3)
+              loeschenLabel={gesperrt ? tt(massT.entfaellt) : undefined}
+              onLoeschen={() => massen.mutate({ aktion: 'loeschen' })} />
           </div>
         )}
       </div>

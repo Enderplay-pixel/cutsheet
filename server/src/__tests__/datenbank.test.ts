@@ -201,6 +201,8 @@ beforeAll(async () => {
   const { default: motivRouter } = await import('../routes/locations')
   const { default: genehmigungRouter } = await import('../routes/permits')
   app.use('/api', optionalAuth, motivRouter, genehmigungRouter)
+  const { default: papierkorbRouter } = await import('../routes/papierkorb')
+  app.use('/api', optionalAuth, papierkorbRouter)
   const { default: projekteRouter } = await import('../routes/projects')
   app.use('/api/projects', optionalAuth, projekteRouter)
   const { uebersetzeDatenbankfehler } = await import('../middleware/eingabe')
@@ -4954,6 +4956,65 @@ describe('Ein Löschmodell: alles in den Papierkorb, Projekt nur mit Titel (AP D
     expect(await db.get('SELECT id FROM projects WHERE id = ?', [q])).toBeTruthy()
     expect((await hole(`/api/projects/${q}`, tokenInhaber, { method: 'DELETE', body: JSON.stringify({ titel: '  salzwind ' }) })).status).toBe(200)
     expect(await db.get('SELECT id FROM projects WHERE id = ?', [q])).toBeUndefined()
+  })
+})
+
+describe('Massenaktionen (AP D3)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  it('zwölf Szenen in einem Aufruf löschen und mit einem Aufruf zurückholen', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Massen D3', nutzerId])).id
+    const ids: number[] = []
+    for (let i = 1; i <= 12; i++) ids.push((await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, ?, 'Doppelt')", [p, String(i)])).id)
+    const weg = await sende(`/api/projects/${p}/scenes/massenaktion`, { ids, aktion: 'loeschen' })
+    expect(weg.status).toBe(200)
+    expect(weg.daten.geloescht).toBe(12)
+    expect(weg.daten.papierkorb).toHaveLength(12)
+    expect(Number((await db.get('SELECT COUNT(*) AS c FROM scenes WHERE project_id = ?', [p])).c)).toBe(0)
+    const zurueck = await sende(`/api/projects/${p}/papierkorb/wiederherstellen`, { ids: weg.daten.papierkorb })
+    expect(zurueck.daten).toMatchObject({ zurueck: 12, nicht: 0 })
+    const wieder = (await db.all('SELECT id FROM scenes WHERE project_id = ? ORDER BY id', [p])).map((z: any) => z.id)
+    expect(wieder).toEqual(ids)
+  })
+
+  it('eine fremde Kennung lässt die ganze Anfrage scheitern und ändert nichts; unbekannte Aktion 400', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Massen D3 b', nutzerId])).id
+    const fremd = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Fremd D3', fremdeId])).id
+    const eigen = (await db.run("INSERT INTO scenes (project_id, scene_number, int_ext) VALUES (?, '1', 'INT')", [p])).id
+    const andere = (await db.run("INSERT INTO scenes (project_id, scene_number, int_ext) VALUES (?, '1', 'INT')", [fremd])).id
+    expect((await sende(`/api/projects/${p}/scenes/massenaktion`, { ids: [eigen, andere], aktion: 'int_ext', wert: 'EXT' })).status).toBe(404)
+    expect((await db.get('SELECT int_ext FROM scenes WHERE id = ?', [eigen])).int_ext).toBe('INT')
+    expect((await sende(`/api/projects/${p}/scenes/massenaktion`, { ids: [eigen, andere], aktion: 'loeschen' })).status).toBe(404)
+    expect(await db.get('SELECT id FROM scenes WHERE id = ?', [eigen])).toBeTruthy()
+    expect((await sende(`/api/projects/${p}/scenes/massenaktion`, { ids: [eigen], aktion: 'title', wert: 'x' })).status).toBe(400)
+    expect((await sende(`/api/projects/${p}/scenes/massenaktion`, { ids: [eigen], aktion: 'int_ext', wert: 'DRAUSSEN' })).status).toBe(400)
+    expect((await sende(`/api/projects/${p}/crew/massenaktion`, { ids: [eigen], aktion: 'role', wert: 'x' })).status).toBe(400)
+  })
+
+  it('eine Figur in zehn Szenen: steht in allen, eine schon vorher gezählt, auf der Dispo des Tages', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Massen D3 c', nutzerId])).id
+    const figur = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Deichgraf')", [p])).id
+    const darsteller = (await db.run('INSERT INTO "cast" (project_id, character_id, actor_name) VALUES (?, ?, ?)', [p, figur, 'Ole Peters'])).id
+    const tag = (await sende(`/api/projects/${p}/shoot-days`, { date: '2027-12-08' })).daten
+    await sende(`/api/shoot-days/${tag.id}/call-sheet`, {})
+    const ids: number[] = []
+    for (let i = 1; i <= 10; i++) ids.push((await db.run('INSERT INTO scenes (project_id, scene_number) VALUES (?, ?)', [p, String(i)])).id)
+    await db.run('INSERT INTO scene_characters (scene_id, character_id) VALUES (?, ?)', [ids[0], figur])
+    // Drei Szenen an den Tag, dann die Figur in alle zehn
+    expect((await sende(`/api/projects/${p}/scenes/massenaktion`, { ids: ids.slice(0, 3), aktion: 'drehtag', wert: tag.id })).status).toBe(200)
+    const dazu = await sende(`/api/projects/${p}/scenes/massenaktion`, { ids, aktion: 'figur_dazu', wert: figur })
+    expect(dazu.daten).toEqual({ dazu: 9, schon: 1 })
+    expect(Number((await db.get('SELECT COUNT(*) AS c FROM scene_characters WHERE character_id = ?', [figur])).c)).toBe(10)
+    const dispo = (await hole(`/api/shoot-days/${tag.id}/call-sheet`, tokenInhaber)).daten
+    expect(dispo.entries.some((e: any) => e.person_type === 'cast' && e.person_id === darsteller)).toBe(true)
+    // Stab: Abteilung für zwei, Komparsen an den Tag
+    const a = (await db.run("INSERT INTO crew (project_id, name, department) VALUES (?, 'Kai', 'Kamera')", [p])).id
+    const b = (await db.run("INSERT INTO crew (project_id, name, department) VALUES (?, 'Lea', 'Kamera')", [p])).id
+    expect((await sende(`/api/projects/${p}/crew/massenaktion`, { ids: [a, b], aktion: 'department', wert: 'Licht' })).daten).toEqual({ geaendert: 2 })
+    expect((await db.all('SELECT department FROM crew WHERE id = ANY(?::int[])', [[a, b]])).map((z: any) => z.department)).toEqual(['Licht', 'Licht'])
+    const k = (await db.run("INSERT INTO extras (project_id, name) VALUES (?, 'Fischer')", [p])).id
+    expect((await sende(`/api/projects/${p}/extras/massenaktion`, { ids: [k], aktion: 'drehtag', wert: tag.id })).daten).toEqual({ dazu: 1, schon: 0 })
   })
 })
 

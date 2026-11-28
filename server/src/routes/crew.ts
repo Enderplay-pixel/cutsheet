@@ -1,5 +1,8 @@
 import { Router } from 'express'
 import { db } from '../db'
+import { logAudit } from './audit'
+import { inDenPapierkorb } from '../lib/papierkorb'
+import { eigeneKennungen } from '../lib/massenaktion'
 import { requireMember } from '../middleware/projectAuth'
 import { loeschePersonenspuren } from '../lib/person'
 import { unitDesProjekts } from '../lib/units'
@@ -79,6 +82,44 @@ router.delete('/crew/:id', async (req, res) => {
   await loeschePersonenspuren('crew', req.params.id)
   await db.run('DELETE FROM crew WHERE id = ?', [req.params.id])
   res.json({ data: { ok: true }, error: null })
+})
+
+/**
+ * POST /api/projects/:projectId/crew/massenaktion - `{ ids, aktion, wert }` (AP D3):
+ * löschen, Abteilung setzen, Unit setzen. Die E-Mail-Adressen kopiert die
+ * Seite selbst.
+ */
+router.post('/projects/:projectId/crew/massenaktion', async (req, res) => {
+  const projectId = Number(req.params.projectId)
+  const { aktion, wert } = req.body ?? {}
+  if (!['loeschen', 'department', 'unit_id'].includes(aktion)) return res.status(400).json({ data: null, error: 'Unbekannte Aktion' })
+  const ids = await eigeneKennungen('crew', projectId, req.body?.ids)
+  if (ids === 'falsch') return res.status(400).json({ data: null, error: 'ids muss eine Liste von Kennungen sein' })
+  if (!ids) return res.status(404).json({ data: null, error: 'Person nicht gefunden' })
+  const user = (req as any).user
+  if (aktion === 'loeschen') {
+    const papierkorb: number[] = []
+    for (const id of ids) {
+      const eintrag = await inDenPapierkorb('crew', id, { userId: user?.id ?? null, projectId })
+      if (eintrag) papierkorb.push(eintrag.id)
+      await loeschePersonenspuren('crew', id)
+      await db.run('DELETE FROM crew WHERE id = ?', [id])
+    }
+    logAudit(projectId, user, 'gelöscht', 'Stab', undefined, undefined, { anzahl: ids.length })
+    return res.json({ data: { geloescht: ids.length, papierkorb }, error: null })
+  }
+  if (aktion === 'department') {
+    const abteilung = String(wert ?? '').trim()
+    if (!abteilung || abteilung.length > 100) return res.status(400).json({ data: null, error: 'Eine Abteilung hat einen Namen bis 100 Zeichen' })
+    await db.run('UPDATE crew SET department = ? WHERE id = ANY(?::int[])', [abteilung, ids])
+  } else {
+    // Unit (AP C2): leer heißt Haupteinheit; gesetzt heißt nicht mehr "alle Units"
+    const unit = await unitAngaben({ unit_id: wert ?? null, all_units: false }, null, projectId)
+    if ('fehler' in unit) return res.status(404).json({ data: null, error: unit.fehler })
+    await db.run('UPDATE crew SET unit_id = ?, all_units = false WHERE id = ANY(?::int[])', [unit.unit_id, ids])
+  }
+  logAudit(projectId, user, 'geändert', 'Stab', undefined, undefined, { aktion, anzahl: ids.length })
+  return res.json({ data: { geaendert: ids.length }, error: null })
 })
 
 export default router

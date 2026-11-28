@@ -1,0 +1,56 @@
+import type { Lang } from '@/lib/i18n'
+
+type Text = Record<Lang, string>
+
+/** Texte der Massenaktionen in Szenen, Stab, Komparserie und Besetzung (Plan Kino-Ausbau, AP D3). */
+export const massT = {
+  alle: { de: 'Alle sichtbaren auswählen', en: 'Select all visible', fr: 'Sélectionner tout ce qui est visible' },
+  waehlen: { de: '{name} auswählen', en: 'Select {name}', fr: 'Sélectionner {name}' },
+  gewaehlt: { de: '{menge} gewählt', en: '{menge} selected', fr: '{menge} sélectionné(s)' },
+  aufheben: { de: 'Auswahl aufheben', en: 'Clear selection', fr: 'Effacer la sélection' },
+  aktion: { de: 'Aktion', en: 'Action', fr: 'Action' },
+  wert: { de: 'Wert', en: 'Value', fr: 'Valeur' },
+  anwenden: { de: 'Anwenden', en: 'Apply', fr: 'Appliquer' },
+  waehleAktion: { de: 'Aktion wählen…', en: 'Choose action…', fr: 'Choisir une action…' },
+  loeschen: { de: 'Löschen', en: 'Delete', fr: 'Supprimer' },
+  entfaellt: { de: 'Entfällt', en: 'Omit', fr: 'Supprimer du tournage' },
+  geaendert: { de: '{n} geändert', en: '{n} changed', fr: '{n} modifié(s)' },
+  geloescht: { de: '{n} gelöscht', en: '{n} deleted', fr: '{n} supprimé(s)' },
+  entfallen: { de: '{n} entfallen', en: '{n} omitted', fr: '{n} supprimé(s) du tournage' },
+  zurueck: { de: '{n} zurückgeholt', en: '{n} restored', fr: '{n} restauré(s)' },
+  figurDazu: { de: 'In {dazu} Szenen dazu, in {schon} stand sie schon', en: 'Added to {dazu} scenes, already in {schon}', fr: 'Ajouté à {dazu} scènes, déjà dans {schon}' },
+  figurWeg: { de: 'Aus {weg} Szenen genommen, in {ohne} stand sie nicht', en: 'Removed from {weg} scenes, not in {ohne}', fr: 'Retiré de {weg} scènes, absent de {ohne}' },
+  tagDazu: { de: '{dazu} auf die Dispo, {schon} standen schon dort', en: '{dazu} added to the call sheet, {schon} were already there', fr: '{dazu} ajouté(s) à la feuille de service, {schon} y étaient déjà' },
+  fehler: { de: 'Nicht ausgeführt', en: 'Not done', fr: 'Non effectué' },
+  // Szenen
+  szenen: { de: 'Szenen', en: 'scenes', fr: 'scènes' },
+  szene: { de: 'Szene', en: 'scene', fr: 'scène' },
+  intExt: { de: 'Innen/Außen setzen', en: 'Set interior/exterior', fr: 'Définir intérieur/extérieur' },
+  tageszeit: { de: 'Tageszeit setzen', en: 'Set time of day', fr: 'Définir le moment' },
+  motiv: { de: 'Motiv setzen', en: 'Set location', fr: 'Définir le décor' },
+  ohneMotiv: { de: 'ohne Motiv', en: 'no location', fr: 'sans décor' },
+  status: { de: 'Status setzen', en: 'Set status', fr: 'Définir le statut' },
+  offen: { de: 'offen', en: 'open', fr: 'ouvert' },
+  abgedreht: { de: 'abgedreht', en: 'shot', fr: 'tourné' },
+  drehtag: { de: 'Einem Drehtag zuordnen', en: 'Assign to a shoot day', fr: 'Affecter à un jour de tournage' },
+  ausDemPlan: { de: 'aus dem Plan nehmen', en: 'remove from schedule', fr: 'retirer du plan' },
+  tagN: { de: 'Tag {n}', en: 'Day {n}', fr: 'Jour {n}' },
+  coverSet: { de: 'Cover-Set setzen', en: 'Set cover set', fr: 'Définir décor de repli' },
+  ja: { de: 'ja', en: 'yes', fr: 'oui' },
+  nein: { de: 'nein', en: 'no', fr: 'non' },
+  erzaehltag: { de: 'Erzähltag setzen', en: 'Set story day', fr: 'Définir le jour du récit' },
+  figurHinzu: { de: 'Figur hinzufügen', en: 'Add character', fr: 'Ajouter un personnage' },
+  figurEntfernen: { de: 'Figur entfernen', en: 'Remove character', fr: 'Retirer un personnage' },
+  // Stab
+  stab: { de: 'Personen', en: 'people', fr: 'personnes' },
+  person: { de: 'Person', en: 'person', fr: 'personne' },
+  abteilung: { de: 'Abteilung setzen', en: 'Set department', fr: 'Définir le département' },
+  unit: { de: 'Unit setzen', en: 'Set unit', fr: "Définir l'unité" },
+  hauptunit: { de: 'Haupteinheit', en: 'Main unit', fr: 'Unité principale' },
+  mailsKopieren: { de: 'E-Mail-Adressen kopieren', en: 'Copy email addresses', fr: 'Copier les adresses e-mail' },
+  mailsKopiert: { de: '{n} Adressen kopiert', en: '{n} addresses copied', fr: '{n} adresses copiées' },
+  keineMails: { de: 'Keine der gewählten Personen hat eine E-Mail-Adresse', en: 'None of the selected people has an email address', fr: "Aucune des personnes sélectionnées n'a d'adresse e-mail" },
+  // Komparserie und Besetzung
+  satz: { de: 'Satz je Tag setzen (€)', en: 'Set daily rate (€)', fr: 'Définir le tarif journalier (€)' },
+  agentur: { de: 'Agentur setzen', en: 'Set agency', fr: "Définir l'agence" },
+} satisfies Record<string, Text>

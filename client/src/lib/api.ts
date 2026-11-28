@@ -928,6 +928,23 @@ export const api = {
     wiederherstellen: (projectId: number, id: number) =>
       req<{ wiederhergestellt: boolean; tabelle: string; titel: string }>(
         `/projects/${projectId}/papierkorb/${id}/wiederherstellen`, { method: 'POST' }),
+    // Mehrere auf einmal, etwa nach einer Massenlöschung (AP D3)
+    mehrereWiederherstellen: (projectId: number, ids: number[]) =>
+      req<{ zurueck: number; nicht: number; gruende: string[] }>(
+        `/projects/${projectId}/papierkorb/wiederherstellen`, { method: 'POST', body: JSON.stringify({ ids }) }),
+  },
+
+  // ─── Massenaktionen (AP D3) ───────────────────────────────────────────────
+  // `{ ids, aktion, wert }` je Liste; Löschen gibt die Papierkorb-Kennungen zurück
+  massen: {
+    szenen: (projectId: number, ids: number[], aktion: string, wert?: unknown) =>
+      req<any>(`/projects/${projectId}/scenes/massenaktion`, { method: 'POST', body: JSON.stringify({ ids, aktion, wert }) }),
+    stab: (projectId: number, ids: number[], aktion: string, wert?: unknown) =>
+      req<any>(`/projects/${projectId}/crew/massenaktion`, { method: 'POST', body: JSON.stringify({ ids, aktion, wert }) }),
+    komparsen: (projectId: number, ids: number[], aktion: string, wert?: unknown) =>
+      req<any>(`/projects/${projectId}/extras/massenaktion`, { method: 'POST', body: JSON.stringify({ ids, aktion, wert }) }),
+    besetzung: (projectId: number, ids: number[], aktion: string, wert?: unknown) =>
+      req<any>(`/projects/${projectId}/cast/massenaktion`, { method: 'POST', body: JSON.stringify({ ids, aktion, wert }) }),
   },
 
   // ─── Datenschutz ───────────────────────────────────────────────────────────

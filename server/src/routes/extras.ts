@@ -1,5 +1,8 @@
 import { Router, Request, Response } from 'express'
 import { db } from '../db'
+import { logAudit } from './audit'
+import { inDenPapierkorb } from '../lib/papierkorb'
+import { eigeneKennungen } from '../lib/massenaktion'
 import { requireAuth } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
 import { loeschePersonenspuren } from '../lib/person'
@@ -194,6 +197,59 @@ router.delete('/projects/:projectId/extras/:id', requireAuth, async (req: Reques
   await loeschePersonenspuren('extra', id)
   await db.run('DELETE FROM extras WHERE id = ? AND project_id = ?', [id, Number(req.params.projectId)])
   return res.json({ data: { id }, error: null })
+})
+
+/**
+ * POST /api/projects/:projectId/extras/massenaktion - `{ ids, aktion, wert }` (AP D3):
+ * löschen, einem Drehtag zuordnen (in dessen Dispo), Satz setzen. Den Satz
+ * setzt nur, wer Gagen sieht (Gagenschutz) - `wert` heißt nicht
+ * fee_per_day, deshalb prüft die Route selbst.
+ */
+router.post('/projects/:projectId/extras/massenaktion', requireAuth, async (req: Request, res: Response) => {
+  const projectId = Number(req.params.projectId)
+  const { aktion, wert } = req.body ?? {}
+  if (!['loeschen', 'drehtag', 'fee_per_day'].includes(aktion)) return res.status(400).json({ data: null, error: 'Unbekannte Aktion' })
+  const ids = await eigeneKennungen('extras', projectId, req.body?.ids)
+  if (ids === 'falsch') return res.status(400).json({ data: null, error: 'ids muss eine Liste von Kennungen sein' })
+  if (!ids) return res.status(404).json({ data: null, error: 'Komparse nicht gefunden' })
+  const user = (req as any).user
+  if (aktion === 'loeschen') {
+    const papierkorb: number[] = []
+    for (const id of ids) {
+      const eintrag = await inDenPapierkorb('extras', id, { userId: user?.id ?? null, projectId })
+      if (eintrag) papierkorb.push(eintrag.id)
+      await loeschePersonenspuren('extra', id)
+      await db.run('DELETE FROM extras WHERE id = ? AND project_id = ?', [id, projectId])
+    }
+    logAudit(projectId, user, 'gelöscht', 'Komparserie', undefined, undefined, { anzahl: ids.length })
+    return res.json({ data: { geloescht: ids.length, papierkorb }, error: null })
+  }
+  if (aktion === 'fee_per_day') {
+    if ((req as any).ohneGagen) return res.status(403).json({ data: null, error: 'Dafür fehlt dir die Berechtigung in diesem Projekt' })
+    const cent = Number(wert)
+    if (!Number.isInteger(cent) || cent < 0) return res.status(400).json({ data: null, error: 'Der Satz ist ein Betrag in Cent ab 0' })
+    await db.run('UPDATE extras SET fee_per_day = ? WHERE id = ANY(?::int[])', [cent, ids])
+    logAudit(projectId, user, 'geändert', 'Komparserie', undefined, undefined, { aktion, anzahl: ids.length })
+    return res.json({ data: { geaendert: ids.length }, error: null })
+  }
+  // Drehtag: in die Dispo des Tages, mit der allgemeinen Call-Zeit; wer schon dort steht, bleibt
+  const tag = await db.get('SELECT id FROM shoot_days WHERE id = ? AND project_id = ?', [Number(wert), projectId]) as any
+  if (!tag) return res.status(404).json({ data: null, error: 'Drehtag nicht gefunden' })
+  const dispo = await dispoFuerDrehtag(tag.id)
+  if (!dispo) return res.status(404).json({ data: null, error: 'Drehtag nicht gefunden' })
+  let dazu = 0
+  for (const id of ids) {
+    const steht = await db.get("SELECT id FROM call_sheet_entries WHERE call_sheet_id = ? AND person_type = 'extra' AND person_id = ?", [dispo.id, id])
+    if (steht) continue
+    const extra = await db.get('SELECT is_group, headcount FROM extras WHERE id = ?', [id]) as any
+    const ende = await db.get('SELECT COALESCE(MAX(sort_order), -1) AS m FROM call_sheet_entries WHERE call_sheet_id = ?', [dispo.id]) as any
+    await db.run(
+      "INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time, sort_order, headcount) VALUES (?, 'extra', ?, ?, ?, ?)",
+      [dispo.id, id, dispo.general_call, Number(ende.m) + 1, extra.is_group === true ? Number(extra.headcount) : 1])
+    dazu++
+  }
+  logAudit(projectId, user, 'geändert', 'Komparserie', undefined, undefined, { aktion, anzahl: ids.length })
+  return res.json({ data: { dazu, schon: ids.length - dazu }, error: null })
 })
 
 export default router

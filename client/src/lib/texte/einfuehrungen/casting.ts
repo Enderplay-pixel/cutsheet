@@ -13,6 +13,16 @@ export const casting: Record<string, Schritt[]> = {
       },
     },
     {
+      // Mehrfachauswahl und Aktionsleiste (AP D3)
+      ziel: 'auswahl',
+      titel: { de: 'Mehrere auf einmal', en: 'Several at once', fr: 'Plusieurs à la fois' },
+      text: {
+        de: 'Im Reiter Darsteller wählst du mit den Kästchen mehrere Personen, oben alle. Die Leiste unten setzt für alle dieselbe Agentur oder löscht sie - "Rückgängig" in der Meldung holt sie zurück.',
+        en: 'In the cast tab the boxes select several people, at the top all of them. The bar below sets the same agency for all or deletes them - "Undo" in the notice brings them back.',
+        fr: "Dans l'onglet interprètes, les cases sélectionnent plusieurs personnes, en haut toutes. La barre en bas leur attribue la même agence ou les supprime - « Annuler » dans le message les rétablit.",
+      },
+    },
+    {
       ziel: 'rolle|reiter-rollen',
       reiter: 'rollen',
       titel: { de: 'Figuren', en: 'Characters', fr: 'Personnages' },
@@ -119,6 +129,16 @@ export const casting: Record<string, Schritt[]> = {
       },
     },
     {
+      // Mehrfachauswahl und Aktionsleiste (AP D3)
+      ziel: 'auswahl',
+      titel: { de: 'Mehrere auf einmal', en: 'Several at once', fr: 'Plusieurs à la fois' },
+      text: {
+        de: 'Mit den Kästchen wählst du mehrere Komparsen, oben alle sichtbaren. Die Leiste unten setzt sie auf die Dispo eines Drehtags, setzt den Satz (nur für die Produktion) oder löscht sie - "Rückgängig" in der Meldung holt sie zurück.',
+        en: 'Use the boxes to select several extras, at the top all visible ones. The bar below puts them on the call sheet of a shoot day, sets the rate (production only) or deletes them - "Undo" in the notice brings them back.',
+        fr: "Les cases sélectionnent plusieurs figurants, en haut tous ceux visibles. La barre en bas les place sur la feuille de service d'un jour, fixe le tarif (production seulement) ou les supprime - « Annuler » dans le message les rétablit.",
+      },
+    },
+    {
       ziel: 'neu',
       titel: { de: 'Einen Komparsen anlegen', en: 'Add an extra', fr: 'Ajouter un figurant' },
       text: {
@@ -157,6 +177,16 @@ export const casting: Record<string, Schritt[]> = {
         de: 'Alle hinter der Kamera, nach Abteilungen. Oben steht, wie viele es sind und was die Tagesgagen über alle Drehtage kosten.',
         en: 'Everyone behind the camera, by department. At the top you see how many there are and what the day rates cost across all shoot days.',
         fr: "Tous ceux derrière la caméra, par département. En haut figurent leur nombre et le coût des tarifs journaliers sur tous les jours.",
+      },
+    },
+    {
+      // Mehrfachauswahl und Aktionsleiste (AP D3)
+      ziel: 'auswahl',
+      titel: { de: 'Mehrere auf einmal', en: 'Several at once', fr: 'Plusieurs à la fois' },
+      text: {
+        de: 'Mit den Kästchen wählst du mehrere Personen, oben alle sichtbaren. Die Leiste unten setzt Abteilung oder Unit für alle, kopiert ihre E-Mail-Adressen oder löscht sie - "Rückgängig" in der Meldung holt sie zurück.',
+        en: 'Use the boxes to select several people, at the top all visible ones. The bar below sets department or unit for all, copies their email addresses or deletes them - "Undo" in the notice brings them back.',
+        fr: 'Les cases sélectionnent plusieurs personnes, en haut toutes celles visibles. La barre en bas définit département ou unité pour toutes, copie leurs adresses e-mail ou les supprime - « Annuler » dans le message les rétablit.',
       },
     },
     {

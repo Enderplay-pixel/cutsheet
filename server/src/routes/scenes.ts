@@ -7,6 +7,8 @@ import { besetzungNachziehen } from '../lib/dispo'
 import { requireMember } from '../middleware/projectAuth'
 import { baueUeberschrift, leseUeberschrift } from '../lib/szenenUeberschrift'
 import { motivVerknuepfen, verwaistesMotivEntfernen, verwaistesSetEntfernen } from '../lib/motive'
+import { eigeneKennungen } from '../lib/massenaktion'
+import { inDenPapierkorb } from '../lib/papierkorb'
 
 const router = Router()
 
@@ -139,6 +141,32 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
   })
 })
 
+/**
+ * Wer Innen/Außen, Titel, Tageszeit oder Motiv ändert, ändert damit die
+ * Szenenüberschrift - sonst steht im exportierten Drehbuch weiter die alte
+ * Zeile. Angefasst wird nur eine Überschrift im Standardformat; eine von
+ * Hand geschriebene Zeile, die sich nicht lesen lässt, bleibt stehen.
+ * `szene` braucht `location_name` (JOIN auf locations).
+ */
+async function ueberschriftNachfuehren(szene: any) {
+  const kopfBlock = await db.get(
+    `SELECT id, content FROM screenplay_blocks
+      WHERE scene_id = ? AND block_type = 'scene_heading'
+      ORDER BY sort_order ASC LIMIT 1`,
+    [szene.id]
+  ) as any
+  if (!kopfBlock) return
+  const neu = baueUeberschrift(szene)
+  const lesbar = String(kopfBlock.content ?? '').trim() === ''
+    || leseUeberschrift(kopfBlock.content || '') !== null
+  if (lesbar && kopfBlock.content !== neu) {
+    await db.run(
+      'UPDATE screenplay_blocks SET content = ?, updated_at = NOW() WHERE id = ?',
+      [neu, kopfBlock.id]
+    ).catch((e: any) => console.warn('[scenes] Ueberschrift nicht nachgefuehrt:', e?.message))
+  }
+}
+
 // PUT /api/scenes/:id
 router.put('/scenes/:id', async (req, res) => {
   const { scene_number, title, description, location_id, int_ext, day_night, eighths, estimated_minutes, notes, sort_order, shot_status, updated_at } = req.body
@@ -239,27 +267,7 @@ router.put('/scenes/:id', async (req, res) => {
       LEFT JOIN location_sets st ON st.id = s.set_id WHERE s.id = ?
   `, [req.params.id]) as any
 
-  // Wer hier Innen/Außen, Titel oder Tageszeit ändert, ändert damit die
-  // Szenenüberschrift - sonst steht im exportierten Drehbuch weiter die alte
-  // Zeile. Angefasst wird nur eine Überschrift im Standardformat; eine von
-  // Hand geschriebene Zeile, die sich nicht lesen lässt, bleibt stehen.
-  const kopfBlock = await db.get(
-    `SELECT id, content FROM screenplay_blocks
-      WHERE scene_id = ? AND block_type = 'scene_heading'
-      ORDER BY sort_order ASC LIMIT 1`,
-    [req.params.id]
-  ) as any
-  if (kopfBlock) {
-    const neu = baueUeberschrift(scene)
-    const lesbar = String(kopfBlock.content ?? '').trim() === ''
-      || leseUeberschrift(kopfBlock.content || '') !== null
-    if (lesbar && kopfBlock.content !== neu) {
-      await db.run(
-        'UPDATE screenplay_blocks SET content = ?, updated_at = NOW() WHERE id = ?',
-        [neu, kopfBlock.id]
-      ).catch((e: any) => console.warn('[scenes PUT] Ueberschrift nicht nachgefuehrt:', e?.message))
-    }
-  }
+  await ueberschriftNachfuehren(scene)
   const characters = await db.all(`SELECT sc.*, c.name as character_name FROM scene_characters sc JOIN characters c ON sc.character_id = c.id WHERE sc.scene_id = ?`, [req.params.id])
   const inventory = await db.all('SELECT * FROM scene_inventory WHERE scene_id = ?', [req.params.id])
   res.json({ data: { ...scene as object, characters, inventory }, error: null })
@@ -278,18 +286,29 @@ router.delete('/scenes/:id', async (req, res) => {
   // wird nie neu vergeben.
   const eigene = await db.get('SELECT project_id FROM scenes WHERE id = ?', [req.params.id]) as any
   if (eigene && await drehbuchGesperrt(db, eigene.project_id)) {
-    await db.run('UPDATE scenes SET omitted = true, updated_at = NOW() WHERE id = ?', [req.params.id])
-    await db.run('DELETE FROM shoot_day_scenes WHERE scene_id = ?', [req.params.id])
+    await szeneEntfaellt(Number(req.params.id))
     // Ein eigener Eintrag: Das Protokoll schrieb sonst "Szene gelöscht"
     // (gemessen am 14.11.2026), dabei steht sie noch da.
     logAudit(Number(eigene.project_id), (req as any).user, 'entfällt', 'Szene', Number(req.params.id))
     return res.json({ data: { ok: true, entfaellt: true }, error: null })
   }
-  const szene = await db.get('SELECT shoot_day_id FROM shoot_day_scenes WHERE scene_id = ?', [req.params.id]) as any
+  await szeneEntfernen(Number(req.params.id))
+  res.json({ data: { ok: true }, error: null })
+})
+
+/** Im gesperrten Drehbuch: Die Szene bleibt mit ihrer Nummer, grau, und kommt aus dem Drehplan (AP A3). */
+async function szeneEntfaellt(id: number) {
+  await db.run('UPDATE scenes SET omitted = true, updated_at = NOW() WHERE id = ?', [id])
+  await db.run('DELETE FROM shoot_day_scenes WHERE scene_id = ?', [id])
+}
+
+/** Eine Szene löschen, mit allem, was die Datenbank nicht selbst wegräumt. Der Papierkorb kommt vorher. */
+async function szeneEntfernen(id: number) {
+  const szene = await db.get('SELECT shoot_day_id FROM shoot_day_scenes WHERE scene_id = ?', [id]) as any
   // Ein Motiv, das nur als Hülle für diese Szene entstand, geht mit (lib/motive.ts)
-  const verwaist = await verwaistesMotivEntfernen(db, Number(req.params.id))
-  const setWeg = await verwaistesSetEntfernen(db, Number(req.params.id))
-  await db.run('DELETE FROM scenes WHERE id = ?', [req.params.id])
+  const verwaist = await verwaistesMotivEntfernen(db, id)
+  const setWeg = await verwaistesSetEntfernen(db, id)
+  await db.run('DELETE FROM scenes WHERE id = ?', [id])
   if (verwaist) await db.run('DELETE FROM locations WHERE id = ?', [verwaist])
   else if (setWeg) await db.run('DELETE FROM location_sets WHERE id = ?', [setWeg])
   if (szene?.shoot_day_id) {
@@ -302,7 +321,7 @@ router.delete('/scenes/:id', async (req, res) => {
         try {
           const liste = JSON.parse(String(roh ?? '[]'))
           return JSON.stringify(Array.isArray(liste)
-            ? liste.filter((x: unknown) => Number(x) !== Number(req.params.id))
+            ? liste.filter((x: unknown) => Number(x) !== id)
             : [])
         } catch { return '[]' }
       }
@@ -312,7 +331,117 @@ router.delete('/scenes/:id', async (req, res) => {
       )
     }
   }
-  res.json({ data: { ok: true }, error: null })
+}
+
+const SZENEN_AKTIONEN = ['loeschen', 'int_ext', 'day_night', 'location_id', 'shot_status', 'drehtag', 'cover_set', 'story_day', 'figur_dazu', 'figur_weg'] as const
+const INT_EXT = ['INT', 'EXT', 'INT/EXT']
+const TAGESZEITEN = ['TAG', 'NACHT', 'DÄMMERUNG', 'MORGEN']
+
+/**
+ * POST /api/projects/:projectId/scenes/massenaktion - `{ ids, aktion, wert }`
+ * (AP D3). Bericht SALZWIND: "20 Duplikate einzeln löschen, 32 Szenen
+ * einzeln ziehen". Erst wird alles geprüft, dann geändert: eine fremde
+ * Kennung oder ein falscher Wert ändert gar nichts.
+ */
+router.post('/projects/:projectId/scenes/massenaktion', async (req, res) => {
+  const projectId = Number(req.params.projectId)
+  const { aktion, wert } = req.body ?? {}
+  if (!SZENEN_AKTIONEN.includes(aktion)) return res.status(400).json({ data: null, error: 'Unbekannte Aktion' })
+  const ids = await eigeneKennungen('scenes', projectId, req.body?.ids)
+  if (ids === 'falsch') return res.status(400).json({ data: null, error: 'ids muss eine Liste von Kennungen sein' })
+  if (!ids) return res.status(404).json({ data: null, error: 'Szene nicht gefunden' })
+  const user = (req as any).user
+  const userId = user?.id ?? null
+
+  if (aktion === 'loeschen') {
+    if (await drehbuchGesperrt(db, projectId)) {
+      for (const id of ids) await szeneEntfaellt(id)
+      logAudit(projectId, user, 'entfällt', 'Szene', undefined, undefined, { anzahl: ids.length })
+      return res.json({ data: { entfaellt: ids.length }, error: null })
+    }
+    const papierkorb: number[] = []
+    for (const id of ids) {
+      const eintrag = await inDenPapierkorb('scenes', id, { userId, projectId })
+      if (eintrag) papierkorb.push(eintrag.id)
+      await szeneEntfernen(id)
+    }
+    logAudit(projectId, user, 'gelöscht', 'Szene', undefined, undefined, { anzahl: ids.length })
+    return res.json({ data: { geloescht: ids.length, papierkorb }, error: null })
+  }
+
+  // Werte prüfen, bevor etwas geschrieben wird
+  if (aktion === 'int_ext' && !INT_EXT.includes(wert)) return res.status(400).json({ data: null, error: 'Innen/Außen ist INT, EXT oder INT/EXT' })
+  if (aktion === 'day_night' && !TAGESZEITEN.includes(wert)) return res.status(400).json({ data: null, error: 'Unbekannte Tageszeit' })
+  if (aktion === 'shot_status' && !['offen', 'abgedreht'].includes(wert)) return res.status(400).json({ data: null, error: 'Status ist offen oder abgedreht' })
+  if (aktion === 'cover_set' && typeof wert !== 'boolean') return res.status(400).json({ data: null, error: 'Cover-Set ist ja oder nein' })
+  if (aktion === 'story_day') {
+    const fehler = erzaehltagVorstoppFehler({ story_day: wert })
+    if (fehler) return res.status(400).json({ data: null, error: fehler })
+  }
+  if (aktion === 'location_id' && wert !== null
+      && !(await db.get('SELECT id FROM locations WHERE id = ? AND project_id = ?', [Number(wert), projectId]))) {
+    return res.status(404).json({ data: null, error: 'Motiv nicht gefunden' })
+  }
+  if (aktion === 'drehtag' && wert !== null
+      && !(await db.get('SELECT id FROM shoot_days WHERE id = ? AND project_id = ?', [Number(wert), projectId]))) {
+    return res.status(404).json({ data: null, error: 'Drehtag nicht gefunden' })
+  }
+  if ((aktion === 'figur_dazu' || aktion === 'figur_weg')
+      && !(await db.get('SELECT id FROM characters WHERE id = ? AND project_id = ?', [Number(wert), projectId]))) {
+    return res.status(404).json({ data: null, error: 'Figur nicht gefunden' })
+  }
+
+  let ergebnis: Record<string, number> = { geaendert: ids.length }
+  const vorherTage = ((await db.all('SELECT DISTINCT shoot_day_id FROM shoot_day_scenes WHERE scene_id = ANY(?::int[])', [ids])) as any[]).map((z) => Number(z.shoot_day_id))
+  await db.transaction(async (tx) => {
+    if (aktion === 'figur_dazu') {
+      let dazu = 0
+      for (const id of ids) {
+        const r = await tx.run("INSERT INTO scene_characters (scene_id, character_id, role_in_scene) VALUES (?, ?, '') ON CONFLICT DO NOTHING", [id, Number(wert)])
+        dazu += r.changes
+      }
+      // Beide Zahlen: wo sie neu steht, wo sie schon stand
+      ergebnis = { dazu, schon: ids.length - dazu }
+    } else if (aktion === 'figur_weg') {
+      const r = await tx.run('DELETE FROM scene_characters WHERE character_id = ? AND scene_id = ANY(?::int[])', [Number(wert), ids])
+      ergebnis = { weg: r.changes, ohne: ids.length - r.changes }
+    } else if (aktion === 'drehtag') {
+      // Die ganze Szene an diesen Tag; Teile (AP E6) werden dabei wieder eine
+      await tx.run('DELETE FROM shoot_day_scenes WHERE scene_id = ANY(?::int[])', [ids])
+      if (wert !== null) {
+        const ende = await tx.get('SELECT COALESCE(MAX(sort_order), -1) AS m FROM shoot_day_scenes WHERE shoot_day_id = ?', [Number(wert)]) as any
+        let reihe = Number(ende.m) + 1
+        const geordnet = (await tx.all('SELECT id FROM scenes WHERE id = ANY(?::int[]) ORDER BY sort_order, id', [ids])) as any[]
+        for (const z of geordnet) await tx.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id, sort_order) VALUES (?, ?, ?)', [Number(wert), z.id, reihe++])
+      }
+    } else if (aktion === 'location_id') {
+      await tx.run('UPDATE scenes SET location_id = ?, updated_at = NOW() WHERE id = ANY(?::int[])', [wert === null ? null : Number(wert), ids])
+      // Ein Set gehört zum Motiv (AP C3): Wer das Motiv wechselt, lässt das Set los
+      await tx.run(`UPDATE scenes SET set_id = NULL WHERE id = ANY(?::int[]) AND set_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM location_sets st WHERE st.id = scenes.set_id AND st.location_id = scenes.location_id)`, [ids])
+    } else {
+      // int_ext, day_night, shot_status, cover_set, story_day - der Spaltenname kommt aus der festen Liste
+      const w = aktion === 'story_day' ? String(wert ?? '').trim() : wert
+      await tx.run(`UPDATE scenes SET ${aktion} = ?, updated_at = NOW() WHERE id = ANY(?::int[])`, [w, ids])
+    }
+    if (aktion !== 'location_id' && !['int_ext', 'day_night', 'shot_status', 'cover_set', 'story_day'].includes(aktion)) {
+      await tx.run('UPDATE scenes SET updated_at = NOW() WHERE id = ANY(?::int[])', [ids])
+    }
+  })
+
+  // Folgen wie beim einzelnen Ändern
+  if (['int_ext', 'day_night', 'location_id'].includes(aktion)) {
+    const szenen = (await db.all(
+      'SELECT s.*, l.name AS location_name FROM scenes s LEFT JOIN locations l ON s.location_id = l.id WHERE s.id = ANY(?::int[])', [ids])) as any[]
+    for (const sz of szenen) await ueberschriftNachfuehren(sz)
+  }
+  if (aktion === 'figur_dazu' || aktion === 'drehtag') {
+    // Wer die Rolle spielt, kommt in die Dispos der Tage dieser Szenen (lib/dispo.ts)
+    const tage = ((await db.all('SELECT DISTINCT shoot_day_id FROM shoot_day_scenes WHERE scene_id = ANY(?::int[])', [ids])) as any[]).map((z) => Number(z.shoot_day_id))
+    await besetzungNachziehen(db, { tage: [...new Set([...tage, ...(aktion === 'drehtag' ? vorherTage : [])])] })
+  }
+  logAudit(projectId, user, 'geändert', 'Szene', undefined, undefined, { aktion, anzahl: ids.length })
+  return res.json({ data: ergebnis, error: null })
 })
 
 // POST /api/scenes/:id/characters

@@ -13,6 +13,16 @@ export const entwicklung: Record<string, Schritt[]> = {
       },
     },
     {
+      // Mehrfachauswahl und Aktionsleiste (AP D3)
+      ziel: 'auswahl',
+      titel: { de: 'Mehrere auf einmal', en: 'Several at once', fr: 'Plusieurs à la fois' },
+      text: {
+        de: 'Mit den Kästchen wählst du mehrere Szenen, mit Umschalt einen ganzen Bereich, oben alle sichtbaren. Unten erscheint dann eine Leiste: Innen/Außen, Tageszeit, Motiv, Status, Drehtag, Cover-Set, Erzähltag setzen oder eine Figur in allen hinzufügen - wer sie spielt, kommt auf die Dispo ihrer Tage. Gelöschtes holt "Rückgängig" in der Meldung zurück.',
+        en: 'Use the boxes to select several scenes, with Shift a whole range, at the top all visible ones. A bar then appears below: set interior/exterior, time of day, location, status, shoot day, cover set, story day, or add a character to all of them - whoever plays it lands on the call sheets of their days. "Undo" in the notice brings back what was deleted.',
+        fr: 'Les cases sélectionnent plusieurs scènes, avec Maj toute une plage, en haut toutes celles visibles. Une barre apparaît alors en bas : définir intérieur/extérieur, moment, décor, statut, jour de tournage, décor de repli, jour du récit, ou ajouter un personnage à toutes - son interprète arrive sur les feuilles de service de ces jours. « Annuler » dans le message rétablit ce qui a été supprimé.',
+      },
+    },
+    {
       ziel: 'aktionen',
       titel: { de: 'Szenen anlegen oder einlesen', en: 'Create or import scenes', fr: 'Créer ou importer des scènes' },
       text: {

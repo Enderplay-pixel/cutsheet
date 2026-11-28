@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { meldeMassenLoeschung } from '@/lib/loeschen'
+import { massT } from '@/lib/texte/Massenaktion'
+import { Aktionsleiste, AuswahlKaestchen, AlleKaestchen, menge, type Massenaktion } from '@/components/Aktionsleiste'
+import { useAuswahl } from '@/lib/auswahl'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -58,7 +62,10 @@ function tagText(tag: Drehtag, tt: ReturnType<typeof useT>) {
   return `${tt(k.tagKurz).replace('{n}', String(tag.day_number))}${datum}`
 }
 
-function ExtraRow({ extra, pid, tage, onEdit }: { extra: Extra; pid: number; tage: Drehtag[]; onEdit: (e: Extra) => void }) {
+function ExtraRow({ extra, pid, tage, onEdit, auswahl }: {
+  extra: Extra; pid: number; tage: Drehtag[]; onEdit: (e: Extra) => void
+  auswahl?: { an: boolean; umschalten: (bereich: boolean) => void }
+}) {
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const tt = useT()
@@ -80,6 +87,8 @@ function ExtraRow({ extra, pid, tage, onEdit }: { extra: Extra; pid: number; tag
   return (
     <tr className="border-b border-border/40 hover:bg-muted/30 transition-colors group">
       <td className="py-2.5 px-4 text-sm font-medium">
+        {/* Mehrfachauswahl (AP D3) */}
+        {auswahl && <span className="mr-2 inline-flex align-middle"><AuswahlKaestchen an={auswahl.an} name={extra.name || tt(k.name)} onUmschalten={auswahl.umschalten} /></span>}
         {extra.name || '-'}
         {extra.is_group && (
           <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 whitespace-nowrap">
@@ -332,6 +341,27 @@ export function Component() {
     ? extras
     : extras.filter(e => e.tariff_group === filterTarif)
 
+  // Massenaktionen (AP D3): gewählt wird aus den sichtbaren Zeilen
+  const auswahl = useAuswahl(filtered.map(e => Number(e.id)))
+  const massen = useMutation({
+    mutationFn: ({ aktion, wert }: { aktion: string; wert?: unknown }) => api.massen.komparsen(pid, auswahl.liste(), aktion, wert),
+    meta: { stumm: true },
+    onSuccess: (r: any, { aktion }) => {
+      queryClient.invalidateQueries({ queryKey: ['extras', pid] })
+      queryClient.invalidateQueries({ queryKey: ['call-sheet'] })
+      if (aktion === 'loeschen') meldeMassenLoeschung({ projektId: pid, papierkorb: r.papierkorb ?? [], tt, qc: queryClient, titel: tt(massT.geloescht).replace('{n}', menge(r.geloescht, [tt(massT.person), tt(massT.stab)])) })
+      else if (aktion === 'drehtag') toast({ title: tt(massT.tagDazu).replace('{dazu}', String(r.dazu)).replace('{schon}', String(r.schon)) })
+      else toast({ title: tt(massT.geaendert).replace('{n}', menge(r.geaendert, [tt(massT.person), tt(massT.stab)])) })
+      auswahl.keine()
+    },
+    onError: (e: any) => toast({ variant: 'destructive', title: tt(massT.fehler), description: e?.message }),
+  })
+  const komparsenAktionen: Massenaktion[] = [
+    { schluessel: 'drehtag', label: tt(massT.drehtag), eingabe: { art: 'auswahl', optionen: tage.map(t => ({ wert: String(t.id), label: tagText(t, tt) })) } },
+    // Den Satz setzt nur, wer Gagen sieht - der Server prüft dasselbe
+    ...(siehtGagen ? [{ schluessel: 'fee_per_day', label: tt(massT.satz), eingabe: { art: 'zahl' as const } }] : []),
+  ]
+
   return (
     <div className="px-5 py-6 sm:p-7 max-w-6xl mx-auto">
       {/* Header */}
@@ -395,7 +425,12 @@ export function Component() {
           <table className="w-full min-w-[980px]">
             <thead>
               <tr className="border-b border-border/60 bg-muted/30">
-                <th className="text-left py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tt(k.name)}</th>
+                <th className="text-left py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {darfSchreiben && filtered.length > 0 && (
+                    <span className="mr-2 inline-flex align-middle"><AlleKaestchen an={auswahl.alleGewaehlt} onUmschalten={() => (auswahl.alleGewaehlt ? auswahl.keine() : auswahl.alle())} /></span>
+                  )}
+                  {tt(k.name)}
+                </th>
                 <th className="text-left py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tt(k.telefon)}</th>
                 <th className="text-left py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tt(k.email)}</th>
                 <th className="text-left py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tt(k.tarifgruppe)}</th>
@@ -446,6 +481,7 @@ export function Component() {
                       pid={pid}
                       tage={tage}
                       onEdit={ex => { setEditingId(ex.id); setAdding(false) }}
+                      auswahl={darfSchreiben ? { an: auswahl.ist(Number(e.id)), umschalten: (bereich) => auswahl.umschalten(Number(e.id), bereich) } : undefined}
                     />
                   )
                 )
@@ -454,6 +490,9 @@ export function Component() {
           </table>
         </div>
       </div>
+      <Aktionsleiste anzahl={auswahl.anzahl} was={[tt(massT.person), tt(massT.stab)]} aktionen={komparsenAktionen} laeuft={massen.isPending}
+        onAnwenden={(aktion, roh) => massen.mutate({ aktion, wert: aktion === 'fee_per_day' ? Math.round(Number(roh.replace(',', '.')) * 100) : Number(roh) })}
+        onLoeschen={() => massen.mutate({ aktion: 'loeschen' })} onAufheben={auswahl.keine} />
     </div>
   )
 }

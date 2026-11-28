@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, setzePapierkorbMelder } from '@/lib/api'
 import { useT } from '@/lib/useT'
 import { loeschT } from '@/lib/texte/Loeschen'
+import { massT } from '@/lib/texte/Massenaktion'
 import { formatDate } from '@/lib/utils'
 import { toast } from '@/components/ui/use-toast'
 import { ToastAction } from '@/components/ui/toast'
@@ -59,6 +60,34 @@ export function PapierkorbMelder() {
     return () => setzePapierkorbMelder(null)
   }, [tt, qc])
   return null
+}
+
+/**
+ * Nach einer Massenlöschung (AP D3): eine Meldung für alle, ein
+ * "Rückgängig" holt alle zurück.
+ */
+export function meldeMassenLoeschung({ projektId, papierkorb, titel, tt, qc }: {
+  projektId: number; papierkorb: number[]; titel: string; tt: ReturnType<typeof useT>; qc: ReturnType<typeof useQueryClient>
+}) {
+  const meldung = toast({
+    title: titel,
+    description: tt(loeschT.imPapierkorb),
+    duration: 15_000,
+    action: papierkorb.length > 0 ? (
+      <ToastAction altText={tt(loeschT.rueckgaengig)} onClick={async () => {
+        meldung.dismiss()
+        try {
+          const r = await api.papierkorb.mehrereWiederherstellen(projektId, papierkorb)
+          await qc.invalidateQueries()
+          toast({ title: tt(massT.zurueck).replace('{n}', String(r.zurueck)), description: r.gruende.join(' ') || undefined })
+        } catch (e: any) {
+          toast({ variant: 'destructive', title: tt(loeschT.nichtZurueck), description: e?.message })
+        }
+      }}>
+        {tt(loeschT.rueckgaengig)}
+      </ToastAction>
+    ) : undefined,
+  } as any)
 }
 
 /** Folgen eines Drehtags (Antwort 409 des Servers) als lesbare Liste. */

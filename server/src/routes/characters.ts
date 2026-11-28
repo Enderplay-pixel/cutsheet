@@ -1,5 +1,8 @@
 import { Router } from 'express'
 import { db } from '../db'
+import { logAudit } from './audit'
+import { inDenPapierkorb } from '../lib/papierkorb'
+import { eigeneKennungen } from '../lib/massenaktion'
 import { besetzungNachziehen } from '../lib/dispo'
 import { requireMember } from '../middleware/projectAuth'
 import { loeschePersonenspuren } from '../lib/person'
@@ -127,6 +130,36 @@ router.delete('/cast/:id', async (req, res) => {
   await loeschePersonenspuren('cast', req.params.id)
   await db.run('DELETE FROM cast WHERE id = ?', [req.params.id])
   res.json({ data: { ok: true }, error: null })
+})
+
+/**
+ * POST /api/projects/:projectId/cast/massenaktion - `{ ids, aktion, wert }` (AP D3):
+ * löschen, Agentur setzen.
+ */
+router.post('/projects/:projectId/cast/massenaktion', async (req, res) => {
+  const projectId = Number(req.params.projectId)
+  const { aktion, wert } = req.body ?? {}
+  if (!['loeschen', 'agency'].includes(aktion)) return res.status(400).json({ data: null, error: 'Unbekannte Aktion' })
+  const ids = await eigeneKennungen('cast', projectId, req.body?.ids)
+  if (ids === 'falsch') return res.status(400).json({ data: null, error: 'ids muss eine Liste von Kennungen sein' })
+  if (!ids) return res.status(404).json({ data: null, error: 'Person nicht gefunden' })
+  const user = (req as any).user
+  if (aktion === 'loeschen') {
+    const papierkorb: number[] = []
+    for (const id of ids) {
+      const eintrag = await inDenPapierkorb('cast', id, { userId: user?.id ?? null, projectId })
+      if (eintrag) papierkorb.push(eintrag.id)
+      await loeschePersonenspuren('cast', id)
+      await db.run('DELETE FROM "cast" WHERE id = ?', [id])
+    }
+    logAudit(projectId, user, 'gelöscht', 'Besetzung', undefined, undefined, { anzahl: ids.length })
+    return res.json({ data: { geloescht: ids.length, papierkorb }, error: null })
+  }
+  const agentur = String(wert ?? '').trim()
+  if (agentur.length > 200) return res.status(400).json({ data: null, error: 'Eine Agentur hat einen Namen bis 200 Zeichen' })
+  await db.run('UPDATE "cast" SET agency = ? WHERE id = ANY(?::int[])', [agentur, ids])
+  logAudit(projectId, user, 'geändert', 'Besetzung', undefined, undefined, { aktion, anzahl: ids.length })
+  return res.json({ data: { geaendert: ids.length }, error: null })
 })
 
 export default router

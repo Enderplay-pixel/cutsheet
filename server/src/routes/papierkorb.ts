@@ -43,4 +43,28 @@ router.post('/projects/:projectId/papierkorb/:id/wiederherstellen', requireAuth,
   })
 })
 
+/**
+ * POST /api/projects/:projectId/papierkorb/wiederherstellen - `{ ids }`:
+ * mehrere Einträge auf einmal zurück, etwa nach einer Massenlöschung (AP D3).
+ * In umgekehrter Reihenfolge des Löschens.
+ */
+router.post('/projects/:projectId/papierkorb/wiederherstellen', requireAuth, async (req: Request, res: Response) => {
+  const projectId = Number(req.params.projectId)
+  if (!(await darfZurueckholen(req, projectId))) {
+    return res.status(403).json({ data: null, error: 'Dafür fehlt dir die Berechtigung in diesem Projekt' })
+  }
+  const roh = req.body?.ids
+  if (!Array.isArray(roh) || roh.length === 0 || roh.length > 1000 || !roh.every((x: unknown) => Number.isInteger(Number(x)) && Number(x) > 0)) {
+    return res.status(400).json({ data: null, error: 'ids muss eine Liste von Kennungen sein' })
+  }
+  let zurueck = 0
+  const gruende: string[] = []
+  for (const id of [...roh].map(Number).sort((a, b) => b - a)) {
+    const ergebnis = await ausDemPapierkorb(id, projectId)
+    if (ergebnis.wiederhergestellt) zurueck++
+    else if (ergebnis.grund && !gruende.includes(ergebnis.grund)) gruende.push(ergebnis.grund)
+  }
+  return res.json({ data: { zurueck, nicht: roh.length - zurueck, gruende }, error: null })
+})
+
 export default router
