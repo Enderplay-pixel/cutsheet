@@ -4,6 +4,7 @@ import { fahrtenDerDispo, zeitplanDesTages } from './fahrdispo'
 import { verschiebeZeiten } from '../lib/fahrdispo'
 import { pruefeTag, sonnFeiertag } from '../lib/arbeitszeit'
 import crypto from 'crypto'
+import { istStromquelle, STROMEINHEITEN } from '../lib/umweltdaten'
 import { db } from '../db'
 import { requireMember, getUserProjectRole, requireMemberVia, projectIdFromTable, ROLE_RANK } from '../middleware/projectAuth'
 import { sendEmail, isSmtpConfigured, appBaseUrl } from './emailService'
@@ -153,6 +154,16 @@ router.post('/shoot-days/:dayId/call-sheet', async (req, res) => {
       return res.status(400).json({ data: null, error: k === 'breakfast_call' ? 'Frühstück ist eine Uhrzeit' : 'Mittag ist eine Uhrzeit' })
     }
   }
+  // Strom des Drehtags (AP E9): Quelle und Menge für die Umweltdaten
+  const power_source = wert('power_source', '')
+  const power_unit = wert('power_unit', '')
+  const stromRoh = req.body?.power_amount !== undefined ? req.body.power_amount : vorher?.power_amount ?? null
+  const power_amount = stromRoh === null || stromRoh === '' ? null : Number(stromRoh)
+  if (!istStromquelle(power_source)) return res.status(400).json({ data: null, error: 'Unbekannte Stromquelle' })
+  if (power_unit !== '' && !(STROMEINHEITEN as readonly unknown[]).includes(power_unit)) return res.status(400).json({ data: null, error: 'Strom wird in kWh oder Liter angegeben' })
+  if (power_amount !== null && !(Number.isFinite(power_amount) && power_amount >= 0 && power_amount <= 1_000_000)) {
+    return res.status(400).json({ data: null, error: 'Die Strommenge ist eine Zahl ab 0' })
+  }
   // Geplanter Drehschluss (AP B3): ohne Angabe bleibt der bisherige stehen
   const plannedWrapRoh = req.body.planned_wrap === undefined ? (vorher?.planned_wrap ?? null) : req.body.planned_wrap
   const planned_wrap = plannedWrapRoh === null || plannedWrapRoh === '' ? null : Number(plannedWrapRoh)
@@ -173,7 +184,7 @@ router.post('/shoot-days/:dayId/call-sheet', async (req, res) => {
   }
 
   const extraCols = [hospital_name, hospital_address, crew_parking, basecamp,
-    breakfast_call, lunch_call, weather_high, weather_low, walkie_channels, dept_notes]
+    breakfast_call, lunch_call, weather_high, weather_low, walkie_channels, dept_notes, power_source, power_amount, power_unit]
 
   const existing = await db.get('SELECT id FROM call_sheets WHERE shoot_day_id = ?', [req.params.dayId]) as any
   let sheetId: number
@@ -187,6 +198,7 @@ router.post('/shoot-days/:dayId/call-sheet', async (req, res) => {
         general_call=?, shooting_call=?, location_id=?, weather_forecast=?, sunrise=?, sunset=?, notes=?,
         hospital_name=?, hospital_address=?, crew_parking=?, basecamp=?,
         breakfast_call=?, lunch_call=?, weather_high=?, weather_low=?, walkie_channels=?, dept_notes=?,
+        power_source=?, power_amount=?, power_unit=?,
         planned_wrap=?, updated_at=NOW()
       WHERE id=?
     `, [general_call, shooting_call, location_id, weather_forecast, sunrise, sunset, notes, ...extraCols, planned_wrap, existing.id])
@@ -196,8 +208,9 @@ router.post('/shoot-days/:dayId/call-sheet', async (req, res) => {
       INSERT INTO call_sheets (
         shoot_day_id, general_call, shooting_call, location_id, weather_forecast, sunrise, sunset, notes,
         hospital_name, hospital_address, crew_parking, basecamp,
-        breakfast_call, lunch_call, weather_high, weather_low, walkie_channels, dept_notes, planned_wrap
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        breakfast_call, lunch_call, weather_high, weather_low, walkie_channels, dept_notes,
+        power_source, power_amount, power_unit, planned_wrap
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [req.params.dayId, general_call, shooting_call, location_id, weather_forecast, sunrise, sunset, notes, ...extraCols, planned_wrap])
     sheetId = result.id
 

@@ -96,9 +96,22 @@ export function tagessatz(art: Tagesart, dauerMinuten: number, mahlzeiten: Mahlz
  */
 export const KM_PAUSCHALE_CENTS = { pkw: 30, sonstige: 20 } as const
 
-export function fahrtkosten(kilometer: number, art: keyof typeof KM_PAUSCHALE_CENTS = 'pkw'): number {
+/**
+ * Womit jemand reist (AP E9, für die Personenkilometer der Umweltdaten).
+ * Eine Kilometerpauschale rechnet CutSheet nur für den eigenen Wagen und
+ * andere Motorfahrzeuge; für Bahn, Bus und Flug zählt das Ticket, und das ist
+ * eine Ausgabe.
+ */
+export const VERKEHRSMITTEL = { pkw: 'Auto', sonstige: 'Anderes Motorfahrzeug', bahn: 'Bahn', bus: 'Bus', flug: 'Flug' } as const
+export type Verkehrsmittel = keyof typeof VERKEHRSMITTEL
+export const istVerkehrsmittel = (w: unknown): w is Verkehrsmittel => typeof w === 'string' && Object.keys(VERKEHRSMITTEL).includes(w)
+/** Verkehrsmittel einer gespeicherten Reise; Unbekanntes und Altes ist das Auto. */
+export const verkehrsmittel = (w: unknown): Verkehrsmittel => (istVerkehrsmittel(w) ? w : 'pkw')
+
+export function fahrtkosten(kilometer: number, art: Verkehrsmittel = 'pkw'): number {
   if (!Number.isFinite(kilometer) || kilometer <= 0) return 0
-  return Math.round(kilometer * KM_PAUSCHALE_CENTS[art])
+  const satz = art === 'pkw' || art === 'sonstige' ? KM_PAUSCHALE_CENTS[art] : 0
+  return Math.round(kilometer * satz)
 }
 
 export type Reisetag = {
@@ -131,7 +144,7 @@ export type Abrechnung = {
  */
 export function rechneReise(
   tage: Reisetag[],
-  extras: { kilometer?: number; fahrzeugart?: keyof typeof KM_PAUSCHALE_CENTS; uebernachtungCents?: number } = {}
+  extras: { kilometer?: number; fahrzeugart?: Verkehrsmittel; uebernachtungCents?: number } = {}
 ): Abrechnung {
   const zeilen = tage.map((t) => {
     const roh = pauschaleFuer(t.art, t.dauerMinuten ?? 0)

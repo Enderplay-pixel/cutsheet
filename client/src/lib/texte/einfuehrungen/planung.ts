@@ -385,9 +385,9 @@ export const planung: Record<string, Schritt[]> = {
       reiter: 'reisen',
       titel: { de: 'Eine Reise anlegen', en: 'Add a trip', fr: 'Ajouter un voyage' },
       text: {
-        de: "Person aus Besetzung oder Stab, Anlass, Zeitraum, Kilometer und Unterkunft. Von und Bis sind mit dem ersten und letzten Arbeitstag der Person vorbelegt und frei änderbar. Aus dem Zeitraum entstehen die Tage; je Tag hakst du gestellte Frühstücke, Mittag- und Abendessen ab. Hat die Unterkunft Frühstück inklusive, ist die Kürzung schon eingetragen.",
-        en: "Person from cast or crew, reason, period, kilometres and accommodation. From and To are preset to the person’s first and last working day and can be changed freely. The days follow from the period; for each day you tick provided breakfasts, lunches and dinners. If the accommodation includes breakfast, the reduction is already entered.",
-        fr: "Personne du casting ou de l'équipe, motif, période, kilomètres et hébergement. Du et Au sont préremplis avec le premier et le dernier jour de travail de la personne et restent modifiables. Les jours découlent de la période ; pour chaque jour, tu coches petits-déjeuners, déjeuners et dîners fournis. Si l'hébergement inclut le petit-déjeuner, la réduction est déjà saisie.",
+        de: "Person aus Besetzung oder Stab, Anlass, Zeitraum, Verkehrsmittel, Kilometer und Unterkunft. Eine Kilometerpauschale gibt es nur für Auto und andere Motorfahrzeuge; für Bahn, Bus und Flug gehört das Ticket in die Ausgaben. Von und Bis sind mit dem ersten und letzten Arbeitstag der Person vorbelegt und frei änderbar. Aus dem Zeitraum entstehen die Tage; je Tag hakst du gestellte Frühstücke, Mittag- und Abendessen ab. Hat die Unterkunft Frühstück inklusive, ist die Kürzung schon eingetragen.",
+        en: "Person from cast or crew, reason, period, means of transport, kilometres and accommodation. A per-kilometre allowance only applies to cars and other motor vehicles; for train, bus and plane the ticket goes into the expenses. From and To are preset to the person’s first and last working day and can be changed freely. The days follow from the period; for each day you tick provided breakfasts, lunches and dinners. If the accommodation includes breakfast, the reduction is already entered.",
+        fr: "Personne du casting ou de l'équipe, motif, période, moyen de transport, kilomètres et hébergement. L'indemnité kilométrique ne vaut que pour la voiture et les autres véhicules motorisés ; pour train, bus et avion, le billet va dans les dépenses. Du et Au sont préremplis avec le premier et le dernier jour de travail de la personne et restent modifiables. Les jours découlent de la période ; pour chaque jour, tu coches petits-déjeuners, déjeuners et dîners fournis. Si l'hébergement inclut le petit-déjeuner, la réduction est déjà saisie.",
       },
       wirktAuf: ['besetzung', 'stabliste'],
     },
@@ -766,6 +766,37 @@ export const planung: Record<string, Schritt[]> = {
         de: "Zeilen ohne Zeitraum, Raten ohne Datum und Belege ohne Datum stehen unter der Tabelle mit ihrem Betrag - im FFA-Schema auch Handlungskosten, Reserve, Produzentenhonorar und Zusatzkosten Gagen. CSV und PDF haben den Aufbau der Tabelle.",
         en: "Lines without a period, installments without a date and receipts without a date are listed below the table with their amount - in the FFA scheme also overheads, contingency, producer fee and additional wage costs. CSV and PDF have the layout of the table.",
         fr: "Les lignes sans période, les échéances sans date et les justificatifs sans date figurent sous le tableau avec leur montant - dans le schéma FFA aussi frais généraux, réserve, rémunération du producteur et charges sur salaires. Le CSV et le PDF ont la structure du tableau.",
+      },
+    },
+  ],
+
+  umweltdaten: [
+    {
+      ziel: 'hinweis|titel',
+      titel: { de: 'Zahlen für den CO2-Rechner', en: 'Figures for the carbon calculator', fr: 'Des chiffres pour le calculateur carbone' },
+      text: {
+        de: "Wer gefördert dreht, muss seine Bilanz mit einem der vorgeschriebenen Rechner erstellen. CutSheet rechnet selbst keinen Ausstoß, sondern stellt zusammen, was du dort einträgst.",
+        en: "Funded productions have to make their balance with one of the required calculators. CutSheet does not calculate emissions itself but compiles what you enter there.",
+        fr: "Une production subventionnée doit établir son bilan avec l'un des calculateurs prescrits. CutSheet ne calcule pas lui-même d'émissions, il rassemble ce que tu y saisis.",
+      },
+    },
+    {
+      ziel: 'tabelle',
+      titel: { de: 'Jede Zahl mit ihrer Quelle', en: 'Every figure with its source', fr: 'Chaque chiffre avec sa source' },
+      text: {
+        de: "Personenkilometer je Verkehrsmittel aus den Reisen, Nächte aus den Unterkünften, Fahrzeuge, Essen aus den Tageslisten und der Strom aus der Tagesdispo. Ein Klick auf die Quelle führt auf die Seite, auf der du die Zahl nachprüfst. Was nicht eingetragen ist, steht nicht da - keine Null, die etwas behauptet.",
+        en: "Passenger kilometres per means of transport from the trips, nights from the accommodation, vehicles, meals from the day lists and power from the call sheet. A click on the source opens the page where you check the figure. What isn’t entered isn’t there - no zero that claims something.",
+        fr: "Kilomètres-personne par moyen de transport issus des voyages, nuits des hébergements, véhicules, repas des listes du jour et électricité de la feuille de service. Un clic sur la source ouvre la page où vérifier le chiffre. Ce qui n'est pas saisi ne figure pas - pas de zéro qui affirmerait quelque chose.",
+      },
+      wirktAuf: ['reise', 'fahrzeuge', 'catering', 'tagesdispo'],
+    },
+    {
+      ziel: 'ausgabe',
+      titel: { de: 'Mitnehmen', en: 'Take it along', fr: 'Emporter' },
+      text: {
+        de: "Als CSV zum Übertragen oder als PDF für die Unterlagen - mit denselben Zeilen und Quellen.",
+        en: "As CSV for transferring or as PDF for the files - with the same rows and sources.",
+        fr: "En CSV pour le transfert ou en PDF pour le dossier - avec les mêmes lignes et sources.",
       },
     },
   ],

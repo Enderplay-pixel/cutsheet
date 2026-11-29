@@ -16,7 +16,7 @@ import { schreibeCsv, cents } from '../lib/tabelle'
 import { reisetage } from '../lib/reisetage'
 import { drehtageBesetzung, drehtageStab } from '../lib/drehtage'
 import {
-  rechneReise, tagesarten, fahrtkosten, tagessatz,
+  rechneReise, tagesarten, fahrtkosten, tagessatz, VERKEHRSMITTEL, istVerkehrsmittel, verkehrsmittel,
   PAUSCHALE_8H_CENTS, PAUSCHALE_24H_CENTS, PAUSCHALE_ANREISE_CENTS,
   KUERZUNG_PROZENT, KM_PAUSCHALE_CENTS,
   type Tagesart,
@@ -185,7 +185,7 @@ async function ladeReise(projectId: number, id: number) {
     })),
     {
       kilometer: Number(kopf.kilometers || 0),
-      fahrzeugart: kopf.vehicle_kind === 'sonstige' ? 'sonstige' : 'pkw',
+      fahrzeugart: verkehrsmittel(kopf.vehicle_kind),
       uebernachtungCents: Number(kopf.lodging_cents || 0),
     }
   )
@@ -226,7 +226,7 @@ router.get('/projects/:projectId/reisen', requireAuth, requireMember, async (req
       })),
       {
         kilometer: Number(r.kilometers || 0),
-        fahrzeugart: r.vehicle_kind === 'sonstige' ? 'sonstige' : 'pkw',
+        fahrzeugart: verkehrsmittel(r.vehicle_kind),
         uebernachtungCents: Number(r.lodging_cents || 0),
       }
     )
@@ -286,7 +286,7 @@ router.get('/projects/:projectId/reisen/export.csv', requireAuth, requireMember,
   }
 
   const csv = schreibeCsv(
-    ['Person', 'Anlass', 'Von', 'Bis', 'Tage', 'Verpflegung', 'Kilometer', 'Fahrtkosten', 'Übernachtung', 'Gesamt'],
+    ['Person', 'Anlass', 'Von', 'Bis', 'Tage', 'Verpflegung', 'Kilometer', 'Fahrtkosten', 'Übernachtung', 'Gesamt', 'Verkehrsmittel'],
     reisen.map((r) => {
       const tage = jeReise.get(r.id) ?? []
       const verpflegung = tage.reduce(
@@ -296,13 +296,13 @@ router.get('/projects/:projectId/reisen/export.csv', requireAuth, requireMember,
           { fruehstueck: t.breakfast === true, mittag: t.lunch === true, abend: t.dinner === true }
         ), 0
       )
-      const fahrt = fahrtkosten(Number(r.kilometers || 0), r.vehicle_kind === 'sonstige' ? 'sonstige' : 'pkw')
+      const fahrt = fahrtkosten(Number(r.kilometers || 0), verkehrsmittel(r.vehicle_kind))
       const lodging = Number(r.lodging_cents || 0)
       return [
         r.person_name || '', r.purpose || '',
         String(r.from_date).slice(0, 10), String(r.to_date).slice(0, 10),
         tage.length, cents(verpflegung), Number(r.kilometers || 0),
-        cents(fahrt), cents(lodging), cents(verpflegung + fahrt + lodging),
+        cents(fahrt), cents(lodging), cents(verpflegung + fahrt + lodging), VERKEHRSMITTEL[verkehrsmittel(r.vehicle_kind)],
       ]
     })
   )
@@ -361,6 +361,9 @@ router.post('/projects/:projectId/reisen', requireAuth, requireMember, async (re
   if (req.body?.accommodation_id && !haus) {
     return res.status(404).json({ data: null, error: 'Unterkunft nicht gefunden' })
   }
+  if (req.body?.vehicle_kind !== undefined && !istVerkehrsmittel(req.body.vehicle_kind)) {
+    return res.status(400).json({ data: null, error: 'Unbekanntes Verkehrsmittel' })
+  }
 
   const id = await db.transaction(async (tx) => {
     const zeile = await tx.run(
@@ -376,7 +379,7 @@ router.post('/projects/:projectId/reisen', requireAuth, requireMember, async (re
         String(req.body?.purpose || ''),
         von, bis,
         Math.max(0, Math.round(Number(req.body?.kilometers ?? 0))),
-        req.body?.vehicle_kind === 'sonstige' ? 'sonstige' : 'pkw',
+        verkehrsmittel(req.body?.vehicle_kind),
         Math.max(0, Math.round(Number(req.body?.lodging_cents ?? 0))),
         req.body?.accommodation_id ? Number(req.body.accommodation_id) : null,
         String(req.body?.notes || ''),
@@ -426,8 +429,9 @@ router.put('/projects/:projectId/reisen/:id', requireAuth, requireMember, async 
     werte.push(Math.max(0, Math.round(Number(req.body.kilometers) || 0)))
   }
   if ('vehicle_kind' in req.body) {
+    if (!istVerkehrsmittel(req.body.vehicle_kind)) return res.status(400).json({ data: null, error: 'Unbekanntes Verkehrsmittel' })
     felder.push('vehicle_kind = ?')
-    werte.push(req.body.vehicle_kind === 'sonstige' ? 'sonstige' : 'pkw')
+    werte.push(req.body.vehicle_kind)
   }
   if ('lodging_cents' in req.body) {
     felder.push('lodging_cents = ?')

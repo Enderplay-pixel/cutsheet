@@ -177,6 +177,8 @@ beforeAll(async () => {
   app.use('/api', optionalAuth, konfliktRouter, sonnenRouter)
   const { default: datenschutzRouter } = await import('../routes/datenschutz')
   app.use('/api', optionalAuth, datenschutzRouter)
+  const { default: umweltRouter } = await import('../routes/umweltdaten')
+  app.use('/api', optionalAuth, umweltRouter)
   const { default: tagesberichtRouter } = await import('../routes/dailyreports')
   app.use('/api', optionalAuth, tagesberichtRouter)
   const { default: kalkulationRouter } = await import('../routes/budget')
@@ -5295,6 +5297,130 @@ describe('Datenschutz-Auskunft lesbar (AP D8)', () => {
       const bekannt = new Set<string>([...STAMMFELDER[art].map((f: any) => f.spalte), ...Object.keys(OHNE_AUSKUNFT)])
       expect(spalten.filter((s: string) => !bekannt.has(s)), tabelle).toEqual([])
     }
+  })
+})
+
+describe('Ökologische Standards: Daten und Nachweise (AP E9)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+  let p = 0, t1 = 0, t2 = 0
+  const reisen: Record<string, any> = {}
+  beforeAll(async () => {
+    p = (await db.run("INSERT INTO projects (title, owner_id) VALUES ('Umwelt E9', ?)", [nutzerId])).id
+    const rolle = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])).id
+    const mara = (await db.run("INSERT INTO cast (project_id, character_id, actor_name) VALUES (?, ?, 'Mara')", [p, rolle])).id
+    const lars = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Lars', 'Licht')", [p])).id
+    const ida = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Ida', 'Ton')", [p])).id
+    const statisten = (await db.run("INSERT INTO extras (project_id, name, is_group, headcount) VALUES (?, 'Statisten', true, 20)", [p])).id
+    const szene = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '1', 'Deich')", [p])).id
+    await db.run('INSERT INTO scene_characters (scene_id, character_id) VALUES (?, ?)', [szene, rolle])
+    t1 = (await db.run("INSERT INTO shoot_days (project_id, day_number, date, catering_count) VALUES (?, 1, '2027-05-12', 30)", [p])).id
+    t2 = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 2, '2027-05-13')", [p])).id
+    await db.run("INSERT INTO shoot_days (project_id, day_number, date, status, catering_count) VALUES (?, 3, '2027-05-14', 'Ausgefallen', 99)", [p])
+    await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [t1, szene])
+    await db.run("INSERT INTO catering_preferences (project_id, person_type, person_id, dietary) VALUES (?, 'cast', ?, 'vegan'), (?, 'crew', ?, 'vegetarisch')", [p, mara, p, ida])
+    // Tag 1 mit Dispo: Mara, Lars, Ida und 12 von 20 Statisten; Tag 2 ohne Dispo: der Stab
+    const dispo = (await db.run('INSERT INTO call_sheets (shoot_day_id) VALUES (?)', [t1])).id
+    for (const [art, id, n] of [['cast', mara, 1], ['crew', lars, 1], ['crew', ida, 1], ['extra', statisten, 12]] as const) {
+      await db.run('INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time, headcount) VALUES (?, ?, ?, 480, ?)', [dispo, art, id, n])
+    }
+    const bus = (await db.run("INSERT INTO vehicles (project_id, name, type) VALUES (?, 'Bus', 'Kleinbus'), (?, 'Golf', 'PKW'), (?, 'Passat', 'PKW')", [p, p, p])).id
+    await db.run("INSERT INTO call_sheet_rides (call_sheet_id, vehicle_id, depart_time) VALUES (?, ?, 380)", [dispo, bus])
+    const hotel = (await db.run("INSERT INTO accommodations (project_id, name) VALUES (?, 'Hotel Deich')", [p])).id
+    const pension = (await db.run("INSERT INTO accommodations (project_id, name) VALUES (?, 'Pension Priel')", [p])).id
+    await db.run("INSERT INTO accommodation_rooms (accommodation_id, person_type, person_id, nights) VALUES (?, 'cast', ?, 3), (?, 'crew', ?, 2)", [hotel, mara, hotel, lars])
+    const anlegen = async (kind: string, person: [string, number, string], km: number, von: string, bis: string, haus?: number) =>
+      (await sende(`/api/projects/${p}/reisen`, { person_type: person[0], person_id: person[1], person_name: person[2], purpose: kind, from_date: von, to_date: bis, kilometers: km, vehicle_kind: kind, ...(haus ? { accommodation_id: haus } : {}) })).daten
+    reisen.bahn = await anlegen('bahn', ['cast', mara, 'Mara'], 600, '2027-05-11', '2027-05-14')
+    reisen.pkw = await anlegen('pkw', ['crew', lars, 'Lars'], 320, '2027-05-11', '2027-05-13', hotel)
+    reisen.flug = await anlegen('flug', ['crew', ida, 'Ida'], 1200, '2027-05-12', '2027-05-14', pension)
+    reisen.fremd = await anlegen('pkw', ['crew', 0, 'Gast'], 0, '2027-05-12', '2027-05-13')
+  })
+  const daten = async () => (await hole(`/api/projects/${p}/umweltdaten`, tokenInhaber)).daten
+  const werte = (d: any, bereich: string) => d.abschnitte.find((a: any) => a.bereich === bereich).zeilen.map((z: any) => [z.schluessel, z.zusatz, z.wert, z.einheit])
+
+  it('Verkehrsmittel an der Reise: Kilometerpauschale nur für Auto und anderes Motorfahrzeug', async () => {
+    expect(reisen.bahn).toMatchObject({ vehicle_kind: 'bahn' })
+    expect(reisen.bahn.abrechnung.fahrtCents).toBe(0)
+    expect(reisen.flug.abrechnung.fahrtCents).toBe(0)
+    expect(reisen.pkw.abrechnung.fahrtCents).toBe(9600)
+    const liste = (await hole(`/api/projects/${p}/reisen`, tokenInhaber)).daten.reisen
+    expect(liste.map((r: any) => [r.vehicle_kind, r.fahrt_cents]).sort()).toEqual([['bahn', 0], ['flug', 0], ['pkw', 0], ['pkw', 9600]])
+    const csv = await (await fetch(`${basis}/api/projects/${p}/reisen/export.csv`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })).text()
+    expect(csv.split('\r\n')[0]).toContain('Verkehrsmittel')
+    expect(csv.split('\r\n').find((z) => z.startsWith('Mara'))).toMatch(/;600;0,00;.*;Bahn$/)
+    // Die Kalkulation übernimmt dieselben Beträge
+    const k = (await sende(`/api/projects/${p}/budget-versions`, { name: 'K' })).daten
+    await sende(`/api/budget-versions/${k.id}/kosten-uebernehmen`, {})
+    const zeilen = (await hole(`/api/budget-versions/${k.id}/lines`, tokenInhaber)).daten as any[]
+    expect(zeilen.filter((z) => JSON.stringify(z).includes('Mara') && z.total_cents === reisen.bahn.abrechnung.gesamtCents)).toHaveLength(1)
+    // Unbekanntes sagt, warum; die alte Seite ohne Verkehrsmittel ändert nichts daran
+    expect((await sende(`/api/projects/${p}/reisen/${reisen.bahn.id}`, { vehicle_kind: 'rakete' }, 'PUT')).status).toBe(400)
+    expect((await sende(`/api/projects/${p}/reisen`, { person_name: 'x', from_date: '2027-05-12', vehicle_kind: 'rakete' })).status).toBe(400)
+    expect((await sende(`/api/projects/${p}/reisen/${reisen.bahn.id}`, { purpose: 'Anreise' }, 'PUT')).daten.vehicle_kind).toBe('bahn')
+  })
+
+  it('Strom je Drehtag an der Dispo: gespeichert, beim Speichern ohne die Felder bleibt er, Unsinn 400', async () => {
+    const eins = (await sende(`/api/shoot-days/${t1}/call-sheet`, { power_source: 'oekostrom', power_amount: 120.5, power_unit: 'kWh' })).daten
+    expect(eins).toMatchObject({ power_source: 'oekostrom', power_amount: 120.5, power_unit: 'kWh' })
+    expect((await sende(`/api/shoot-days/${t1}/call-sheet`, { notes: 'Anderes Feld' })).daten).toMatchObject({ power_source: 'oekostrom', power_amount: 120.5 })
+    for (const falsch of [{ power_source: 'sonne' }, { power_amount: -1 }, { power_amount: 'viel' }, { power_unit: 'Fass' }]) {
+      expect((await sende(`/api/shoot-days/${t1}/call-sheet`, falsch)).status, JSON.stringify(falsch)).toBe(400)
+    }
+    expect((await hole(`/api/shoot-days/${t1}/call-sheet`, tokenInhaber)).daten).toMatchObject({ power_source: 'oekostrom', power_amount: 120.5, power_unit: 'kWh' })
+  })
+
+  it('die Tabelle nennt Personenkilometer, Nächte, Essen und Strom; die Summen stimmen mit Reise, Unterkunft und Verpflegung', async () => {
+    const d = await daten()
+    expect(werte(d, 'produktion')).toEqual([['drehtage', null, 2, 'Tage'], ['stab', null, 2, 'Personen'], ['besetzung', null, 1, 'Personen'], ['komparserie', null, 20, 'Personen']])
+    expect(werte(d, 'reisen')).toEqual([['pkm', 'bahn', 600, 'km'], ['pkm', 'flug', 1200, 'km'], ['pkm', 'pkw', 320, 'km'], ['ohne_km', null, 1, 'Reisen']])
+    const liste = (await hole(`/api/projects/${p}/reisen`, tokenInhaber)).daten.reisen as any[]
+    expect(werte(d, 'reisen').filter((z: any) => z[0] === 'pkm').reduce((n: number, z: any) => n + z[2], 0)).toBe(liste.reduce((n, r) => n + r.kilometers, 0))
+
+    // Hotel: Belegung 3 + 2. Pension ohne Zimmer: zwei Nächte aus der Reise.
+    // Mara ist im Hotel belegt, ihre Reise ohne Haus zählt nicht noch einmal;
+    // die Reise des Gasts ist eine Nacht ohne Unterkunft.
+    expect(werte(d, 'naechte')).toEqual([['haus', 'Hotel Deich', 5, 'Nächte'], ['haus_reise', 'Pension Priel', 2, 'Nächte'], ['ohne_haus', null, 1, 'Nächte'], ['summe', null, 8, 'Nächte']])
+    const haeuser = (await hole(`/api/projects/${p}/unterkuenfte`, tokenInhaber)).daten as any[]
+    expect(haeuser.find((h) => h.name === 'Hotel Deich').naechte_gesamt).toBe(5)
+
+    expect(werte(d, 'fahrzeuge')).toEqual([['art', 'Kleinbus', 1, 'Fahrzeuge'], ['art', 'PKW', 2, 'Fahrzeuge'], ['fahrten', null, 1, 'Fahrten']])
+
+    // Tag 1: 3 Personen und 12 Statisten; Tag 2 ohne Dispo: 2 vom Stab
+    expect(werte(d, 'verpflegung')).toEqual([['essen', null, 17, 'Essen'], ['vegetarisch', null, 2, 'Essen'], ['vegan', null, 1, 'Essen'], ['essen_dispo', null, 30, 'Essen']])
+    let essen = 0
+    for (const t of [t1, t2]) essen += Object.values((await hole(`/api/shoot-days/${t}/catering-list`, tokenInhaber)).daten.summary as Record<string, number>).reduce((a, b) => a + b, 0)
+    expect(essen).toBe(17)
+
+    await sende(`/api/shoot-days/${t2}/call-sheet`, { power_source: 'aggregat', power_amount: 45, power_unit: 'Liter' })
+    expect(werte(await daten(), 'strom')).toEqual([['menge', 'oekostrom', 120.5, 'kWh'], ['menge', 'aggregat', 45, 'Liter'], ['ohne_angabe', null, 0, 'Tage']])
+    // Jede Zahl mit ihrer Quelle und der Seite dazu
+    for (const a of d.abschnitte) for (const z of a.zeilen) {
+      expect(z.quelle.length, `${a.bereich} ${z.schluessel}`).toBeGreaterThan(8)
+      expect(['reise', 'fahrzeuge', 'catering', 'tagesdispo', 'drehplan', 'stabliste', 'besetzung', 'komparsen']).toContain(z.seite)
+    }
+  })
+
+  it('CSV und Dokument tragen dieselben Zeilen mit Quelle; fremde Konten 403', async () => {
+    const csv = await (await fetch(`${basis}/api/projects/${p}/umweltdaten?format=csv`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })).text()
+    const zeilen = csv.replace(/^\uFEFF/, '').trim().split('\r\n')
+    expect(zeilen[0]).toBe('Bereich;Angabe;Wert;Einheit;Quelle')
+    expect(zeilen).toContainEqual(expect.stringMatching(/^Reisen;Bahn;600;km;Reise/))
+    expect(zeilen).toContainEqual(expect.stringMatching(/^Strom;Ökostrom;120,5;kWh;/))
+    const { umweltdaten, umweltHtml } = await import('../lib/umweltdaten')
+    const html = umweltHtml({ ...(await umweltdaten(db, p)), projekt: 'Umwelt E9' }).replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ')
+    expect(html).toContain('Personenkilometer')
+    expect(html).toMatch(/Hotel Deich\s+5\s+Nächte/)
+    expect(html).toContain('kein CO2-Rechner')
+    for (const pfad of ['umweltdaten', 'umweltdaten?format=csv', 'umweltdaten.pdf']) {
+      expect((await hole(`/api/projects/${p}/${pfad}`, tokenFremd)).status, pfad).toBe(403)
+    }
+  })
+
+  it('ein leeres Projekt behauptet nichts: keine erfundenen Nullen bei Strom und Reisen', async () => {
+    const leer = (await db.run("INSERT INTO projects (title, owner_id) VALUES ('Umwelt leer', ?)", [nutzerId])).id
+    const d = (await hole(`/api/projects/${leer}/umweltdaten`, tokenInhaber)).daten
+    expect(d.abschnitte.map((a: any) => [a.bereich, a.zeilen.length])).toEqual([['produktion', 4], ['reisen', 0], ['naechte', 0], ['fahrzeuge', 0], ['verpflegung', 0], ['strom', 0]])
   })
 })
 

@@ -9,7 +9,7 @@ import { massgeblicheKalkulation, massgeblicherFinanzierungsplan, finanzierungss
 import { heuteISO } from '../lib/datum'
 import { pruefeBudgetzeile, pruefeGeldgeberBetrag, GELD_MAX_CENT } from '../lib/geld'
 import { auswertung, istKostenart, SCHEMATA, VORGABE, type Schema } from '../lib/ffaSchema'
-import { rechneReise, type Tagesart } from '../lib/spesen'
+import { rechneReise, verkehrsmittel, type Tagesart } from '../lib/spesen'
 import { wochentageAus } from '../lib/board'
 import { kalkulationsAufbau } from '../lib/kalkulationsAufbau'
 import { schreibeCsv, cents } from '../lib/tabelle'
@@ -648,7 +648,7 @@ router.post('/budget-versions/:id/kosten-uebernehmen', async (req, res) => {
       })),
       {
         kilometer: Number(r.kilometers || 0),
-        fahrzeugart: r.vehicle_kind === 'sonstige' ? 'sonstige' : 'pkw',
+        fahrzeugart: verkehrsmittel(r.vehicle_kind),
         // Wohnt die Person in einer erfassten Unterkunft, steht das Zimmer
         // dort - sonst zählte die Übernachtung doppelt
         uebernachtungCents: r.accommodation_id ? 0 : Number(r.lodging_cents || 0),

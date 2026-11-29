@@ -26,11 +26,11 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'versorgung|kopf',
       titel: { de: 'Drehort und Versorgung', en: 'Location and logistics', fr: 'Lieu et logistique' },
       text: {
-        de: "Nächstes Krankenhaus, Basecamp und Crew-Parken kommen beim Anlegen vom Motiv; am Tag geändert, bleibt es am Tag, \"vom Motiv übernehmen\" holt den Stand neu. Dazu Frühstück und Mittag, Temperaturen und Funkkanäle - alles steht im PDF.",
-        en: "Nearest hospital, base camp and crew parking come from the location when the call sheet is created; changed for the day, it stays for the day, \"take from location\" fetches it again. Plus breakfast and lunch, temperatures and walkie channels - all of it is printed in the PDF.",
-        fr: "Hôpital le plus proche, camp de base et parking équipe viennent du lieu à la création ; modifiés pour le jour, ils restent pour le jour, « reprendre du lieu » les récupère à nouveau. S'y ajoutent petit-déjeuner et déjeuner, températures et canaux radio - tout figure dans le PDF.",
+        de: "Nächstes Krankenhaus, Basecamp und Crew-Parken kommen beim Anlegen vom Motiv; am Tag geändert, bleibt es am Tag, \"vom Motiv übernehmen\" holt den Stand neu. Dazu Frühstück und Mittag, Temperaturen und Funkkanäle - alles steht im PDF. Strom des Drehtags ist für die Umweltdaten und steht nicht im PDF.",
+        en: "Nearest hospital, base camp and crew parking come from the location when the call sheet is created; changed for the day, it stays for the day, \"take from location\" fetches it again. Plus breakfast and lunch, temperatures and walkie channels - all of it is printed in the PDF. Power of the day is for the environmental data and is not in the PDF.",
+        fr: "Hôpital le plus proche, camp de base et parking équipe viennent du lieu à la création ; modifiés pour le jour, ils restent pour le jour, « reprendre du lieu » les récupère à nouveau. S'y ajoutent petit-déjeuner et déjeuner, températures et canaux radio - tout figure dans le PDF. L'électricité du jour sert aux données environnementales et ne figure pas dans le PDF.",
       },
-      wirktAuf: ['motive'],
+      wirktAuf: ['motive', 'reise', 'umweltdaten'],
     },
     {
       ziel: 'szenen',

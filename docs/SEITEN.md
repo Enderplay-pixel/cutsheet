@@ -126,7 +126,7 @@ Firma, ausdrücklich **nicht** auf Inhalte fremder Projekte.
 | **ZeitAnalyse** | `/projects/:id/zeitanalyse` | Geplante gegen tatsächliche Drehzeit je Szene und Tag. | Nach ein paar Drehtagen: Sind wir im Plan? |
 | **Motive** | `/projects/:id/motive` | Drehorte mit Adresse, Ansprechpartner, Eigentümer, Miete, Strom und Karte; Sets darin (aus der Szenenüberschrift), Krankenhaus, Basecamp, Crew-Parken, Anfahrt; Genehmigungen mit Status und Zeitraum; Sonnenstand für ein Datum; in der Liste Szenen, Sets, Vertrag und Genehmigung - und dem **Motivvertrag** je Motiv, auf dem Bildschirm unterschreibbar. | In der Motivsuche und vor jeder Genehmigung. |
 | **Setplan** | `/projects/:id/setplan` | Grundrisse zeichnen: Kamera, Licht, Technik platzieren, als PDF. | Vor einem komplizierten Drehtag. |
-| **Reise** | `/projects/:id/reise` | Reisen je Person mit **Verpflegungspauschalen** nach § 9 Abs. 4a EStG, Zeitraum mit erstem und letztem Arbeitstag vorbelegt, "Mittag gestellt" aus der Dispo; zweiter Reiter Unterkünfte mit Zimmerbelegung. | Bei jedem auswärtigen Dreh. |
+| **Reise** | `/projects/:id/reise` | Reisen je Person mit **Verpflegungspauschalen** nach § 9 Abs. 4a EStG, Verkehrsmittel, Zeitraum mit erstem und letztem Arbeitstag vorbelegt, "Mittag gestellt" aus der Dispo; zweiter Reiter Unterkünfte mit Zimmerbelegung. | Bei jedem auswärtigen Dreh. |
 
 ---
 
@@ -138,6 +138,7 @@ Firma, ausdrücklich **nicht** auf Inhalte fremder Projekte.
 | **EquipmentKalender** | `/projects/:id/equipment-kalender` | Wann welches Gerät wo ist - findet Doppelbuchungen. | Wenn mehrere Projekte sich Technik teilen. |
 | **Fahrzeuge** | `/projects/:id/fahrzeuge` | Fahrzeuge mit Kennzeichen, Plätzen und Fahrer aus dem Stab oder als Text; in der Fahrdispo der Tagesdispo wählbar. | Bei Fahrgemeinschaften und auswärtigen Drehs. |
 | **CateringListe** | `/projects/:id/catering` | Wer isst was nicht - Unverträglichkeiten und Vorlieben, je Drehtag ausgewertet; ohne Dispo vorläufig aus Besetzung der Szenen und Stab. Eine Komparsengruppe zählt mit ihrer Kopfzahl des Tages. | Vor der Bestellung beim Caterer. |
+| **Umweltdaten** | `/projects/:id/umweltdaten` | Tätigkeitsdaten für den CO2-Rechner der ökologischen Standards: Personenkilometer je Verkehrsmittel, Nächte, Fahrzeuge, Essen (davon vegetarisch und vegan), Strom, Drehtage, Personen - jede Zahl mit Quelle und Sprung dorthin. CSV und PDF. Kein eigener Rechner, keine Checkliste (wartet auf F10). | Vor und nach dem Dreh, für den Nachweis gegenüber der Förderung. |
 | **Versicherungen** | `/projects/:id/versicherungen` | Policen mit Nummer, Laufzeit und Deckung. | Vor dem ersten Drehtag, und wenn ein Motiv den Nachweis verlangt. |
 
 ---
@@ -146,7 +147,7 @@ Firma, ausdrücklich **nicht** auf Inhalte fremder Projekte.
 
 | Seite | Route | Was sie tut | Wann man sie aufmacht |
 |---|---|---|---|
-| **Tagesdispo** | `/projects/:id/tagesdispo`, `/tagesdispo/:dayId` | Die Disposition: Unit im Kopf, Stab der Unit, "Bei Schlechtwetter" mit den Cover-Sets eines Tages mit Außenszenen, General Call, geplanter Drehschluss mit Arbeitszeit-Befund, persönliche Zeiten, Szenen, Motiv, Wetter; Krankenhaus, Basecamp und Parken vom Motiv, Frühstück, Mittag, Temperaturen, Funkkanäle; Abteilungszeilen aus dem Breakdown; je Darsteller Abholung, Maske, Kostüm, Probe, am Set, Ende; Fahrdispo mit Fahrzeug, Fahrer und Mitfahrenden; Zeitplan der Szenen. Versand per Mail mit persönlichem Bestätigungslink, Links auch ohne Mail kopierbar; alle Zeiten verschieben mit Vorschau und Rückgängig. | Am Vortag, meist abends. |
+| **Tagesdispo** | `/projects/:id/tagesdispo`, `/tagesdispo/:dayId` | Die Disposition: Unit im Kopf, Stab der Unit, "Bei Schlechtwetter" mit den Cover-Sets eines Tages mit Außenszenen, General Call, geplanter Drehschluss mit Arbeitszeit-Befund, persönliche Zeiten, Szenen, Motiv, Wetter; Krankenhaus, Basecamp und Parken vom Motiv, Frühstück, Mittag, Temperaturen, Funkkanäle, Strom des Drehtags; Abteilungszeilen aus dem Breakdown; je Darsteller Abholung, Maske, Kostüm, Probe, am Set, Ende; Fahrdispo mit Fahrzeug, Fahrer und Mitfahrenden; Zeitplan der Szenen. Versand per Mail mit persönlichem Bestätigungslink, Links auch ohne Mail kopierbar; alle Zeiten verschieben mit Vorschau und Rückgängig. | Am Vortag, meist abends. |
 | **DisposUebersicht** | `/projects/:id/dispos` | Alle Dispos: je Drehtag Call, geplanter Drehschluss, Szenen, Vorstopp, Stand von Versand und Bestätigungen. | Vor der Woche und am Vorabend. |
 | **CheckinBoard** | `/projects/:id/checkin` | Wer ist da: alle von der Dispo des Tages, am Set abzuhaken; eine Komparsengruppe checkt mit Zahl ein ("38 von 40 da"). (Selbst einchecken über einen Link gibt es nicht, siehe Fund 79.) | Morgens am Set. |
 | **Tagesbericht** | `/projects/:id/tagesbericht` | Was wirklich gedreht wurde: Szenen, Seiten, Zeiten, Pausen, Vorkommnisse, gedrehte Filmzeit gegen den Vorstopp, aufgelaufen mit Rest des Films. Als PDF. | Abends nach Drehschluss. |

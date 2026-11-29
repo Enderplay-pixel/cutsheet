@@ -2089,6 +2089,10 @@ export async function initDatabase() {
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_projekt_idx ON project_files (project_id, kind)`)
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_bezug_idx ON project_files (entity_type, entity_id)`)
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_frist_idx ON project_files (valid_until) WHERE valid_until IS NOT NULL`)
+  // Strom je Drehtag für die Umweltdaten (AP E9): Quelle, Menge und Einheit
+  await db.exec(`ALTER TABLE call_sheets ADD COLUMN IF NOT EXISTS power_source TEXT NOT NULL DEFAULT ''`)
+  await db.exec(`ALTER TABLE call_sheets ADD COLUMN IF NOT EXISTS power_amount REAL`)
+  await db.exec(`ALTER TABLE call_sheets ADD COLUMN IF NOT EXISTS power_unit TEXT NOT NULL DEFAULT ''`)
   // Ein Termin der Art "Sperrtag" mit Personen sperrt sie (AP D6,
   // lib/sperrtage.ts). Mit dem Termin gehen und kommen seine Sperrtage;
   // NULL heißt: von Hand angelegt.

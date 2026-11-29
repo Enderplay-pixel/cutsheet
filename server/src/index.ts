@@ -85,6 +85,7 @@ import dateienRouter from './routes/dateien'
 import abnahmeRouter from './routes/abnahme'
 import abschlussRouter from './routes/abschluss'
 import datenschutzRouter from './routes/datenschutz'
+import umweltRouter from './routes/umweltdaten'
 import papierkorbRouter from './routes/papierkorb'
 import tabellenRouter from './routes/tabellen'
 import pushRouter from './routes/push'
@@ -357,6 +358,7 @@ app.use('/api', dateienRouter)
 app.use('/api', abnahmeRouter)
 app.use('/api', abschlussRouter)
 app.use('/api', datenschutzRouter)
+app.use('/api', umweltRouter)
 app.use('/api', papierkorbRouter)
 app.use('/api', tabellenRouter)
 app.use('/api', pushRouter)

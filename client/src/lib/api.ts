@@ -1343,6 +1343,13 @@ export const api = {
     delete: (id: number) => req<any>(`/regionen/${id}`, { method: 'DELETE' }),
   },
 
+  // ─── Umweltdaten (AP E9) ───────────────────────────────────────────────────
+  umweltdaten: {
+    get: (projectId: number) => req<any>(`/projects/${projectId}/umweltdaten`),
+    csv: (projectId: number) => `/api/projects/${projectId}/umweltdaten?format=csv`,
+    pdf: (projectId: number) => `/api/projects/${projectId}/umweltdaten.pdf`,
+  },
+
   // ─── Cashflowplan (AP E2) ──────────────────────────────────────────────────
   cashflow: {
     get: (projectId: number, raster: 'woche' | 'monat') => req<any>(`/projects/${projectId}/cashflow?raster=${raster}`),

@@ -41,6 +41,28 @@ const alsText = (cents: number) => (Number(cents || 0) / 100).toFixed(2).replace
  */
 const alsKilometer = (text: string) => Math.round(betragInCent(text) / 100)
 
+/** Wie VERKEHRSMITTEL auf dem Server (lib/spesen.ts). */
+const VERKEHRSMITTEL: Array<[string, string]> = [
+  ['pkw', 'Auto'], ['sonstige', 'Anderes Motorfahrzeug'], ['bahn', 'Bahn'], ['bus', 'Bus'], ['flug', 'Flug'],
+]
+const MIT_PAUSCHALE = new Set(['pkw', 'sonstige'])
+const OHNE_PAUSCHALE = 'Für Bahn, Bus und Flug rechnet CutSheet keine Kilometerpauschale - das Ticket als Ausgabe eintragen. Die Kilometer zählen in den Umweltdaten.'
+
+function Verkehrsmittel({ id, wert, setzen, gesperrt }: { id: string; wert: string; setzen: (w: string) => void; gesperrt?: boolean }) {
+  return (
+    <div>
+      <Label htmlFor={id}>Verkehrsmittel</Label>
+      <Select value={wert} onValueChange={setzen} disabled={gesperrt}>
+        <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {VERKEHRSMITTEL.map(([w, name]) => <SelectItem key={w} value={w}>{name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      {!MIT_PAUSCHALE.has(wert) && <p className="text-xs text-muted-foreground mt-1">{OHNE_PAUSCHALE}</p>}
+    </div>
+  )
+}
+
 const TAGESART: Record<string, string> = {
   einzeln: 'Eintägig',
   anreise: 'Anreise',
@@ -184,7 +206,9 @@ function Reisen({ pid }: { pid: number }) {
                       <td className="py-2.5 px-4 text-right tabular-nums text-muted-foreground">
                         {euro(r.fahrt_cents)}
                         {r.kilometers > 0 && (
-                          <span className="text-xs block">{r.kilometers} km</span>
+                          <span className="text-xs block">
+                            {r.kilometers} km{r.vehicle_kind !== 'pkw' && ` · ${VERKEHRSMITTEL.find(([w]) => w === r.vehicle_kind)?.[1] ?? ''}`}
+                          </span>
                         )}
                       </td>
                       <td className="py-2.5 px-4 text-right tabular-nums text-muted-foreground">
@@ -232,6 +256,7 @@ function ReiseAnlegen({ pid, schliessen, angelegt }: {
     from_date: heute,
     to_date: heute,
     kilometers: '',
+    vehicle_kind: 'pkw',
     lodging: '',
     accommodation_id: '',
   })
@@ -274,6 +299,7 @@ function ReiseAnlegen({ pid, schliessen, angelegt }: {
       from_date: werte.from_date,
       to_date: werte.to_date,
       kilometers: km,
+      vehicle_kind: werte.vehicle_kind,
       lodging_cents: alsCents(werte.lodging),
       accommodation_id: werte.accommodation_id ? Number(werte.accommodation_id) : null,
     }),
@@ -344,6 +370,7 @@ function ReiseAnlegen({ pid, schliessen, angelegt }: {
               Erster und letzter Arbeitstag der Person laut Drehplan und Dispo - frei änderbar.
             </p>
           )}
+          <Verkehrsmittel id="reise-mittel" wert={werte.vehicle_kind} setzen={(w) => setWerte({ ...werte, vehicle_kind: w })} />
           <div>
             <Label htmlFor="reise-km">Kilometer</Label>
             <Input
@@ -415,6 +442,7 @@ function ReiseDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
   const neuLaden = () => {
     qc.invalidateQueries({ queryKey: ['reise', pid, id] })
     qc.invalidateQueries({ queryKey: ['reisen', pid] })
+    qc.invalidateQueries({ queryKey: ['umweltdaten', pid] })
   }
 
   const tag = useMutation({
@@ -525,7 +553,9 @@ function ReiseDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
         </div>
 
         {/* Fahrt und Hotel */}
-        <div className="grid gap-3 sm:grid-cols-2 border-t border-border/60 pt-3">
+        <div className="grid gap-3 sm:grid-cols-3 border-t border-border/60 pt-3">
+          <Verkehrsmittel id="reise-mittel-d" wert={reise.vehicle_kind} gesperrt={!darfSchreiben || speichern.isPending}
+            setzen={(w) => speichern.mutate({ vehicle_kind: w })} />
           <div>
             <Label htmlFor="reise-km-d">Kilometer</Label>
             <Input

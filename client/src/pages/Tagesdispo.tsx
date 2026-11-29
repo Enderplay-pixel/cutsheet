@@ -36,6 +36,7 @@ import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { SeitenBloecke } from '@/components/arbeitsplatz/SeitenBloecke'
 import { bloeckeT } from '@/lib/texte/Arbeitsplatz'
 import { kopfT as KT } from '@/lib/texte/DispoKopf'
+import { stromquelleT, einheitT } from '@/lib/texte/Umweltdaten'
 
 // ─── Dispo versenden ─────────────────────────────────────────────────────────
 
@@ -336,6 +337,58 @@ function OptionaleZeit({ value, onChange, label, disabled }: { value: number; on
   return (
     <Input value={text} onChange={e => setText(e.target.value)} onBlur={verlassen} onKeyDown={e => { if (e.key === 'Enter') verlassen() }}
       disabled={disabled} aria-label={label} placeholder="--:--" className="h-8 text-sm font-mono w-24" />
+  )
+}
+
+/**
+ * Strom des Drehtags (AP E9): Quelle, Menge, Einheit. Beim Wechsel der Quelle
+ * springt die Einheit mit - ein Aggregat misst man in Litern.
+ */
+function StromFeld({ form, setzen, disabled }: { form: any; setzen: (felder: Record<string, any>) => void; disabled?: boolean }) {
+  const tt = useT()
+  const gs = useGebietsschema()
+  const { toast } = useToast()
+  const menge = form.power_amount ?? null
+  const alsText = (m: number | null) => (m === null ? '' : Number(m).toLocaleString(gs, { maximumFractionDigits: 2, useGrouping: false }))
+  const [text, setText] = useState(alsText(menge))
+  useEffect(() => setText(alsText(menge)), [menge, gs])
+  const verlassen = () => {
+    const roh = text.trim()
+    if (!roh) { if (menge !== null) setzen({ power_amount: null }); return }
+    const n = Number(roh.replace(',', '.'))
+    if (!Number.isFinite(n) || n < 0) {
+      setText(alsText(menge))
+      toast({ variant: 'destructive', title: tt(KT.keineMenge).replace('{x}', roh) })
+      return
+    }
+    if (n !== menge) setzen({ power_amount: n, power_unit: form.power_unit || (form.power_source === 'aggregat' ? 'Liter' : 'kWh') })
+  }
+  return (
+    <div className="flex flex-wrap items-end gap-3" data-einfuehrung="strom">
+      <label className="space-y-1 text-[11px] text-muted-foreground"><span className="block">{tt(KT.strom)}</span>
+        <Select disabled={disabled} value={form.power_source || '-'}
+          onValueChange={v => setzen({ power_source: v === '-' ? '' : v, power_unit: v === 'aggregat' ? 'Liter' : 'kWh' })}>
+          <SelectTrigger aria-label={tt(KT.strom)} className="h-8 text-sm w-40 text-foreground"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="-">{tt(KT.stromKeine)}</SelectItem>
+            {Object.entries(stromquelleT).map(([w, t]) => <SelectItem key={w} value={w}>{tt(t)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </label>
+      <label className="space-y-1 text-[11px] text-muted-foreground"><span className="block">{tt(KT.stromMenge)}</span>
+        <Input value={text} onChange={e => setText(e.target.value)} onBlur={verlassen} onKeyDown={e => { if (e.key === 'Enter') verlassen() }}
+          disabled={disabled} aria-label={tt(KT.stromMenge)} inputMode="decimal" placeholder="0" className="h-8 text-sm w-24 text-foreground" />
+      </label>
+      <label className="space-y-1 text-[11px] text-muted-foreground"><span className="block">{tt(KT.stromEinheit)}</span>
+        <Select disabled={disabled} value={form.power_unit || (form.power_source === 'aggregat' ? 'Liter' : 'kWh')} onValueChange={v => setzen({ power_unit: v })}>
+          <SelectTrigger aria-label={tt(KT.stromEinheit)} className="h-8 text-sm w-24 text-foreground"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(['kWh', 'Liter'] as const).map(e => <SelectItem key={e} value={e}>{tt(einheitT[e])}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </label>
+      <p className="text-[11px] text-muted-foreground pb-1.5 flex-1 min-w-[12rem]">{tt(KT.stromHilfe)}</p>
+    </div>
   )
 }
 
@@ -1433,6 +1486,7 @@ export function Component() {
                   <Input disabled={!darfSchreiben} value={headerForm.walkie_channels || ''} onChange={e => updateHeader('walkie_channels', e.target.value)} placeholder={tt(KT.funkPh)} className="h-8 text-sm text-foreground" />
                 </label>
               </div>
+              <StromFeld form={headerForm} setzen={aendereKopf} disabled={!darfSchreiben} />
             </div>
           </div>
         )}

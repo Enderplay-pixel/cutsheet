@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { requireMemberVia, projectIdFromTable } from '../middleware/projectAuth'
 import { personAngaben, istPersonenart, PERSONEN_TABELLE } from '../lib/person'
-import { drehtageBesetzung, drehtageStab } from '../lib/drehtage'
+import { esserJeTag } from '../lib/verpflegung'
 
 const router = Router()
 
@@ -87,51 +87,10 @@ router.get('/shoot-days/:dayId/catering-list', async (req: Request, res: Respons
   const day = await db.get('SELECT * FROM shoot_days WHERE id = ?', [req.params.dayId]) as any
   if (!day) return res.status(404).json({ data: null, error: 'Drehtag nicht gefunden' })
 
-  // Get call sheet for this day
-  const sheet = await db.get('SELECT id FROM call_sheets WHERE shoot_day_id = ?', [req.params.dayId]) as any
-
-  let callEntries: any[] = []
-  if (sheet) {
-    callEntries = await db.all(
-      'SELECT person_type, person_id, MAX(headcount) AS headcount FROM call_sheet_entries WHERE call_sheet_id = ? GROUP BY person_type, person_id',
-      [sheet.id]
-    ) as any[]
-  } else {
-    // Ohne Dispo (AP D6): Besetzung der Szenen und Stab der Unit, wie
-    // Kalkulation und DOOD zählen (lib/drehtage.ts). Komparsen stehen immer
-    // in einer Dispo - wer einen Tag hat, hat auch seine Dispo.
-    const tag = Number(day.id)
-    const [besetzung, stab] = [await drehtageBesetzung(db, day.project_id), await drehtageStab(db, day.project_id)]
-    for (const [art, tage] of [['cast', besetzung], ['crew', stab]] as const) {
-      for (const [id, s] of tage) if (s.has(tag)) callEntries.push({ person_type: art, person_id: id, headcount: 1 })
-    }
-  }
-
-  // For each person, look up catering preference and name
-  const entries = await Promise.all(callEntries.map(async (e: any) => {
-    // Komparsen essen mit: Sie zählen für die Verpflegung des Tages
-    const person = await personAngaben(e.person_type, e.person_id)
-    const person_name = person?.name || ''
-    // Eine Gruppe isst mit ihrer Kopfzahl (AP C1)
-    const anzahl = person?.gruppe === true ? Number(e.headcount) || 1 : 1
-
-    const pref = await db.get(
-      'SELECT * FROM catering_preferences WHERE project_id = ? AND person_type = ? AND person_id = ?',
-      [day.project_id, e.person_type, e.person_id]
-    ) as any
-
-    return {
-      person_type: e.person_type,
-      person_id: e.person_id,
-      person_name,
-      dietary: pref?.dietary || 'keine',
-      allergies: pref?.allergies || '',
-      notes: pref?.notes || '',
-      catering_preference_id: pref?.id || null,
-      anzahl,
-      gruppe: person?.gruppe === true,
-    }
-  }))
+  const { esser, vorlaeufig } = (await esserJeTag(db, Number(day.project_id), [Number(day.id)])).get(Number(day.id))!
+  const entries = await Promise.all(esser.map(async (e) => ({
+    ...e, person_name: (await personAngaben(e.person_type, e.person_id))?.name || '',
+  })))
 
   // Build summary counts by dietary
   const summary: Record<string, number> = {}
@@ -140,7 +99,7 @@ router.get('/shoot-days/:dayId/catering-list', async (req: Request, res: Respons
     summary[key] = (summary[key] || 0) + entry.anzahl
   }
 
-  return res.json({ data: { entries, summary, vorlaeufig: !sheet }, error: null })
+  return res.json({ data: { entries, summary, vorlaeufig }, error: null })
 })
 
 export default router

@@ -207,6 +207,7 @@ const router = createBrowserRouter([
           { path: 'postplan', lazy: lazyPage(() => import('./pages/Postplan')) },
           { path: 'musikliste', lazy: lazyPage(() => import('./pages/Musikliste')) },
           { path: 'versicherungen', lazy: lazyPage(() => import('./pages/Versicherungen')) },
+          { path: 'umweltdaten', lazy: lazyPage(() => import('./pages/Umweltdaten')) },
           { path: 'dood', lazy: lazyPage(() => import('./pages/DOOD')) },
           { path: 'checkin', lazy: lazyPage(() => import('./pages/CheckinBoard')) },
           { path: 'catering', lazy: lazyPage(() => import('./pages/CateringListe')) },
