@@ -19,6 +19,7 @@ import { Progress } from '@/components/ui/progress'
 import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
 import { formatCurrency, debounce } from '@/lib/utils'
+import { fertigesDatum } from '@/lib/datumFeld'
 import { Plus, Trash2, TrendingUp, PieChart, List, CheckCircle, Circle, Download, Wand2, MapPin } from 'lucide-react'
 import { useT } from '@/lib/useT'
 import { budgetT as T, EINHEIT_TEXT, FINANZIERUNGSART_TEXT } from '@/lib/texte/Budget'
@@ -480,7 +481,7 @@ function RateRow({ rate, darf }: { rate: any; darf: boolean }) {
   const datumGetippt = (k: string, wert: string) => {
     setze(k, wert || null)
     spaeter[k] ??= debounce((w: string | null) => verlassenRef.current(k, w), 600)
-    if (!wert || /^(19|20)\d{2}-\d{2}-\d{2}$/.test(wert)) spaeter[k](wert || null)
+    if (!wert || fertigesDatum(wert)) spaeter[k](wert || null)
   }
   const datum = (w: any) => (w ? String(w).slice(0, 10) : '')
   const ueberfaellig = !!form.due_on && datum(form.due_on) < heuteISO() && !form.received_on

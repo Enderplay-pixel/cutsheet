@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAutosave } from '@/lib/speicherstand'
+import { fertigesDatum } from '@/lib/datumFeld'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNeueZeile } from '@/lib/neueZeile'
 import { api } from '@/lib/api'
@@ -326,9 +327,15 @@ function GenehmigungZeile({ g, dateien }: { g: any; dateien: any[] }) {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['genehmigungen', pid] }); queryClient.invalidateQueries({ queryKey: ['locations', pid] }) },
   })
   const text = (k: string) => (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => { if (e.target.value.trim() !== (g[k] ?? '')) speichern.mutate({ [k]: e.target.value }) }
+  // Je Feld ein eigener Verzögerer - sonst verschluckt das zweite Datum das erste
+  const sendeDatum = (k: 'valid_from' | 'valid_until', wert: string) => (wert === String(g[k] ?? '').slice(0, 10) ? undefined : speichern.mutateAsync({ [k]: wert }))
+  const spaeter = {
+    valid_from: useAutosave((wert: string) => sendeDatum('valid_from', wert), 600).spaeter,
+    valid_until: useAutosave((wert: string) => sendeDatum('valid_until', wert), 600).spaeter,
+  }
   const datum = (k: 'valid_from' | 'valid_until') => ({
     defaultValue: g[k] ? String(g[k]).slice(0, 10) : '',
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value) && e.target.value !== String(g[k] ?? '').slice(0, 10)) speichern.mutate({ [k]: e.target.value }) },
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => { if (fertigesDatum(e.target.value)) spaeter[k](e.target.value) },
     onBlur: (e: React.FocusEvent<HTMLInputElement>) => { if (e.target.value === '' && g[k]) speichern.mutate({ [k]: null }) },
   })
   const name = g.title || tt(DT.neueGenehmigung)
