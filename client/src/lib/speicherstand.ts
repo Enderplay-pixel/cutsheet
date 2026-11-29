@@ -61,7 +61,17 @@ export const beimVerlassen = () => amVerlassen
 export function allesSofortSenden(fokusLoesen: boolean) {
   amVerlassen = true
   const fokus = document.activeElement as HTMLElement | null
-  if (fokusLoesen && fokus && fokus !== document.body && typeof fokus.blur === 'function') fokus.blur()
+  if (fokusLoesen && fokus && fokus !== document.body && typeof fokus.blur === 'function') {
+    fokus.blur()
+    // Datumsfeld nach Tab: Der Fokus steht auf dem Kalendersymbol im Feld, und
+    // blur() tut nichts. Erst ein anderes Element mit Fokus löst das Feld.
+    if (document.activeElement === fokus) {
+      const anderes = document.createElement('button')
+      document.body.append(anderes)
+      anderes.focus()
+      anderes.remove()
+    }
+  }
   for (const senden of [...nachreichen]) senden()
   // Die Anfragen starten in Mikroaufgaben; danach gilt wieder der Normalfall
   setTimeout(() => { amVerlassen = false }, 1000)
