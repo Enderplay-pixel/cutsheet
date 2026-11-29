@@ -7,6 +7,7 @@ import { requireAuth } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
 import { loeschePersonenspuren } from '../lib/person'
 import { dispoFuerDrehtag } from '../lib/dispo'
+import { agenturAusEingabe, agenturSpalten, agenturVerbund } from '../lib/agentur'
 
 const router = Router()
 
@@ -18,7 +19,7 @@ router.use('/projects/:projectId', requireAuth, requireMember)
  * dort stehen sie mit Call-Zeit, und dort lesen Vertrag (Drehtage, Gesamtgage),
  * Jugendschutzprüfung, Verpflegung und Check-in.
  */
-const MIT_DREHTAGEN = `SELECT e.*,
+const MIT_DREHTAGEN = `SELECT e.*, ${agenturSpalten('e')},
     COALESCE((SELECT array_agg(DISTINCT cs.shoot_day_id)
                 FROM call_sheet_entries cse JOIN call_sheets cs ON cse.call_sheet_id = cs.id
                WHERE cse.person_type = 'extra' AND cse.person_id = e.id), '{}') AS drehtage,
@@ -26,14 +27,15 @@ const MIT_DREHTAGEN = `SELECT e.*,
     COALESCE((SELECT json_agg(json_build_object('tag', cs.shoot_day_id, 'anzahl', cse.headcount, 'call', cse.call_time) ORDER BY cs.shoot_day_id)
                 FROM call_sheet_entries cse JOIN call_sheets cs ON cse.call_sheet_id = cs.id
                WHERE cse.person_type = 'extra' AND cse.person_id = e.id), '[]'::json) AS abrufe
-  FROM extras e`
+  FROM extras e
+  ${agenturVerbund('e')}`
 
 /**
  * Angaben eines Komparsen-Eintrags (AP C1): Person oder Gruppe, Kopfzahl,
  * Tagessatz, Agentur, "mit Minderjährigen". Was nicht mitkommt, bleibt. Eine
  * Person zählt immer 1; eine Gruppe nicht weniger Köpfe, als abgerufen sind.
  */
-async function eintragAngaben(body: any, vorher: any): Promise<{ werte: Record<string, unknown> } | { fehler: string }> {
+async function eintragAngaben(projectId: number, body: any, vorher: any): Promise<{ werte: Record<string, unknown> } | { fehler: string }> {
   const gruppe = body?.is_group === undefined ? vorher?.is_group === true : body.is_group === true
   let kopfzahl = 1
   if (gruppe) {
@@ -51,11 +53,13 @@ async function eintragAngaben(body: any, vorher: any): Promise<{ werte: Record<s
   const satzRoh = body?.fee_per_day === undefined ? (vorher?.fee_per_day ?? 0) : body.fee_per_day
   const satz = satzRoh === null || satzRoh === '' ? 0 : Number(satzRoh)
   if (!Number.isInteger(satz) || satz < 0 || satz > 100_000_000) return { fehler: 'Der Tagessatz ist ein Betrag ab 0' }
+  const agentur = await agenturAusEingabe(projectId, body ?? {}, vorher)
+  if (!agentur) return { fehler: 'Agentur nicht gefunden' }
   const text = (k: string, vorgabe = '') => (body?.[k] === undefined ? String(vorher?.[k] ?? vorgabe) : String(body[k] ?? '').trim())
   return {
     werte: {
       name: text('name'), phone: text('phone'), email: text('email'), tariff_group: text('tariff_group', 'Standard'), notes: text('notes'),
-      is_group: gruppe, headcount: kopfzahl, fee_per_day: satz, agency: text('agency'),
+      is_group: gruppe, headcount: kopfzahl, fee_per_day: satz, agency: agentur.agency, agency_id: agentur.agency_id,
       minors_included: gruppe && (body?.minors_included === undefined ? vorher?.minors_included === true : body.minors_included === true),
     },
   }
@@ -127,13 +131,13 @@ router.put('/projects/:projectId/extras/:id/drehtage', requireAuth, async (req: 
 // POST /api/projects/:projectId/extras
 router.post('/projects/:projectId/extras', requireAuth, async (req: Request, res: Response) => {
   const projectId = Number(req.params.projectId)
-  const a = await eintragAngaben(req.body, null)
+  const a = await eintragAngaben(projectId, req.body, null)
   if ('fehler' in a) return res.status(400).json({ data: null, error: a.fehler })
   const w = a.werte
   const result = await db.run(`
-    INSERT INTO extras (project_id, name, phone, email, tariff_group, notes, is_group, headcount, fee_per_day, agency, minors_included)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [projectId, w.name, w.phone, w.email, w.tariff_group, w.notes, w.is_group, w.headcount, w.fee_per_day, w.agency, w.minors_included])
+    INSERT INTO extras (project_id, name, phone, email, tariff_group, notes, is_group, headcount, fee_per_day, agency, agency_id, minors_included)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `, [projectId, w.name, w.phone, w.email, w.tariff_group, w.notes, w.is_group, w.headcount, w.fee_per_day, w.agency, w.agency_id, w.minors_included])
   const row = await db.get(`${MIT_DREHTAGEN} WHERE e.id = ?`, [result.id])
   return res.status(201).json({ data: row, error: null })
 })
@@ -148,15 +152,15 @@ router.post('/projects/:projectId/extras/mehrere', requireAuth, async (req: Requ
   const namen = Array.isArray(req.body?.namen) ? (req.body.namen as unknown[]).map((n) => String(n ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean) : []
   if (!namen.length) return res.status(400).json({ data: null, error: 'Keine Namen' })
   if (namen.length > 500) return res.status(400).json({ data: null, error: 'Höchstens 500 Namen auf einmal' })
-  const a = await eintragAngaben({ ...req.body, is_group: false }, null)
+  const a = await eintragAngaben(projectId, { ...req.body, is_group: false }, null)
   if ('fehler' in a) return res.status(400).json({ data: null, error: a.fehler })
   const w = a.werte
   const ids = await db.transaction(async (tx) => {
     const neu: number[] = []
     for (const name of namen) {
       neu.push((await tx.run(
-        `INSERT INTO extras (project_id, name, tariff_group, fee_per_day, agency) VALUES (?, ?, ?, ?, ?)`,
-        [projectId, name, w.tariff_group, w.fee_per_day, w.agency])).id)
+        `INSERT INTO extras (project_id, name, tariff_group, fee_per_day, agency, agency_id) VALUES (?, ?, ?, ?, ?, ?)`,
+        [projectId, name, w.tariff_group, w.fee_per_day, w.agency, w.agency_id])).id)
     }
     return neu
   })
@@ -172,14 +176,14 @@ router.put('/projects/:projectId/extras/:id', requireAuth, async (req: Request, 
   const existing = await db.get('SELECT * FROM extras WHERE id = ? AND project_id = ?', [id, Number(req.params.projectId)])
   if (!existing) return res.status(404).json({ data: null, error: 'Komparse nicht gefunden' })
 
-  const a = await eintragAngaben(req.body, existing)
+  const a = await eintragAngaben(Number(req.params.projectId), req.body, existing)
   if ('fehler' in a) return res.status(400).json({ data: null, error: a.fehler })
   const w = a.werte
   await db.run(`
     UPDATE extras SET name = ?, phone = ?, email = ?, tariff_group = ?, notes = ?,
-      is_group = ?, headcount = ?, fee_per_day = ?, agency = ?, minors_included = ?
+      is_group = ?, headcount = ?, fee_per_day = ?, agency = ?, agency_id = ?, minors_included = ?
     WHERE id = ?
-  `, [w.name, w.phone, w.email, w.tariff_group, w.notes, w.is_group, w.headcount, w.fee_per_day, w.agency, w.minors_included, id])
+  `, [w.name, w.phone, w.email, w.tariff_group, w.notes, w.is_group, w.headcount, w.fee_per_day, w.agency, w.agency_id, w.minors_included, id])
   // Eine Person ist an jedem Tag genau einer
   if (w.is_group !== true) await db.run("UPDATE call_sheet_entries SET headcount = 1 WHERE person_type = 'extra' AND person_id = ?", [id])
 

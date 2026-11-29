@@ -525,7 +525,7 @@ export const api = {
     // Mit Kopfzahl je Tag für Gruppen (AP C1): [{ tag, anzahl }]
     setDrehtage: (projectId: number, id: number, drehtage: Array<number | { tag: number; anzahl: number }>) => req<any>(`/projects/${projectId}/extras/${id}/drehtage`, { method: 'PUT', body: JSON.stringify({ drehtage }) }),
     /** Schnell erfassen: je Name eine Person (AP C1) */
-    mehrere: (projectId: number, data: { namen: string[]; tariff_group?: string; agency?: string }) => req<any[]>(`/projects/${projectId}/extras/mehrere`, { method: 'POST', body: JSON.stringify(data) }),
+    mehrere: (projectId: number, data: { namen: string[]; tariff_group?: string; agency?: string; agency_id?: number | null }) => req<any[]>(`/projects/${projectId}/extras/mehrere`, { method: 'POST', body: JSON.stringify(data) }),
   },
 
   // ─── Camera Presets ────────────────────────────────────────────────────────

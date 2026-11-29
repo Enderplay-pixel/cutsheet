@@ -6,6 +6,7 @@ import { eigeneKennungen } from '../lib/massenaktion'
 import { besetzungNachziehen } from '../lib/dispo'
 import { requireMember } from '../middleware/projectAuth'
 import { loeschePersonenspuren } from '../lib/person'
+import { agenturAusEingabe, agenturSpalten, agenturVerbund } from '../lib/agentur'
 
 const router = Router()
 
@@ -44,12 +45,16 @@ router.delete('/characters/:id', async (req, res) => {
   res.json({ data: { ok: true }, error: null })
 })
 
+// Eine Besetzung mit Figur und Agentur (lib/agentur.ts)
+const MIT_FIGUR = `
+    SELECT c.*, ${agenturSpalten('c')}, ch.name as character_name
+    FROM "cast" c
+    LEFT JOIN characters ch ON c.character_id = ch.id
+    ${agenturVerbund('c')}`
+
 // GET /api/projects/:projectId/cast
 router.get('/projects/:projectId/cast', async (req, res) => {
-  const cast = await db.all(`
-    SELECT c.*, ch.name as character_name
-    FROM cast c
-    LEFT JOIN characters ch ON c.character_id = ch.id
+  const cast = await db.all(`${MIT_FIGUR}
     WHERE c.project_id = ?
     ORDER BY ch.sort_order ASC, c.actor_name ASC
   `, [req.params.projectId])
@@ -58,31 +63,34 @@ router.get('/projects/:projectId/cast', async (req, res) => {
 
 // POST /api/projects/:projectId/cast
 router.post('/projects/:projectId/cast', async (req, res) => {
-  const { character_id = null, actor_name = '', email = '', phone = '', agent = '', agent_email = '', agency = '', fee_per_day = 0, contract_type = 'Tagesgage', availability_notes = '', notes = '' } = req.body
+  const { character_id = null, actor_name = '', email = '', phone = '', agent = '', agent_email = '', fee_per_day = 0, contract_type = 'Tagesgage', availability_notes = '', notes = '' } = req.body
   // Die Besetzungsliste holt den Figurennamen per JOIN - eine Figur aus einem
   // fremden Projekt stünde sonst mit Namen in dieser Besetzung.
   if (character_id) {
     const figur = await db.get('SELECT id FROM characters WHERE id = ? AND project_id = ?', [character_id, req.params.projectId])
     if (!figur) return res.status(404).json({ data: null, error: 'Figur nicht gefunden' })
   }
+  const agentur = await agenturAusEingabe(req.params.projectId, req.body)
+  if (!agentur) return res.status(404).json({ data: null, error: 'Agentur nicht gefunden' })
   const result = await db.run(`
-    INSERT INTO cast (project_id, character_id, actor_name, email, phone, agent, agent_email, agency, fee_per_day, contract_type, availability_notes, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [req.params.projectId, character_id, actor_name, email, phone, agent, agent_email, agency, fee_per_day, contract_type, availability_notes, notes])
+    INSERT INTO cast (project_id, character_id, actor_name, email, phone, agent, agent_email, agency, agency_id, fee_per_day, contract_type, availability_notes, notes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `, [req.params.projectId, character_id, actor_name, email, phone, agent, agent_email, agentur.agency, agentur.agency_id, fee_per_day, contract_type, availability_notes, notes])
 
   // Die Rolle hat Drehtage: Der Darsteller kommt in deren Dispos (lib/dispo.ts)
   if (character_id) await besetzungNachziehen(db, { rolle: Number(character_id) })
-  const row = await db.get('SELECT c.*, ch.name as character_name FROM cast c LEFT JOIN characters ch ON c.character_id = ch.id WHERE c.id = ?', [result.id])
+  const row = await db.get(`${MIT_FIGUR} WHERE c.id = ?`, [result.id])
   res.status(201).json({ data: row, error: null })
 })
 
 // PUT /api/cast/:id
 router.put('/cast/:id', async (req, res) => {
   // Wie bei der Figur: vorher 200 ohne Daten.
-  if (!(await db.get('SELECT id FROM "cast" WHERE id = ?', [req.params.id]))) {
-    return res.status(404).json({ data: null, error: 'Darsteller nicht gefunden' })
-  }
-  const { character_id, actor_name, email, phone, agent, agent_email, agency, fee_per_day, contract_type, availability_notes, notes } = req.body
+  const vorher = await db.get('SELECT project_id, agency, agency_id FROM "cast" WHERE id = ?', [req.params.id]) as any
+  if (!vorher) return res.status(404).json({ data: null, error: 'Darsteller nicht gefunden' })
+  const agentur = await agenturAusEingabe(vorher.project_id, req.body, vorher)
+  if (!agentur) return res.status(404).json({ data: null, error: 'Agentur nicht gefunden' })
+  const { character_id, actor_name, email, phone, agent, agent_email, fee_per_day, contract_type, availability_notes, notes } = req.body
   // Haltetage und Drop (DOOD, seit 13.11.2026). Nicht geschickt heißt: bleibt,
   // wie es ist - eine ältere Seite oder ein Regie-Konto (die Haltegage kommt
   // dort durch den Gagenschutz als null an) löscht beim Speichern nichts.
@@ -111,17 +119,17 @@ router.put('/cast/:id', async (req, res) => {
     if (!figur) return res.status(404).json({ data: null, error: 'Figur nicht gefunden' })
   }
   await db.run(`
-    UPDATE cast SET character_id=?, actor_name=?, email=?, phone=?, agent=?, agent_email=?, agency=?, fee_per_day=COALESCE(?, fee_per_day), contract_type=?, availability_notes=?, notes=?,
+    UPDATE cast SET character_id=?, actor_name=?, email=?, phone=?, agent=?, agent_email=?, agency=?, agency_id=?, fee_per_day=COALESCE(?, fee_per_day), contract_type=?, availability_notes=?, notes=?,
       hold_allowed=COALESCE(?, hold_allowed), hold_fee_per_day=COALESCE(?, hold_fee_per_day),
       drop_allowed=COALESCE(?, drop_allowed), drop_min_days=COALESCE(?, drop_min_days)
     WHERE id=?
-  `, [character_id, actor_name, email, phone, agent, agent_email, agency, fee_per_day, contract_type, availability_notes, notes,
+  `, [character_id, actor_name, email, phone, agent, agent_email, agentur.agency, agentur.agency_id, fee_per_day, contract_type, availability_notes, notes,
       typeof hold_allowed === 'boolean' ? hold_allowed : null, hold_fee_per_day ?? null,
       typeof drop_allowed === 'boolean' ? drop_allowed : null, drop_min_days ?? null, req.params.id])
   // Haltetage ausgeschaltet: Drop hat ohne sie keinen Sinn und bleibt nicht stehen
   if (hold_allowed === false) await db.run('UPDATE "cast" SET drop_allowed = false WHERE id = ?', [req.params.id])
   if (character_id) await besetzungNachziehen(db, { rolle: Number(character_id) })
-  const row = await db.get('SELECT c.*, ch.name as character_name FROM cast c LEFT JOIN characters ch ON c.character_id = ch.id WHERE c.id = ?', [req.params.id])
+  const row = await db.get(`${MIT_FIGUR} WHERE c.id = ?`, [req.params.id])
   res.json({ data: row, error: null })
 })
 
@@ -155,9 +163,9 @@ router.post('/projects/:projectId/cast/massenaktion', async (req, res) => {
     logAudit(projectId, user, 'gelöscht', 'Besetzung', undefined, undefined, { anzahl: ids.length })
     return res.json({ data: { geloescht: ids.length, papierkorb }, error: null })
   }
-  const agentur = String(wert ?? '').trim()
-  if (agentur.length > 200) return res.status(400).json({ data: null, error: 'Eine Agentur hat einen Namen bis 200 Zeichen' })
-  await db.run('UPDATE "cast" SET agency = ? WHERE id = ANY(?::int[])', [agentur, ids])
+  if (String(wert ?? '').trim().length > 200) return res.status(400).json({ data: null, error: 'Eine Agentur hat einen Namen bis 200 Zeichen' })
+  const agentur = (await agenturAusEingabe(projectId, { agency: wert ?? '' }))!
+  await db.run('UPDATE "cast" SET agency = ?, agency_id = ? WHERE id = ANY(?::int[])', [agentur.agency, agentur.agency_id, ids])
   logAudit(projectId, user, 'geändert', 'Besetzung', undefined, undefined, { aktion, anzahl: ids.length })
   return res.json({ data: { geaendert: ids.length }, error: null })
 })

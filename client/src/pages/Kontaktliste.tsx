@@ -10,6 +10,7 @@ import { Search, Mail, Copy, Check, Users, User, Download, UserRound, MapPin } f
 import { useToast } from '@/components/ui/use-toast'
 import { useT } from '@/lib/useT'
 import { contactsT, uiT } from '@/lib/i18n'
+import { agenturT } from '@/lib/texte/AgenturAuswahl'
 import { useDownload } from '@/lib/useDownload'
 
 type Art = 'crew' | 'cast' | 'extra' | 'location'
@@ -46,9 +47,12 @@ function CopyBtn({ text }: { text: string }) {
   )
 }
 
-function ContactRow({ name, role, dept, email, phone, type }: {
+function ContactRow({ name, role, dept, email, phone, type, agentur }: {
   name: string; role?: string; dept?: string; email?: string; phone?: string; type: Art
+  /** Besetzung und Komparserie: Agentur aus dem Adressbuch der Firma (AP D6) */
+  agentur?: { name: string; kontakt: string; email: string; phone: string }
 }) {
+  const tt = useT()
   return (
     <tr className="border-b border-border/30 hover:bg-muted/20 transition-colors group">
       <td className="py-2.5 px-4">
@@ -59,7 +63,16 @@ function ContactRow({ name, role, dept, email, phone, type }: {
           )}>
             {name?.[0]?.toUpperCase() || '?'}
           </div>
-          <span className="text-sm font-medium">{name || '-'}</span>
+          <div className="min-w-0">
+            <span className="text-sm font-medium">{name || '-'}</span>
+            {agentur && (
+              <p className="text-[11px] text-muted-foreground">
+                {tt(agenturT.agentur)}: {[agentur.name, agentur.kontakt].filter(Boolean).join(', ')}
+                {agentur.email && <> · <a href={`mailto:${agentur.email}`} className="hover:underline">{agentur.email}</a></>}
+                {agentur.phone && <> · <a href={`tel:${agentur.phone}`} className="hover:underline">{agentur.phone}</a></>}
+              </p>
+            )}
+          </div>
         </div>
       </td>
       <td className="py-2.5 px-4 text-sm text-muted-foreground">{role || '-'}</td>
@@ -123,6 +136,9 @@ export function Component() {
   })
 
   const isLoading = crewLoading || castLoading
+  const agenturVon = (p: any) => p.agency
+    ? { name: p.agency, kontakt: p.agency_contact || '', email: p.agency_email || '', phone: p.agency_phone || '' }
+    : undefined
 
   const crewContacts = (crew || []).map((c: any) => ({
     ...c, type: 'crew' as const, role: c.role, dept: c.department,
@@ -131,10 +147,10 @@ export function Component() {
     const char = (characters || []).find((ch: any) => ch.id === c.character_id)
     // Darsteller führen ihren Namen als actor_name, nicht als name
     const figur = char?.name || c.character_name
-    return { ...c, name: c.actor_name || c.name || '', type: 'cast' as const, role: figur ? tt(contactsT.als).replace('{figur}', figur) : tt(contactsT.rolleDarsteller), dept: tt(contactsT.gruppeCast) }
+    return { ...c, name: c.actor_name || c.name || '', type: 'cast' as const, role: figur ? tt(contactsT.als).replace('{figur}', figur) : tt(contactsT.rolleDarsteller), dept: tt(contactsT.gruppeCast), agentur: agenturVon(c) }
   })
   const extraContacts = (extras || []).map((e: any) => ({
-    ...e, type: 'extra' as const, role: e.tariff_group ? `${tt(contactsT.rolleKomparse)} (${e.tariff_group})` : tt(contactsT.rolleKomparse), dept: tt(contactsT.gruppeKomparse),
+    ...e, type: 'extra' as const, role: e.tariff_group ? `${tt(contactsT.rolleKomparse)} (${e.tariff_group})` : tt(contactsT.rolleKomparse), dept: tt(contactsT.gruppeKomparse), agentur: agenturVon(e),
   }))
   const locationContacts = (locations || []).filter((l: any) => l.contact_name).map((l: any) => ({
     name: l.contact_name, email: l.contact_email, phone: l.contact_phone, type: 'location' as const,
@@ -147,7 +163,7 @@ export function Component() {
     ...(filter === 'all' || filter === 'extra' ? extraContacts : []),
     ...(filter === 'all' || filter === 'location' ? locationContacts : []),
   ].filter(c =>
-    !search || [c.name, c.role, c.dept, c.email, c.phone]
+    !search || [c.name, c.role, c.dept, c.email, c.phone, c.agentur?.name, c.agentur?.email]
       .some(v => v?.toLowerCase().includes(search.toLowerCase()))
   )
 
@@ -235,7 +251,7 @@ export function Component() {
                 <tr><td colSpan={5} className="py-16 text-center text-sm text-muted-foreground">{tt(contactsT.noContacts)}</td></tr>
               ) : (
                 allContacts.map((c, i) => (
-                  <ContactRow key={i} name={c.name} role={c.role} dept={c.dept} email={c.email} phone={c.phone} type={c.type} />
+                  <ContactRow key={i} name={c.name} role={c.role} dept={c.dept} email={c.email} phone={c.phone} type={c.type} agentur={c.agentur} />
                 ))
               )}
             </tbody>

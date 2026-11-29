@@ -17,6 +17,7 @@ import { requireAuth } from '../middleware/auth'
 import { getUserProjectRole, ROLE_RANK } from '../middleware/projectAuth'
 import { leseTabelle, feldWert, leseBetragCents, schreibeCsv, cents } from '../lib/tabelle'
 import { ohneGagen } from '../lib/gagenschutz'
+import { agenturAusEingabe } from '../lib/agentur'
 
 const router = Router()
 
@@ -114,6 +115,11 @@ async function verarbeite(
       if (gage !== null) werte[gagenfeld] = gage
     }
 
+    // Heißt die Agentur wie eine im Adressbuch der Firma, ist sie verknüpft (AP D6)
+    const verknuepft: Record<string, any> = werte.agency
+      ? { ...werte, ...(await agenturAusEingabe(projectId, { agency: werte.agency }, null, zugriff)) }
+      : werte
+
     const name = String(werte[NAMENSFELD[art]] ?? '').trim()
     if (!name) {
       befunde.push({ zeile: nummer, name: '', was: 'uebersprungen', grund: 'Keine Spalte mit einem Namen gefunden' })
@@ -137,11 +143,11 @@ async function verarbeite(
       // der Datenbank stehen. Eine unvollständige Liste soll nichts löschen.
       // Nur was in der Datei steht. `werte` enthält keine leeren Felder -
       // eine unvollständige Liste löscht dadurch nichts.
-      const felder = Object.keys(werte).filter((f) => f !== NAMENSFELD[art])
+      const felder = Object.keys(verknuepft).filter((f) => f !== NAMENSFELD[art])
       if (anwenden && vorhanden && felder.length > 0) {
         await zugriff.run(
           `UPDATE ${TABELLE[art]} SET ${felder.map((f) => `${f} = ?`).join(', ')} WHERE id = ?`,
-          [...felder.map((f) => werte[f]), vorhanden.id]
+          [...felder.map((f) => verknuepft[f]), vorhanden.id]
         )
       }
       befunde.push({ zeile: nummer, name, was: 'ergaenzt', werte })
@@ -149,11 +155,11 @@ async function verarbeite(
     }
 
     if (anwenden) {
-      const felder = Object.keys(werte)
+      const felder = Object.keys(verknuepft)
       await zugriff.run(
         `INSERT INTO ${TABELLE[art]} (project_id, ${felder.join(', ')})
          VALUES (?, ${felder.map(() => '?').join(', ')})`,
-        [projectId, ...felder.map((f) => werte[f])]
+        [projectId, ...felder.map((f) => verknuepft[f])]
       )
     }
     befunde.push({ zeile: nummer, name, was: 'neu', werte })

@@ -649,6 +649,9 @@ function Adressen({ firmaId }: { firmaId: number }) {
           schliessen={() => setBearbeite(null)}
           gespeichert={() => {
             qc.invalidateQueries({ queryKey: ['agenturen', firmaId] })
+            // Besetzung und Komparserie tragen den Namen der Agentur (AP D6)
+            qc.invalidateQueries({ queryKey: ['cast'] })
+            qc.invalidateQueries({ queryKey: ['extras'] })
             toast({ title: 'Gespeichert' })
           }}
         />

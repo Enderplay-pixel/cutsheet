@@ -26,6 +26,7 @@ import { castT, uiT } from '@/lib/i18n'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { Switch } from '@/components/ui/switch'
 import { planungT } from '@/lib/texte/Besetzung'
+import { AgenturAuswahl } from '@/components/AgenturAuswahl'
 
 function Avatar({ name, color = 'primary' }: { name: string; color?: string }) {
   return (
@@ -175,8 +176,9 @@ function CastCard({ castMember, characters, daysCount, onDelete, auswahl }: {
     onError: (f: any) => toast({ title: tt(planungT.nichtGespeichert), description: f.message, variant: 'destructive' }),
   })
   const debouncedUpdate = useAutosave((data: any) => mutation.mutateAsync(data), 500).spaeter
-  const update = (key: string, value: any) => {
-    const next = { ...form, [key]: value }
+  const update = (key: string, value: any) => uebernimm({ [key]: value })
+  const uebernimm = (felder: Record<string, any>) => {
+    const next = { ...form, ...felder }
     // Drop hängt an den Haltetagen und an einer Mindestzahl (der Server prüft dasselbe)
     if (!next.hold_allowed || !(Number(next.drop_min_days) > 0)) next.drop_allowed = false
     setForm(next)
@@ -252,7 +254,7 @@ function CastCard({ castMember, characters, daysCount, onDelete, auswahl }: {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs text-muted-foreground">{tt(castT.labelAgency)}</Label>
-              <Input aria-label={tt(castT.labelAgency)} value={form.agency || ''} onChange={e => update('agency', e.target.value)} className="mt-1 h-8 text-xs" />
+              <AgenturAuswahl pid={pid} name={tt(castT.labelAgency)} wert={form} onWahl={uebernimm} className="mt-1 h-8 text-xs" mitKontakt />
             </div>
             {siehtGagen && (
             <div>

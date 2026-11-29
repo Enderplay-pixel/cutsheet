@@ -53,6 +53,8 @@ export const VERTRAGS_PLATZHALTER = [
   { schluessel: 'drehorte', beschreibung: 'Motive der eigenen Drehtage (ohne Dispo: alle Motive)', beispiel: 'Hafen, Café Morgenrot' },
   { schluessel: 'geburtsdatum', beschreibung: 'Geburtsdatum der Person', beispiel: '10.03.2020' },
   { schluessel: 'erziehungsberechtigt', beschreibung: 'Name der erziehungsberechtigten Person', beispiel: 'Anna Müller' },
+  { schluessel: 'agentur', beschreibung: 'Agentur der Person', beispiel: 'Agentur Nord' },
+  { schluessel: 'agentur_kontakt', beschreibung: 'Kontakt der Agentur aus dem Adressbuch der Firma', beispiel: 'Ina Berg, post@agentur-nord.test, 040 1234567' },
   { schluessel: 'datum', beschreibung: 'Heutiges Datum', beispiel: '12.10.2026' },
 ] as const
 

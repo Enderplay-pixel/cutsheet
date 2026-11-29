@@ -165,12 +165,12 @@ export async function anonymisiere(
     crew: ['email', 'phone', 'notes', 'availability_notes'],
     cast: ['email', 'phone', 'notes', 'agency', 'agent', 'agent_email', 'availability_notes',
       'guardian_name', 'guardian_email', 'guardian_phone'],
-    extra: ['email', 'phone', 'notes', 'guardian_name', 'guardian_email'],
+    extra: ['email', 'phone', 'notes', 'agency', 'guardian_name', 'guardian_email'],
   }
   const aufNull: Record<Personenart, string[]> = {
     crew: ['birthdate', 'contact_id'],
-    cast: ['birthdate', 'contact_id', 'photo_url'],
-    extra: ['birthdate'],
+    cast: ['birthdate', 'contact_id', 'photo_url', 'agency_id'],
+    extra: ['birthdate', 'agency_id'],
   }
   const spalten = new Set(((await db.all(
     'SELECT column_name FROM information_schema.columns WHERE table_name = ?',

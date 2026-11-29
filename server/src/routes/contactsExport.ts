@@ -3,6 +3,7 @@ import { db } from '../db'
 import { requireAuth } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
 import { schreibeCsv } from '../lib/tabelle'
+import { agenturSpalten, agenturVerbund } from '../lib/agentur'
 
 const router = Router()
 
@@ -12,6 +13,10 @@ interface Contact {
   group: string
   email: string
   phone: string
+  // Agentur aus dem Adressbuch der Firma (AP D6), nur Besetzung und Komparserie
+  agency: string
+  agency_email: string
+  agency_phone: string
 }
 
 async function collectContacts(projectId: string | number): Promise<Contact[]> {
@@ -20,8 +25,8 @@ async function collectContacts(projectId: string | number): Promise<Contact[]> {
     [projectId]
   ) as any[]
   const cast = await db.all(
-    `SELECT c.actor_name as name, ch.name as role, c.email, c.phone FROM "cast" c
-     LEFT JOIN characters ch ON c.character_id = ch.id WHERE c.project_id = ? ORDER BY c.actor_name`,
+    `SELECT c.actor_name as name, ch.name as role, c.email, c.phone, ${agenturSpalten('c')} FROM "cast" c
+     LEFT JOIN characters ch ON c.character_id = ch.id ${agenturVerbund('c')} WHERE c.project_id = ? ORDER BY c.actor_name`,
     [projectId]
   ) as any[]
   const locations = await db.all(
@@ -31,15 +36,16 @@ async function collectContacts(projectId: string | number): Promise<Contact[]> {
   // Komparsen gehören dazu (Fund 179): vorher fehlten sie, und Motiv-Kontakte
   // kamen ohne ihre E-Mail, obwohl die Spalte gepflegt wird
   const extras = await db.all(
-    'SELECT name, tariff_group, email, phone FROM extras WHERE project_id = ? ORDER BY name',
+    `SELECT e.name, e.tariff_group, e.email, e.phone, ${agenturSpalten('e')} FROM extras e ${agenturVerbund('e')} WHERE e.project_id = ? ORDER BY e.name`,
     [projectId]
   ) as any[]
 
+  const agentur = (z: any) => ({ agency: z.agency || '', agency_email: z.agency_email || '', agency_phone: z.agency_phone || '' })
   return [
-    ...crew.map(c => ({ name: c.name || '', role: c.role || '', group: 'Stab', email: c.email || '', phone: c.phone || '' })),
-    ...cast.map(c => ({ name: c.name || '', role: c.role ? `Rolle: ${c.role}` : 'Cast', group: 'Besetzung', email: c.email || '', phone: c.phone || '' })),
-    ...extras.map(e => ({ name: e.name || '', role: e.tariff_group ? `Komparse (${e.tariff_group})` : 'Komparse', group: 'Komparserie', email: e.email || '', phone: e.phone || '' })),
-    ...locations.map(l => ({ name: l.name || '', role: `Motiv-Kontakt: ${l.role || ''}`, group: 'Motive', email: l.email || '', phone: l.phone || '' })),
+    ...crew.map(c => ({ name: c.name || '', role: c.role || '', group: 'Stab', email: c.email || '', phone: c.phone || '', ...agentur({}) })),
+    ...cast.map(c => ({ name: c.name || '', role: c.role ? `Rolle: ${c.role}` : 'Cast', group: 'Besetzung', email: c.email || '', phone: c.phone || '', ...agentur(c) })),
+    ...extras.map(e => ({ name: e.name || '', role: e.tariff_group ? `Komparse (${e.tariff_group})` : 'Komparse', group: 'Komparserie', email: e.email || '', phone: e.phone || '', ...agentur(e) })),
+    ...locations.map(l => ({ name: l.name || '', role: `Motiv-Kontakt: ${l.role || ''}`, group: 'Motive', email: l.email || '', phone: l.phone || '', ...agentur({}) })),
   ].filter(c => c.name)
 }
 
@@ -63,6 +69,7 @@ router.get('/projects/:projectId/kontakte/export.vcf', requireAuth, requireMembe
       `ORG:${esc(project?.title || 'CutSheet')};${esc(c.group)}`,
       c.phone ? `TEL;TYPE=CELL:${c.phone}` : '',
       c.email ? `EMAIL;TYPE=INTERNET:${c.email}` : '',
+      c.agency ? `NOTE:${esc(['Agentur: ' + c.agency, c.agency_email, c.agency_phone].filter(Boolean).join(', '))}` : '',
       'END:VCARD',
     ].filter(Boolean).join('\r\n')
   }).join('\r\n')
@@ -77,8 +84,8 @@ router.get('/projects/:projectId/kontakte/export.csv', requireAuth, requireMembe
   const contacts = await collectContacts(req.params.projectId)
   // schreibeCsv setzt vor =, +, @ … ein Hochkomma: Vorher stand ein Name wie
   // =HYPERLINK(…) unverändert in der Datei, Excel hätte ihn ausgeführt
-  const csv = schreibeCsv(['Name', 'Funktion', 'Gruppe', 'E-Mail', 'Telefon'],
-    contacts.map(c => [c.name, c.role, c.group, c.email, c.phone]))
+  const csv = schreibeCsv(['Name', 'Funktion', 'Gruppe', 'E-Mail', 'Telefon', 'Agentur', 'Agentur-E-Mail', 'Agentur-Telefon'],
+    contacts.map(c => [c.name, c.role, c.group, c.email, c.phone, c.agency, c.agency_email, c.agency_phone]))
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8')
   res.setHeader('Content-Disposition', 'attachment; filename="cutsheet-kontakte.csv"')

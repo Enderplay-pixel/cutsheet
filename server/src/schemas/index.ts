@@ -16,6 +16,9 @@ export const ProjectSchema = z.object({
   // 'film' = klassische Produktion, 'creator' = Content-/YouTube-Kanal.
   // Wird sonst aus dem Format abgeleitet.
   project_kind: z.enum(['film', 'creator']).optional(),
+  // Die im Anlegen-Dialog gewählte Firma. Fehlte bis zum 29.11.2026 hier: Die
+  // Prüfung strich sie, und das Projekt entstand ohne Firma.
+  company_id: z.number().int().positive().nullish(),
 })
 
 export const RegisterSchema = z.object({

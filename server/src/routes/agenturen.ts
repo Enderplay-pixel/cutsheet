@@ -26,6 +26,7 @@ import { bereinigeWebadresse } from '../lib/webadresse'
 import { euro } from '../lib/rechnung'
 import { heuteISO } from '../lib/datum'
 import { ohneGagen } from '../lib/gagenschutz'
+import { agenturUmbenannt } from '../lib/agentur'
 
 const router = Router()
 
@@ -97,6 +98,7 @@ router.put('/companies/:companyId/agenturen/:id', requireAuth, erfordereFirma(),
     [...werte, Number(req.params.id), Number(req.params.companyId)]
   )
   if (zeile.changes === 0) return res.status(404).json({ data: null, error: 'Agentur nicht gefunden' })
+  if ('name' in req.body) await agenturUmbenannt(Number(req.params.companyId), Number(req.params.id), String(req.body.name).trim())
   return res.json({ data: { gespeichert: true }, error: null })
 })
 

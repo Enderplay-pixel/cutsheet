@@ -31,6 +31,7 @@ import {
 import { heuteISO } from '../lib/datum'
 import { drehtageBesetzung, drehtageStab } from '../lib/drehtage'
 import { ladeDood } from '../lib/dood'
+import { personAngaben } from '../lib/person'
 
 const router = Router()
 
@@ -230,6 +231,7 @@ async function werteFuer(projectId: number, art: string, personId: number) {
   const haltetage = art === 'cast'
     ? (await ladeDood(db, projectId)).cast.find((c) => c.id === personId)?.total_hold_days ?? 0
     : 0
+  const agentur = (await personAngaben(art, personId))?.agentur
   const gageCents = Number(person.fee_per_day ?? 0)
   const anzahl = tage.length
   const zeitraum = anzahl === 0
@@ -252,6 +254,8 @@ async function werteFuer(projectId: number, art: string, personId: number) {
       gage: gageCents > 0 ? euroText(gageCents) : '',
       gage_gesamt: gageCents > 0 && anzahl > 0 ? euroText(gageCents * anzahl) : '',
       haltetage: String(haltetage),
+      agentur: agentur?.name ?? '',
+      agentur_kontakt: agentur ? [agentur.kontakt, agentur.email, agentur.telefon].filter(Boolean).join(', ') : '',
       drehorte: motive.map((m) => m.name).filter(Boolean).join(', '),
       geburtsdatum: person.birthdate ? datumText(person.birthdate) : '',
       erziehungsberechtigt: String(person.guardian_name || ''),

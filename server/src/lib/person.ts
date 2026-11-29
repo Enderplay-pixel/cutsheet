@@ -1,4 +1,5 @@
 import { db } from '../db'
+import { agenturSpalten, agenturVerbund } from './agentur'
 
 /** Wer in einer Dispo stehen kann: Stab, Besetzung, Komparserie. */
 export type Personenart = 'crew' | 'cast' | 'extra'
@@ -17,7 +18,8 @@ export function istPersonenart(wert: unknown): wert is Personenart {
   return wert === 'crew' || wert === 'cast' || wert === 'extra'
 }
 
-export type Personangaben = { name: string; rolle: string; email: string; telefon: string; gruppe?: boolean }
+export type Agenturangaben = { name: string; kontakt: string; email: string; telefon: string }
+export type Personangaben = { name: string; rolle: string; email: string; telefon: string; gruppe?: boolean; agentur?: Agenturangaben }
 
 /**
  * Name, Funktion und Kontakt einer Person aus der Dispo - eine Stelle für
@@ -30,16 +32,22 @@ export type Personangaben = { name: string; rolle: string; email: string; telefo
 export async function personAngaben(art: string, personId: number | string): Promise<Personangaben | null> {
   const sql =
     art === 'cast'
-      ? `SELECT c.actor_name AS name, ch.name AS rolle, c.email, c.phone AS telefon
-           FROM "cast" c LEFT JOIN characters ch ON c.character_id = ch.id WHERE c.id = ?`
+      ? `SELECT c.actor_name AS name, ch.name AS rolle, c.email, c.phone AS telefon, ${agenturSpalten('c')}
+           FROM "cast" c LEFT JOIN characters ch ON c.character_id = ch.id ${agenturVerbund('c')} WHERE c.id = ?`
       : art === 'crew'
         ? 'SELECT name, role AS rolle, email, phone AS telefon FROM crew WHERE id = ?'
         : art === 'extra'
-          ? 'SELECT name, tariff_group AS rolle, email, phone AS telefon, is_group AS gruppe FROM extras WHERE id = ?'
+          ? `SELECT e.name, e.tariff_group AS rolle, e.email, e.phone AS telefon, e.is_group AS gruppe, ${agenturSpalten('e')}
+               FROM extras e ${agenturVerbund('e')} WHERE e.id = ?`
           : null
   if (!sql) return null
   const p = (await db.get(sql, [personId])) as any
-  return p ? { name: p.name || '', rolle: p.rolle || '', email: p.email || '', telefon: p.telefon || '', ...(p.gruppe === true ? { gruppe: true } : {}) } : null
+  if (!p) return null
+  return {
+    name: p.name || '', rolle: p.rolle || '', email: p.email || '', telefon: p.telefon || '',
+    ...(p.gruppe === true ? { gruppe: true } : {}),
+    ...(p.agency ? { agentur: { name: p.agency, kontakt: p.agency_contact || '', email: p.agency_email || '', telefon: p.agency_phone || '' } } : {}),
+  }
 }
 
 /**

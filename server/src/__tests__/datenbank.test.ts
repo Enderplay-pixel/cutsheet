@@ -2814,8 +2814,8 @@ describe('Kontakt-Export', () => {
     const antwort = await fetch(`${basis}/api/projects/${projektId}/kontakte/export.csv`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })
     expect(antwort.status).toBe(200)
     const zeilen = (await antwort.text()).split('\r\n')
-    expect(zeilen).toContain("'=1+1;Licht;Stab;;")
-    expect(zeilen).toContain('Kim Komparse;Komparse (Standard);Komparserie;;0151 1')
+    expect(zeilen).toContain("'=1+1;Licht;Stab;;;;;")
+    expect(zeilen).toContain('Kim Komparse;Komparse (Standard);Komparserie;;0151 1;;;')
     expect(zeilen.find(z => z.startsWith('Hanna Hafen'))).toContain('hanna@beispiel.de')
   })
 })
@@ -5015,6 +5015,61 @@ describe('Massenaktionen (AP D3)', () => {
     expect((await db.all('SELECT department FROM crew WHERE id = ANY(?::int[])', [[a, b]])).map((z: any) => z.department)).toEqual(['Licht', 'Licht'])
     const k = (await db.run("INSERT INTO extras (project_id, name) VALUES (?, 'Fischer')", [p])).id
     expect((await sende(`/api/projects/${p}/extras/massenaktion`, { ids: [k], aktion: 'drehtag', wert: tag.id })).daten).toEqual({ dazu: 1, schon: 0 })
+  })
+})
+
+describe('Verknüpfungen statt Freitext (AP D6)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  it('Ein Projekt entsteht in der gewählten Firma, nicht in einer fremden', async () => {
+    const firma = (await sende('/api/companies', { name: 'D6 Anlegen' })).daten
+    const p = (await sende('/api/projects', { title: 'Mit Firma', company_id: firma.id })).daten
+    expect(p.company_id).toBe(firma.id)
+    expect((await sende('/api/projects', { title: 'Ohne Firma' })).daten.company_id).toBeNull()
+    expect((await hole('/api/projects', tokenFremd, { method: 'POST', body: JSON.stringify({ title: 'Fremd', company_id: firma.id }) })).status).toBe(403)
+  })
+
+  it('Agentur aus dem Adressbuch: umbenannt zieht sie in Besetzung, Komparserie, Kontaktliste und Vertrag mit', async () => {
+    const firma = (await sende('/api/companies', { name: 'D6 Film' })).daten
+    const andere = (await sende('/api/companies', { name: 'D6 Andere' })).daten
+    const p = (await db.run('INSERT INTO projects (title, owner_id, company_id) VALUES (?, ?, ?)', ['Agentur D6', nutzerId, firma.id])).id
+    const agentur = (await sende(`/api/companies/${firma.id}/agenturen`, { name: 'Agentur Nord', contact_name: 'Ina Berg', email: 'post@nord.test', phone: '040 1' })).daten
+    const fremd = (await sende(`/api/companies/${andere.id}/agenturen`, { name: 'Agentur Fremd', email: 'geheim@fremd.test' })).daten
+
+    const d = (await sende(`/api/projects/${p}/cast`, { actor_name: 'Johanna', agency_id: agentur.id })).daten
+    expect(d).toMatchObject({ agency: 'Agentur Nord', agency_id: agentur.id, agency_email: 'post@nord.test', agency_phone: '040 1', agency_contact: 'Ina Berg' })
+    // Eine Agentur einer anderen Firma gibt es hier nicht
+    expect((await sende(`/api/cast/${d.id}`, { ...d, agency_id: fremd.id }, 'PUT')).status).toBe(404)
+    expect((await sende(`/api/projects/${p}/extras`, { name: 'Kim', agency_id: fremd.id })).status).toBe(400)
+    // Nur Text, gleich geschrieben: verknüpft. Sonst Text.
+    const k = (await sende(`/api/projects/${p}/extras`, { name: 'Kim', agency: ' agentur nord ' })).daten
+    expect(k).toMatchObject({ agency: 'Agentur Nord', agency_id: agentur.id })
+    const t = (await sende(`/api/projects/${p}/extras`, { name: 'Tom', agency: 'Komparsen Süd' })).daten
+    expect(t).toMatchObject({ agency: 'Komparsen Süd', agency_id: null, agency_email: null })
+    const mehrere = (await sende(`/api/projects/${p}/extras/mehrere`, { namen: ['A', 'B'], agency_id: agentur.id })).daten
+    expect(mehrere.map((e: any) => e.agency_id)).toEqual([agentur.id, agentur.id])
+
+    // Umbenennen im Adressbuch
+    await sende(`/api/companies/${firma.id}/agenturen/${agentur.id}`, { name: 'Agentur Küste', phone: '040 2' }, 'PUT')
+    expect((await hole(`/api/projects/${p}/cast`, tokenInhaber)).daten[0]).toMatchObject({ agency: 'Agentur Küste', agency_phone: '040 2' })
+    expect((await db.get('SELECT agency FROM extras WHERE id = ?', [k.id])).agency).toBe('Agentur Küste')
+    const csv = await (await fetch(`${basis}/api/projects/${p}/kontakte/export.csv`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })).text()
+    expect(csv).toContain('Johanna;Cast;Besetzung;;;Agentur Küste;post@nord.test;')
+    const vertrag = (await sende(`/api/projects/${p}/vertraege`, { person_type: 'cast', person_id: d.id, body: 'Agentur: {{agentur}} ({{agentur_kontakt}})', title: 'V' })).daten
+    expect(JSON.stringify(vertrag)).toContain('Agentur: Agentur Küste (Ina Berg, post@nord.test, 040 2)')
+
+    // Alte Seite schickt die ganze Zeile ohne agency_id: gleicher Text behält, neuer Text löst die Verknüpfung
+    const { agency_id: _weg, ...ohneId } = (await hole(`/api/projects/${p}/cast`, tokenInhaber)).daten[0]
+    expect((await sende(`/api/cast/${d.id}`, ohneId, 'PUT')).daten.agency_id).toBe(agentur.id)
+    expect((await sende(`/api/cast/${d.id}`, { ...ohneId, agency: 'Frei notiert' }, 'PUT')).daten).toMatchObject({ agency: 'Frei notiert', agency_id: null, agency_email: null })
+    // Massenaktion mit dem Namen aus dem Adressbuch verknüpft wieder
+    await sende(`/api/projects/${p}/cast/massenaktion`, { ids: [d.id], aktion: 'agency', wert: 'Agentur Küste' })
+    expect((await db.get('SELECT agency_id FROM "cast" WHERE id = ?', [d.id])).agency_id).toBe(agentur.id)
+
+    // Wechselt das Projekt die Firma, bleibt der Name, die Kontaktdaten nicht
+    await db.run('UPDATE projects SET company_id = ? WHERE id = ?', [andere.id, p])
+    expect((await hole(`/api/projects/${p}/cast`, tokenInhaber)).daten[0]).toMatchObject({ agency: 'Agentur Küste', agency_email: null })
   })
 })
 

@@ -15,6 +15,7 @@ import { cn, formatCurrency, betragInCent } from '@/lib/utils'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useT } from '@/lib/useT'
+import { AgenturAuswahl, type Agenturwert } from '@/components/AgenturAuswahl'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { komparsenT as k } from '@/lib/texte/Komparsen'
 
@@ -46,6 +47,8 @@ interface Extra {
   /** Cent; null für Rollen ohne Gagenrecht (server/src/lib/gagenschutz.ts) */
   fee_per_day: number | null
   agency: string
+  /** Agentur aus dem Adressbuch der Firma (AP D6) */
+  agency_id?: number | null
   minors_included: boolean
   abrufe: Array<{ tag: number; anzahl: number }>
 }
@@ -54,7 +57,7 @@ type Drehtag = { id: number; day_number: number; date: string }
 
 const EMPTY_EXTRA = {
   name: '', phone: '', email: '', tariff_group: 'Standard', notes: '', drehtage: [] as number[],
-  is_group: false, headcount: 1, fee_per_day: 0 as number | null, agency: '', minors_included: false, abrufe: [] as Array<{ tag: number; anzahl: number }>,
+  is_group: false, headcount: 1, fee_per_day: 0 as number | null, agency: '', agency_id: undefined as number | null | undefined, minors_included: false, abrufe: [] as Array<{ tag: number; anzahl: number }>,
 }
 
 function tagText(tag: Drehtag, tt: ReturnType<typeof useT>) {
@@ -237,7 +240,7 @@ function ExtraFormRow({
           {tarife.map(t => <option key={t} value={t} />)}
         </datalist>
       </td>
-      <td className={colClass}><Input className={inputClass} aria-label={tt(k.agentur)} value={form.agency} onChange={e => set('agency', e.target.value)} /></td>
+      <td className={colClass}><AgenturAuswahl pid={pid} name={tt(k.agentur)} wert={form} onWahl={w => setForm(f => ({ ...f, ...w }))} className={inputClass} mitKontakt /></td>
       {siehtGagen && (
         <td className={colClass}>
           <Input className={cn(inputClass, 'w-24 text-right')} inputMode="decimal" aria-label={tt(k.satz)} placeholder="0,00" value={satzText} onChange={e => setSatzText(e.target.value)} />
@@ -314,10 +317,10 @@ export function Component() {
   const [einfuegen, setEinfuegen] = useState(false)
   const [namenText, setNamenText] = useState('')
   const [namenArt, setNamenArt] = useState('Standard')
-  const [namenAgentur, setNamenAgentur] = useState('')
+  const [namenAgentur, setNamenAgentur] = useState<Agenturwert>({ agency: '' })
   const namen = namenText.split('\n').map(n => n.trim()).filter(Boolean)
   const mehrere = useMutation({
-    mutationFn: () => api.extras.mehrere(pid, { namen, tariff_group: namenArt, agency: namenAgentur }),
+    mutationFn: () => api.extras.mehrere(pid, { namen, tariff_group: namenArt, ...namenAgentur }),
     onSuccess: (neu) => {
       queryClient.invalidateQueries({ queryKey: ['extras', pid] })
       toast({ title: tt(k.namenAngelegt).replace('{n}', String(neu.length)) })
@@ -408,9 +411,9 @@ export function Component() {
               <Input value={namenArt} onChange={e => setNamenArt(e.target.value)} className="h-8 w-40 text-sm" list="tarife-mehrere" />
               <datalist id="tarife-mehrere">{tarife.map(t => <option key={t} value={t} />)}</datalist>
             </label>
-            <label className="text-[11px] text-muted-foreground space-y-1"><span className="block">{tt(k.agentur)}</span>
-              <Input value={namenAgentur} onChange={e => setNamenAgentur(e.target.value)} className="h-8 w-48 text-sm" />
-            </label>
+            <div className="text-[11px] text-muted-foreground space-y-1"><span className="block">{tt(k.agentur)}</span>
+              <AgenturAuswahl pid={pid} name={tt(k.agentur)} wert={namenAgentur} onWahl={setNamenAgentur} className="h-8 w-48 text-sm" />
+            </div>
             <Button size="sm" disabled={namen.length === 0 || mehrere.isPending} onClick={() => mehrere.mutate()}>
               {tt(k.namenAnlegen).replace('{n}', String(namen.length))}
             </Button>
