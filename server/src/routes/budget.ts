@@ -16,6 +16,7 @@ import { schreibeCsv, cents } from '../lib/tabelle'
 import { dateiname } from '../lib/dateiname'
 import { datumAus, istRaster, type Raster } from '../lib/cashflow'
 import { ladeCashflow, drehzeit } from '../lib/cashflowProjekt'
+import { reisetage } from '../lib/reisetage'
 
 const router = Router()
 
@@ -637,7 +638,7 @@ router.post('/budget-versions/:id/kosten-uebernehmen', async (req, res) => {
     `SELECT lr.id, lr.location_id, lr.owner_name, lr.fee_cents
        FROM location_releases lr JOIN locations l ON l.id = lr.location_id WHERE l.project_id = ?`, [pid]) as any[]
   const reisenRoh = await db.all('SELECT * FROM trips WHERE project_id = ?', [pid]) as any[]
-  const reiseTage = await db.all('SELECT d.* FROM trip_days d JOIN trips t ON t.id = d.trip_id WHERE t.project_id = ? ORDER BY d.day_date', [pid]) as any[]
+  const reiseTage = await reisetage(db, pid)
   const reisen = reisenRoh.map((r) => ({
     id: Number(r.id), person_name: r.person_name, purpose: r.purpose,
     gesamt_cent: rechneReise(

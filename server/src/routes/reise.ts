@@ -13,6 +13,7 @@ import { db } from '../db'
 import { requireAuth } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
 import { schreibeCsv, cents } from '../lib/tabelle'
+import { reisetage } from '../lib/reisetage'
 import {
   rechneReise, tagesarten, fahrtkosten, tagessatz,
   PAUSCHALE_8H_CENTS, PAUSCHALE_24H_CENTS, PAUSCHALE_ANREISE_CENTS,
@@ -168,9 +169,7 @@ async function ladeReise(projectId: number, id: number) {
     [id, projectId]
   )) as any
   if (!kopf) return null
-  const tage = (await db.all(
-    'SELECT * FROM trip_days WHERE trip_id = ? ORDER BY day_date ASC', [id]
-  )) as any[]
+  const tage = await reisetage(db, projectId, id)
 
   const abrechnung = rechneReise(
     tage.map((t) => ({
@@ -207,11 +206,7 @@ router.get('/projects/:projectId/reisen', requireAuth, requireMember, async (req
   }
 
   // Alle Tage auf einmal - nicht eine Abfrage je Reise.
-  const alleTage = (await db.all(
-    `SELECT d.* FROM trip_days d JOIN trips t ON d.trip_id = t.id
-      WHERE t.project_id = ? ORDER BY d.day_date ASC`,
-    [projectId]
-  )) as any[]
+  const alleTage = await reisetage(db, projectId)
   const jeReise = new Map<number, any[]>()
   for (const t of alleTage) {
     const liste = jeReise.get(t.trip_id)
@@ -281,11 +276,7 @@ router.get('/projects/:projectId/reisen/export.csv', requireAuth, requireMember,
   const reisen = (await db.all(
     'SELECT * FROM trips WHERE project_id = ? ORDER BY from_date ASC', [projectId]
   )) as any[]
-  const alleTage = (await db.all(
-    `SELECT d.* FROM trip_days d JOIN trips t ON d.trip_id = t.id
-      WHERE t.project_id = ?`,
-    [projectId]
-  )) as any[]
+  const alleTage = await reisetage(db, projectId)
   const jeReise = new Map<number, any[]>()
   for (const t of alleTage) {
     const liste = jeReise.get(t.trip_id)
@@ -460,6 +451,8 @@ router.put('/projects/:projectId/reisen/:id/tage/:tagId', requireAuth, requireMe
   for (const [feld, spalte] of [['breakfast', 'breakfast'], ['lunch', 'lunch'], ['dinner', 'dinner']]) {
     if (feld in req.body) { felder.push(`${spalte} = ?`); werte.push(req.body[feld] === true) }
   }
+  // Von Hand geändert: Die Dispo redet dann nicht mehr hinein (lib/reisetage.ts)
+  if ('lunch' in req.body) felder.push('lunch_manual = true')
   if ('minutes_away' in req.body) {
     felder.push('minutes_away = ?')
     werte.push(Math.max(0, Math.round(Number(req.body.minutes_away) || 0)))

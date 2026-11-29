@@ -90,6 +90,8 @@ function Reisen({ pid }: { pid: number }) {
   const { data, isLoading } = useQuery({
     queryKey: ['reisen', pid],
     queryFn: () => api.reisen.liste(pid),
+    // Die Beträge hängen auch an der Dispo ("Mittag gestellt", AP D6)
+    staleTime: 0,
   })
 
   const liste: any[] = data?.reisen ?? []
@@ -387,6 +389,7 @@ function ReiseDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
   const { data: reise } = useQuery({
     queryKey: ['reise', pid, id],
     queryFn: () => api.reisen.lesen(pid, id),
+    staleTime: 0,
   })
 
   const neuLaden = () => {
@@ -481,6 +484,11 @@ function ReiseDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
                     </Button>
                   ))}
                 </div>
+                {t.lunch_from_dispo && (
+                  <span className="text-[11px] text-muted-foreground" title="Die Person steht an dem Tag auf einer Dispo mit Mittagszeit">
+                    Mittag aus der Dispo
+                  </span>
+                )}
                 <span className="text-xs text-muted-foreground ml-auto tabular-nums">
                   {euro(zeile?.pauschaleCents ?? 0)}
                   {(zeile?.kuerzungCents ?? 0) > 0 && ` − ${euro(zeile.kuerzungCents)}`}

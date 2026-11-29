@@ -193,6 +193,8 @@ beforeAll(async () => {
   const { default: fahrdispoRouter } = await import('../routes/fahrdispo')
   const { default: fahrzeugRouter } = await import('../routes/vehicles')
   app.use('/api', optionalAuth, fahrdispoRouter, fahrzeugRouter)
+  const { default: reiseRouter } = await import('../routes/reise')
+  app.use('/api', optionalAuth, reiseRouter)
   // Units und Stab je Unit (AP C2)
   const { default: unitsRouter } = await import('../routes/units')
   const { default: stabRouter } = await import('../routes/crew')
@@ -5047,6 +5049,50 @@ describe('Verknüpfungen statt Freitext (AP D6)', () => {
     // Ohne die Person auch kein Fahrer
     await db.run('DELETE FROM crew WHERE id = ?', [lars])
     expect((await hole(`/api/projects/${p}/vehicles`, tokenInhaber)).daten[0]).toMatchObject({ driver_crew_id: null, driver_name: '', driver_phone: '' })
+  })
+
+  it('Mittag gestellt aus der Dispo: gekürzt in Reise, CSV und Kalkulation, von Hand geändert bleibt', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Mittag D6', nutzerId])).id
+    const person = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Mia', 'Ton')", [p])).id
+    const andere = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Olaf', 'Licht')", [p])).id
+    const tag = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-03-02')", [p])).id
+    const dispo = (await db.run('INSERT INTO call_sheets (shoot_day_id, lunch_call) VALUES (?, 0)', [tag])).id
+    await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time) VALUES (?, 'crew', ?, 480)", [dispo, person])
+    const anlegen = async (id: number, name: string) => (await sende(`/api/projects/${p}/reisen`, { person_type: 'crew', person_id: id, person_name: name, from_date: '2027-03-01', to_date: '2027-03-03' })).daten
+    const reise = await anlegen(person, 'Mia')
+    const ohne = await anlegen(andere, 'Olaf')
+    const mittag = (r: any) => r.tage.map((t: any) => [t.lunch, t.lunch_from_dispo])
+    expect(mittag(reise)).toEqual([[false, false], [false, false], [false, false]])
+    const voll = reise.abrechnung.verpflegungCents
+
+    // Die Dispo bekommt ein Mittagessen: gilt ohne weiteres Zutun, nur für ihre Leute
+    await db.run('UPDATE call_sheets SET lunch_call = 780 WHERE id = ?', [dispo])
+    const jetzt = (await hole(`/api/projects/${p}/reisen/${reise.id}`, tokenInhaber)).daten
+    expect(mittag(jetzt)).toEqual([[false, false], [true, true], [false, false]])
+    expect(voll - jetzt.abrechnung.verpflegungCents).toBe(1120)
+    expect(mittag((await hole(`/api/projects/${p}/reisen/${ohne.id}`, tokenInhaber)).daten)[1]).toEqual([false, false])
+    const liste = (await hole(`/api/projects/${p}/reisen`, tokenInhaber)).daten.reisen
+    expect(liste.find((r: any) => r.id === reise.id).verpflegung_cents).toBe(jetzt.abrechnung.verpflegungCents)
+
+    const csv = await (await fetch(`${basis}/api/projects/${p}/reisen/export.csv`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })).text()
+    expect(csv.split('\r\n').find(z => z.startsWith('Mia'))).toContain(`;${(jetzt.abrechnung.verpflegungCents / 100).toFixed(2).replace('.', ',')};`)
+    const k = (await sende(`/api/projects/${p}/budget-versions`, { name: 'K' })).daten
+    await sende(`/api/budget-versions/${k.id}/kosten-uebernehmen`, {})
+    const zeilen = (await hole(`/api/budget-versions/${k.id}/lines`, tokenInhaber)).daten as any[]
+    expect(zeilen.filter((z) => JSON.stringify(z).includes('Mia') && z.total_cents === jetzt.abrechnung.gesamtCents)).toHaveLength(1)
+
+    // Ausgefallener Tag: kein Essen
+    await db.run("UPDATE shoot_days SET status = 'Ausgefallen' WHERE id = ?", [tag])
+    expect(mittag((await hole(`/api/projects/${p}/reisen/${reise.id}`, tokenInhaber)).daten)[1]).toEqual([false, false])
+    await db.run("UPDATE shoot_days SET status = 'Geplant' WHERE id = ?", [tag])
+
+    // Von Hand geändert bleibt geändert
+    const geaendert = (await sende(`/api/projects/${p}/reisen/${reise.id}/tage/${jetzt.tage[1].id}`, { lunch: false }, 'PUT')).daten
+    expect(mittag(geaendert)[1]).toEqual([false, false])
+    expect(geaendert.abrechnung.verpflegungCents).toBe(voll)
+    // Ein anderes Feld rührt das Mittagessen nicht an
+    await sende(`/api/projects/${p}/reisen/${ohne.id}/tage/${(await hole(`/api/projects/${p}/reisen/${ohne.id}`, tokenInhaber)).daten.tage[0].id}`, { dinner: true }, 'PUT')
+    expect((await db.get('SELECT COUNT(*) AS n FROM trip_days d JOIN trips t ON t.id = d.trip_id WHERE t.id = ? AND d.lunch_manual', [ohne.id])).n).toBe(0)
   })
 
   it('Agentur aus dem Adressbuch: umbenannt zieht sie in Besetzung, Komparserie, Kontaktliste und Vertrag mit', async () => {

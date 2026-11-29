@@ -2194,6 +2194,11 @@ export async function initDatabase() {
     )
   `)
   await db.exec(`CREATE INDEX IF NOT EXISTS trip_days_reise_idx ON trip_days (trip_id, day_date)`)
+  // "Mittag gestellt" kommt aus der Dispo, bis es von Hand geändert ist (AP
+  // D6, lib/reisetage.ts). Tage von vor dem 29.11.2026 gelten als von Hand
+  // gesetzt: Eine schon abgerechnete Reise ändert ihren Betrag nicht.
+  await db.exec(`ALTER TABLE trip_days ADD COLUMN IF NOT EXISTS lunch_manual BOOLEAN NOT NULL DEFAULT true`)
+  await db.exec(`ALTER TABLE trip_days ALTER COLUMN lunch_manual SET DEFAULT false`)
 
   // ── Agenturen ─────────────────────────────────────────────────────────────
   // Auf Firmenebene, nicht je Projekt: Eine Agentur bleibt dieselbe, auch wenn
