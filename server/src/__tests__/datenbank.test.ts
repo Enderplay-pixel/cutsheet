@@ -3392,6 +3392,39 @@ describe('DOOD nach Branchenregel und Haltetage (AP A1)', () => {
     expect(r.cast[0]).toMatchObject({ total_work_days: 2, total_worked_days: 4, total_travel_days: 1, total_rehearsal_days: 1 })
   })
 
+  it('andere Elemente aus dem Breakdown: Drehtage über den Drehplan, ohne Geld, nur eigenes Projekt', async () => {
+    const { projekt, ids } = await woche('DOOD Elemente', 5, [1, 3], { fee_per_day: 60000, hold_allowed: true, hold_fee_per_day: 30000 })
+    const fremd = await woche('DOOD fremd', 1, [0], {})
+    const szene = async (tag: number) => (await db.get('SELECT scene_id FROM shoot_day_scenes WHERE shoot_day_id = ?', [tag])).scene_id
+    const [s2, s4, sFremd] = [await szene(ids[1]), await szene(ids[3]), await szene(fremd.ids[0])]
+    const ungeplant = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '9', 'WATT')", [projekt])).id
+    const entfallen = (await db.run("INSERT INTO scenes (project_id, scene_number, title, omitted) VALUES (?, '10', 'WATT', true)", [projekt])).id
+    await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id, sort_order) VALUES (?, ?, 1)', [ids[0], entfallen])
+    for (const [sz, item, category] of [
+      [s2, 'VW Bus', 'Fahrzeuge'], [s4, 'vw bus', 'Fahrzeuge'], [s4, 'Schäferhund', 'Tiere'], [ungeplant, 'Möwe', 'Tiere'],
+      [entfallen, 'Traktor', 'Fahrzeuge'], [sFremd, 'Fremder Wagen', 'Fahrzeuge'],
+    ]) await db.run('INSERT INTO scene_inventory (scene_id, item, category) VALUES (?, ?, ?)', [sz, item, category])
+
+    const bericht = async () => (await hole(`/api/projects/${projekt}/dood-report`, tokenInhaber)).daten
+    let r = await bericht()
+    const zeilen = () => r.elemente.map((e: any) => [e.category, e.item, e.days.map((d: any) => d.code).join(), e.total_work_days])
+    expect(zeilen()).toEqual([
+      ['Fahrzeuge', 'VW Bus', ',SW,,WF,', 2],
+      ['Tiere', 'Schäferhund', ',,,SWF,', 1],
+      ['Tiere', 'Möwe', ',,,,', 0],
+    ])
+    expect(JSON.stringify(r.elemente)).not.toMatch(/cost|fee|Fremder/)
+
+    // Ein Sperrtag ist für niemanden ein Drehtag - auch nicht für den Bus
+    await db.run("UPDATE shoot_days SET status = 'Sperrtag' WHERE id = ?", [ids[3]])
+    r = await bericht()
+    expect(zeilen()).toEqual([
+      ['Fahrzeuge', 'VW Bus', ',SWF,,,', 1],
+      ['Tiere', 'Schäferhund', ',,,,', 0],
+      ['Tiere', 'Möwe', ',,,,', 0],
+    ])
+  })
+
   it('Termine nehmen nur Darsteller aus dem eigenen Projekt', async () => {
     const eigen = await woche('Eigen', 1, [0], {})
     const fremd = await woche('Fremd', 1, [0], {})

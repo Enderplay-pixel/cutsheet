@@ -8,6 +8,8 @@
  *
  * `berechneDood` ist rein und wird mit Tabellen getestet (dood.test.ts).
  * `ladeDood` holt die Daten und ruft es für jede Person der Besetzung.
+ * `elementeDood` rechnet dieselbe Tabelle für den Breakdown der Szenen
+ * (Fahrzeuge, Tiere, Requisite …; zweite Stufe, 29.11.2026).
  */
 import { drehtageBesetzung, KEIN_DREHTAG } from './drehtage'
 import { effektiveUnit } from './units'
@@ -114,6 +116,30 @@ export function berechneDood(tage: DoodTag[], einsatz: DoodEinsatz, regeln: Dood
   }
 }
 
+/** Ein Eintrag im Breakdown einer Szene und ein Drehtag dieser Szene; `null`, wenn sie nicht geplant ist. */
+export type ElementEintrag = { category: string; item: string; drehtagId: number | null }
+
+/**
+ * Eine Zeile je Kategorie und Namen (ohne Groß- und Kleinschreibung), in der
+ * Reihenfolge der Einträge. Ohne Haltetage und ohne Drop: Ein Fahrzeug hat
+ * keine Haltegage, und ob es zwischen zwei Drehtagen stehen bleibt, weiß das
+ * Programm nicht.
+ */
+export function elementeDood(eintraege: ElementEintrag[], tage: DoodTag[]) {
+  const zeilen = new Map<string, { category: string; item: string; arbeit: Set<number> }>()
+  for (const e of eintraege) {
+    const item = e.item.trim()
+    if (!item) continue
+    const schluessel = JSON.stringify([e.category, item.toLocaleLowerCase('de-DE')])
+    if (!zeilen.has(schluessel)) zeilen.set(schluessel, { category: e.category, item, arbeit: new Set() })
+    if (e.drehtagId !== null) zeilen.get(schluessel)!.arbeit.add(e.drehtagId)
+  }
+  return [...zeilen.values()].map(({ category, item, arbeit }) => {
+    const r = berechneDood(tage, { arbeit, reise: new Set(), probe: new Set(), anprobe: new Set() }, { haltetage: false, drop: false, dropMinTage: 0 })
+    return { category, item, codes: r.codes, total_work_days: r.summen.drehtage }
+  })
+}
+
 // ─── Laden ───────────────────────────────────────────────────────────────────
 
 type Lesen = { all: (sql: string, werte?: any[]) => Promise<any[]> }
@@ -146,6 +172,14 @@ export type DoodZeile = {
   total_cost_cents: number
 }
 
+/** Eine Zeile aus dem Breakdown: ein Fahrzeug, ein Tier, eine Requisite. Ohne Geld. */
+export type DoodElement = {
+  category: string
+  item: string
+  days: Array<{ code: string; frei: boolean }>
+  total_work_days: number
+}
+
 const tagNach = (datum: string) => {
   const d = new Date(`${datum}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + 1)
@@ -161,14 +195,15 @@ function zeitraum(von: string, bis: string): string[] {
 }
 
 /**
- * Den Bericht für alle Darsteller eines Projekts laden.
+ * Den Bericht für alle Darsteller und alle Einträge im Breakdown eines
+ * Projekts laden.
  *
  * Spalten sind die Kalendertage vom ersten bis zum letzten Drehtag - erweitert
  * um Reise-, Probe- und Anprobetage davor oder danach. Drehtage ohne Datum
  * stehen am Ende, nach Nummer.
  */
-export async function ladeDood(z: Lesen, projectId: number): Promise<{ spalten: DoodSpalte[]; cast: DoodZeile[] }> {
-  const [besetzung, drehtage, arbeitJePerson, reisen, termine] = await Promise.all([
+export async function ladeDood(z: Lesen, projectId: number): Promise<{ spalten: DoodSpalte[]; cast: DoodZeile[]; elemente: DoodElement[] }> {
+  const [besetzung, drehtage, arbeitJePerson, reisen, termine, breakdown] = await Promise.all([
     z.all(
       `SELECT c.id, c.actor_name, c.fee_per_day, c.hold_allowed, c.hold_fee_per_day, c.drop_allowed, c.drop_min_days,
               ch.name AS character_name
@@ -194,6 +229,14 @@ export async function ladeDood(z: Lesen, projectId: number): Promise<{ spalten: 
          FROM event_people ep JOIN project_events e ON e.id = ep.event_id
         WHERE e.project_id = ? AND ep.person_type = 'cast' AND e.type IN ('Probe', 'Kostümprobe')`,
       [projectId]),
+    // Breakdown der Szenen mit ihren Drehtagen; entfallene Szenen zählen nicht
+    z.all(
+      `SELECT si.category, si.item, sds.shoot_day_id
+         FROM scene_inventory si
+         JOIN scenes s ON s.id = si.scene_id
+         LEFT JOIN shoot_day_scenes sds ON sds.scene_id = s.id
+        WHERE s.project_id = ? AND NOT s.omitted
+        ORDER BY s.sort_order ASC, s.id ASC, si.id ASC`, [projectId]),
   ])
 
   const einsatz = new Map<number, DoodEinsatz>()
@@ -268,5 +311,10 @@ export async function ladeDood(z: Lesen, projectId: number): Promise<{ spalten: 
     }
   })
 
-  return { spalten, cast }
+  const elemente = elementeDood(
+    breakdown.map(b => ({ category: String(b.category), item: String(b.item), drehtagId: b.shoot_day_id == null ? null : Number(b.shoot_day_id) })),
+    tage,
+  ).map(({ codes, ...e }): DoodElement => ({ ...e, days: codes.map((code, i) => ({ code, frei: spalten[i].frei })) }))
+
+  return { spalten, cast, elemente }
 }

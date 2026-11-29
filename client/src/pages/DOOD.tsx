@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Download, Users, AlertCircle, Info } from 'lucide-react'
+import { Download, Users, Package, AlertCircle, Info } from 'lucide-react'
 import { useT, useGebietsschema } from '@/lib/useT'
-import type { Lang } from '@/lib/i18n'
+import { scenesT, type Lang } from '@/lib/i18n'
 import { doodT as T } from '@/lib/texte/DOOD'
 import { csvHerunterladen, betragCsv } from '@/lib/csv'
 import { parseISO } from 'date-fns'
@@ -39,10 +42,22 @@ interface Zeile {
   total_cost_cents: number | null
 }
 
+/** Ein Eintrag im Breakdown der Szenen: Fahrzeug, Tier, Requisite … */
+interface Element {
+  category: string
+  item: string
+  days: Array<{ code: string; frei: boolean }>
+  total_work_days: number
+}
+
 interface Bericht {
   spalten: Spalte[]
   cast: Zeile[]
+  elemente: Element[]
 }
+
+/** Wert des Wählers für die Besetzung; die anderen sind die Kategorien des Breakdowns. */
+const BESETZUNG = ''
 
 // ─── Kürzel ──────────────────────────────────────────────────────────────────
 //
@@ -66,6 +81,14 @@ const KUERZEL: Record<string, Stil> = {
   R:   { label: T.probe,              farbe: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
   FT:  { label: T.anprobe,            farbe: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
 }
+
+/** Ohne Halt, Drop und Reise bleiben für ein Element diese vier. */
+const KUERZEL_ELEMENT = ['SW', 'W', 'WF', 'SWF']
+
+const kategorieName = (k: string, tt: Tt) => (scenesT.inventar[k] ? tt(scenesT.inventar[k]) : k)
+
+/** Alle Kategorien des Breakdowns, dahinter was die Daten sonst noch tragen. */
+const kategorien = (elemente: Element[]) => [...new Set([...Object.keys(scenesT.inventar), ...elemente.map(e => e.category)])]
 
 function zelle(code: string, frei: boolean) {
   const stil = KUERZEL[code]
@@ -103,11 +126,20 @@ function euro(cents: number | null, gebietsschema: string) {
   return ((cents ?? 0) / 100).toLocaleString(gebietsschema, { style: 'currency', currency: 'EUR' })
 }
 
-function csv(bericht: Bericht, pid: number, tt: Tt, gebietsschema: string, mitKosten: boolean) {
+function csv(bericht: Bericht, pid: number, tt: Tt, gebietsschema: string, mitKosten: boolean, art: string) {
   const spalten = bericht.spalten.map(s => {
     const k = kopf(s, tt, gebietsschema)
     return [k.tag, k.wochentag, k.datum].filter(Boolean).join(' ')
   })
+  if (art !== BESETZUNG) {
+    const name = kategorieName(art, tt)
+    csvHerunterladen(
+      tt(T.dateinameElement).replace('{n}', String(pid)).replace('{art}', name.toLocaleLowerCase(gebietsschema)),
+      [name, ...spalten, tt(T.arbeitstage)],
+      bericht.elemente.filter(e => e.category === art).map(e => [e.item, ...e.days.map(d => d.code), String(e.total_work_days)]),
+    )
+    return
+  }
   const header = [tt(T.name), tt(T.figur), ...spalten, tt(T.arbeitstage), tt(T.gearbeitet), tt(T.haltetage), tt(T.reisetage), ...(mitKosten ? [tt(T.kosten)] : [])]
   const zeilen = bericht.cast.map(c => [
     c.actor_name || tt(T.nichtBesetzt),
@@ -140,9 +172,13 @@ export function Component() {
   const tt = useT()
   const gebietsschema = useGebietsschema()
   const { siehtGagen } = useSchreibrecht()
+  const [art, setArt] = useState(BESETZUNG)
 
   const { data: bericht, isLoading, isError } = useQuery<Bericht>({
     queryKey: ['dood-report', pid],
+    // Drehplan, Breakdown, Reise und Termine speisen den Bericht - wer von dort
+    // kommt, sieht sonst bis zu 30 Sekunden lang den alten Stand
+    refetchOnMount: 'always',
     queryFn: async () => {
       const token = localStorage.getItem('token')
       const res = await fetch(`/api/projects/${pid}/dood-report`, { headers: { Authorization: `Bearer ${token}` } })
@@ -181,9 +217,17 @@ export function Component() {
 
   const spalten = bericht.spalten ?? []
   const cast = bericht.cast ?? []
+  const elemente = bericht.elemente ?? []
   const drehtage = spalten.filter(s => s.day_number != null && !s.frei).length
   const summe = (f: (c: Zeile) => number) => cast.reduce((s, c) => s + f(c), 0)
-  const kuerzel = Object.entries(KUERZEL)
+  const istBesetzung = art === BESETZUNG
+  const kuerzel = Object.entries(KUERZEL).filter(([k]) => istBesetzung || KUERZEL_ELEMENT.includes(k))
+  const kopfSpalte = istBesetzung ? tt(T.darsteller) : kategorieName(art, tt)
+  const gewaehlt = elemente.filter(e => e.category === art)
+  // Dieselbe Tabelle für beide Arten; ein Element hat keine Figur und keine Kosten
+  const zeilen = istBesetzung
+    ? cast.map(c => ({ schluessel: String(c.id), name: c.actor_name || tt(T.nichtBesetzt), unter: c.character_name, days: c.days }))
+    : gewaehlt.map(e => ({ schluessel: e.item, name: e.item, unter: '', days: e.days }))
 
   return (
     <div className="p-4 sm:p-7 max-w-6xl mx-auto animate-fade-up">
@@ -196,20 +240,34 @@ export function Component() {
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <div className="flex items-center gap-5">
               <div className="text-right">
-                <div className="text-[2.25rem] font-bold tabular-nums tracking-tight leading-none">{cast.length}</div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground/40 mt-1">{tt(T.darsteller)}</div>
+                <div className="text-[2.25rem] font-bold tabular-nums tracking-tight leading-none">{zeilen.length}</div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground/40 mt-1">{istBesetzung ? tt(T.darsteller) : tt(T.imBreakdown)}</div>
               </div>
               <div className="text-right">
                 <div className="text-[2.25rem] font-bold tabular-nums tracking-tight leading-none">{drehtage}</div>
                 <div className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground/40 mt-1">{tt(T.drehtage)}</div>
               </div>
             </div>
-            <Button variant="outline" size="sm" onClick={() => csv(bericht, pid, tt, gebietsschema, siehtGagen)} className="ml-4">
+            <Button variant="outline" size="sm" onClick={() => csv(bericht, pid, tt, gebietsschema, siehtGagen, art)} className="ml-4">
               <Download className="mr-1.5 h-3.5 w-3.5" />
               {tt(T.csvExportieren)}
             </Button>
           </div>
         </div>
+      </div>
+
+      <div data-einfuehrung="wovon" className="mb-6 flex flex-wrap items-center gap-3">
+        <Label htmlFor="dood-art">{tt(T.wovon)}</Label>
+        {/* Radix verlangt einen nicht leeren Wert je Eintrag */}
+        <Select value={istBesetzung ? 'besetzung' : `k:${art}`} onValueChange={w => setArt(w === 'besetzung' ? BESETZUNG : w.slice(2))}>
+          <SelectTrigger id="dood-art" className="w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="besetzung">{tt(T.besetzung)} ({cast.length})</SelectItem>
+            {kategorien(elemente).map(k => (
+              <SelectItem key={k} value={`k:${k}`}>{kategorieName(k, tt)} ({elemente.filter(e => e.category === k).length})</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div data-einfuehrung="legende" className="mb-6">
@@ -228,14 +286,14 @@ export function Component() {
         </div>
         <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground/70">
           <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          {tt(T.haltHinweis)}
+          {tt(istBesetzung ? T.haltHinweis : T.elementHinweis)}
         </p>
       </div>
 
-      {cast.length === 0 ? (
-        <div className="rounded-xl border border-border/60 bg-card flex flex-col items-center justify-center py-16">
-          <Users className="w-10 h-10 opacity-20 mb-3" />
-          <p className="text-sm text-muted-foreground/60">{tt(T.keineDarsteller)}</p>
+      {zeilen.length === 0 ? (
+        <div className="rounded-xl border border-border/60 bg-card flex flex-col items-center justify-center py-16 px-5 text-center">
+          {istBesetzung ? <Users className="w-10 h-10 opacity-20 mb-3" /> : <Package className="w-10 h-10 opacity-20 mb-3" />}
+          <p className="text-sm text-muted-foreground/60">{tt(istBesetzung ? T.keineDarsteller : T.keineElemente)}</p>
         </div>
       ) : (
         <div data-einfuehrung="raster" className="rounded-xl border border-border/60 bg-card overflow-x-auto mb-6">
@@ -243,7 +301,7 @@ export function Component() {
             <thead>
               <tr className="border-b border-border/40">
                 <th style={deckend(0.3)} className="sticky left-0 z-10 px-5 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground min-w-[180px] border-r border-border/30">
-                  {tt(T.darsteller)}
+                  {kopfSpalte}
                 </th>
                 {spalten.map((s, i) => {
                   const k = kopf(s, tt, gebietsschema)
@@ -258,13 +316,13 @@ export function Component() {
               </tr>
             </thead>
             <tbody>
-              {cast.map((c, i) => (
-                <tr key={c.id} className={`border-b border-border/30 hover:bg-muted/20 ${i % 2 === 1 ? 'bg-muted/10' : ''}`}>
+              {zeilen.map((z, i) => (
+                <tr key={z.schluessel} className={`border-b border-border/30 hover:bg-muted/20 ${i % 2 === 1 ? 'bg-muted/10' : ''}`}>
                   <td style={deckend(i % 2 === 1 ? 0.1 : 0)} className="sticky left-0 z-10 px-5 py-2 border-r border-border/30">
-                    <div className="text-sm font-medium leading-snug truncate">{c.actor_name || tt(T.nichtBesetzt)}</div>
-                    {c.character_name && <div className="text-[10px] text-muted-foreground/50 truncate">{c.character_name}</div>}
+                    <div className="text-sm font-medium leading-snug truncate">{z.name}</div>
+                    {z.unter && <div className="text-[10px] text-muted-foreground/50 truncate">{z.unter}</div>}
                   </td>
-                  {c.days.map((d, j) => (
+                  {z.days.map((d, j) => (
                     <td key={j} className="p-1 text-center">
                       <div className="h-8 w-full">{zelle(d.code, d.frei)}</div>
                     </td>
@@ -276,7 +334,31 @@ export function Component() {
         </div>
       )}
 
-      {cast.length > 0 && (
+      {!istBesetzung && gewaehlt.length > 0 && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground/40 mb-3">{tt(T.zusammenfassung)}</p>
+          <div className="rounded-xl border border-border/60 bg-card overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-border/40 bg-muted/30 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                  <th className="px-5 py-3 text-left">{kopfSpalte}</th>
+                  <th className="px-4 py-3 text-center">{tt(T.arbeitstage)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gewaehlt.map((e, i) => (
+                  <tr key={e.item} className={`border-b border-border/30 hover:bg-muted/20 ${i % 2 === 1 ? 'bg-muted/10' : ''}`}>
+                    <td className="px-5 py-3 text-sm font-medium">{e.item}</td>
+                    <td className="px-4 py-3 text-center"><Zahl wert={e.total_work_days} farbe={GRUEN_ZAHL} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {istBesetzung && cast.length > 0 && (
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground/40 mb-3">{tt(T.zusammenfassung)}</p>
           <div className="rounded-xl border border-border/60 bg-card overflow-x-auto">

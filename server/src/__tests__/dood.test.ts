@@ -7,7 +7,7 @@
  * F statt WF. Haltetage kosteten nichts und kamen in keiner Kalkulation vor.
  */
 import { describe, it, expect } from 'vitest'
-import { berechneDood, type DoodTag, type DoodRegeln } from '../lib/dood'
+import { berechneDood, elementeDood, type DoodTag, type DoodRegeln } from '../lib/dood'
 
 /** Aufeinanderfolgende Kalendertage ab `start`; `drehtage` nennt je Index die Drehtag-Kennung. */
 function kalender(start: string, anzahl: number, drehtage: Record<number, number>): DoodTag[] {
@@ -147,5 +147,37 @@ describe('berechneDood', () => {
     const tage: DoodTag[] = [{ datum: '2026-11-16', drehtagIds: [1, 2], frei: false }]
     const e = leer(); e.arbeit.add(2)
     expect(berechneDood(tage, e, HALT).codes).toEqual(['SWF'])
+  })
+})
+
+/** Zweite Stufe (AP A1, Nachtrag): derselbe Bericht für Fahrzeuge, Tiere, Requisiten. */
+describe('elementeDood', () => {
+  const eintrag = (category: string, item: string, drehtagId: number | null) => ({ category, item, drehtagId })
+
+  it('dasselbe Fahrzeug in Szenen an Tag 2 und Tag 4: SW, leer, WF', () => {
+    const r = elementeDood([eintrag('Fahrzeuge', 'VW Bus', 2), eintrag('Fahrzeuge', 'VW Bus', 4)], WOCHE)
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ category: 'Fahrzeuge', item: 'VW Bus', total_work_days: 2 })
+    expect(r[0].codes).toEqual(['', 'SW', '', 'WF', ''])
+  })
+
+  it('gleicher Name ohne Groß- und Kleinschreibung und Leerraum ist eine Zeile, in einer anderen Kategorie eine eigene', () => {
+    const r = elementeDood([
+      eintrag('Fahrzeuge', 'Öl-Tanker', 1), eintrag('Fahrzeuge', ' öl-tanker ', 2), eintrag('Requisite', 'Öl-Tanker', 3),
+    ], WOCHE)
+    expect(r.map(z => [z.category, z.item, z.codes.join()])).toEqual([
+      ['Fahrzeuge', 'Öl-Tanker', 'SW,WF,,,'],
+      ['Requisite', 'Öl-Tanker', ',,SWF,,'],
+    ])
+  })
+
+  it('zweimal am selben Tag ist ein Arbeitstag, ohne Drehtag bleibt die Zeile leer, ohne Namen gibt es keine', () => {
+    const r = elementeDood([
+      eintrag('Tiere', 'Hund', 3), eintrag('Tiere', 'Hund', 3), eintrag('Tiere', 'Möwe', null), eintrag('Tiere', '  ', 1),
+    ], WOCHE)
+    expect(r.map(z => [z.item, z.codes.join(), z.total_work_days])).toEqual([
+      ['Hund', ',,SWF,,', 1],
+      ['Möwe', ',,,,', 0],
+    ])
   })
 })

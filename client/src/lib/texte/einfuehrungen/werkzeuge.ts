@@ -13,6 +13,16 @@ export const werkzeuge: Record<string, Schritt[]> = {
       },
     },
     {
+      ziel: 'wovon',
+      titel: { de: 'Fahrzeuge, Tiere, Requisite', en: 'Vehicles, animals, props', fr: 'Véhicules, animaux, accessoires' },
+      text: {
+        de: "Derselbe Bericht für alles, was im Breakdown der Szenen steht. Was gleich heißt, ist eine Zeile; die Tage kommen aus dem Drehplan. Haltetage und Kosten gibt es hier nicht, und eine Szene ohne Drehtag zählt noch nicht.",
+        en: "The same report for everything in the scene breakdown. Entries with the same name share a row; the days come from the shooting schedule. There are no hold days and no costs here, and a scene without a shoot day does not count yet.",
+        fr: "Le même rapport pour tout ce qui figure au dépouillement des scènes. Les entrées du même nom forment une ligne ; les jours viennent du plan de tournage. Pas de jours de réserve ni de coûts ici, et une scène sans jour de tournage ne compte pas encore.",
+      },
+      wirktAuf: ['drehbuch', 'drehplan'],
+    },
+    {
       ziel: 'legende',
       titel: { de: 'Die Kürzel', en: 'The codes', fr: 'Les codes' },
       text: {
