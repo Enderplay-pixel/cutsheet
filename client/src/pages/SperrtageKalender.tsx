@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AlertTriangle, Plus, Trash2, CalendarOff, Users } from 'lucide-react'
+import { AlertTriangle, Plus, Trash2, CalendarDays, CalendarOff, Users } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 
@@ -283,7 +283,19 @@ export function Component() {
                     })}
                     <td className="px-2 py-2">
                       <div className="flex flex-col gap-1">
-                        {darfSchreiben && memberBlackouts.map((b: any) => (
+                        {darfSchreiben && memberBlackouts.map((b: any) => b.event_id ? (
+                          // Aus einem Termin (AP D6): gelöscht wird er dort
+                          <Link
+                            key={b.id}
+                            to={`/projects/${pid}/kalender`}
+                            className="flex items-center gap-1 text-[10px] text-muted-foreground/50 hover:text-foreground transition-colors"
+                            title={`${formatDate(b.start_date)} - ${formatDate(b.end_date)}: ${b.reason} - aus dem Kalender`}
+                            aria-label={`Sperrtag ${formatDate(b.start_date)} - ${formatDate(b.end_date)} kommt aus dem Termin ${b.reason}, zum Kalender`}
+                          >
+                            <span className="w-5 h-5 rounded-md flex items-center justify-center"><CalendarDays className="w-3 h-3" /></span>
+                            <span className="truncate max-w-[56px] tabular-nums">{formatDate(b.start_date)}</span>
+                          </Link>
+                        ) : (
                           <button
                             key={b.id}
                             onClick={() => loeschen(b, name)}
@@ -351,7 +363,11 @@ export function Component() {
                       {b.reason && <span className="ml-2 not-italic">· {b.reason}</span>}
                     </div>
                   </div>
-                  {darfSchreiben && (
+                  {b.event_id ? (
+                    <Link to={`/projects/${pid}/kalender`} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline">
+                      <CalendarDays className="w-3.5 h-3.5" /> aus dem Kalender
+                    </Link>
+                  ) : darfSchreiben && (
                     <button
                       onClick={() => loeschen(b, name)}
                       className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground/30 hover:text-destructive transition-colors active:scale-[0.97]"

@@ -5095,6 +5095,119 @@ describe('Verknüpfungen statt Freitext (AP D6)', () => {
     expect((await db.get('SELECT COUNT(*) AS n FROM trip_days d JOIN trips t ON t.id = d.trip_id WHERE t.id = ? AND d.lunch_manual', [ohne.id])).n).toBe(0)
   })
 
+  /** Projekt mit zwei Darstellerinnen; Mara dreht am 12.05.2027. */
+  const sperrtagProjekt = async (titel: string) => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', [titel, nutzerId])).id
+    const rolle = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])).id
+    const mara = (await db.run("INSERT INTO cast (project_id, character_id, actor_name) VALUES (?, ?, 'Mara Lind')", [p, rolle])).id
+    const ida = (await db.run("INSERT INTO cast (project_id, actor_name) VALUES (?, 'Ida Korn')", [p])).id
+    const szene = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '1', 'Deich')", [p])).id
+    await db.run('INSERT INTO scene_characters (scene_id, character_id) VALUES (?, ?)', [szene, rolle])
+    const tag = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-05-12')", [p])).id
+    await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [tag, szene])
+    return { p, mara, ida, tag }
+  }
+  const sperren = async (p: number) => ((await hole(`/api/projects/${p}/blackout-dates`, tokenInhaber)).daten as any[])
+    .map((b) => [b.cast_id, b.start_date, b.end_date, b.reason])
+  const radar = async (p: number) => ((await hole(`/api/projects/${p}/conflicts`, tokenInhaber)).daten as any[])
+    .filter((k) => k.link === 'sperrtage').map((k) => `${k.message} | ${k.detail}`)
+
+  it('Termin "Sperrtag" mit Personen sperrt sie, geändert zieht der Sperrtag mit, von Hand Angelegtes bleibt', async () => {
+    const { p, mara, ida } = await sperrtagProjekt('Sperrtag D6')
+    await sende(`/api/projects/${p}/cast/${ida}/blackout-dates`, { start_date: '2027-05-20', end_date: '2027-05-21', reason: 'Theater' })
+    const vonHand = [ida, '2027-05-20', '2027-05-21', 'Theater']
+
+    const t = (await sende(`/api/projects/${p}/events`, { title: 'Premiere Köln', start_date: '2027-05-12', type: 'Sperrtag', cast_ids: [mara] })).daten
+    expect(t.cast_ids).toEqual([mara])
+    expect(await sperren(p)).toEqual([[mara, '2027-05-12', '2027-05-12', 'Premiere Köln'], vonHand])
+    expect(await radar(p)).toEqual(['Mara Lind ist am 12.05.2027 gesperrt | Drehtag 1 - Premiere Köln'])
+
+    // Datum, Titel und Personen geändert
+    await sende(`/api/events/${t.id}`, { ...t, title: 'Premiere Wien', start_date: '2027-05-14', end_date: '2027-05-15', cast_ids: [mara, ida] }, 'PUT')
+    expect((await sperren(p)).sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(b[1]))).toEqual([
+      [mara, '2027-05-14', '2027-05-15', 'Premiere Wien'], [ida, '2027-05-14', '2027-05-15', 'Premiere Wien'], vonHand,
+    ])
+    expect(await radar(p)).toEqual([])
+    // Ohne cast_ids bleiben die Personen, das Ende vor dem Beginn heißt: ein Tag
+    await sende(`/api/events/${t.id}`, { title: 'Premiere', start_date: '2027-05-12', end_date: '2027-05-01', type: 'Sperrtag', color: '', notes: '', all_day: true }, 'PUT')
+    expect((await sperren(p)).filter((s) => s[0] === mara)).toEqual([[mara, '2027-05-12', '2027-05-12', 'Premiere']])
+    // Eine Person weniger
+    await sende(`/api/events/${t.id}`, { ...t, title: 'Premiere', cast_ids: [mara] }, 'PUT')
+    expect(await sperren(p)).toEqual([[mara, '2027-05-12', '2027-05-12', 'Premiere'], vonHand])
+    // Anderer Typ: kein Sperrtag mehr; zurück: wieder da
+    await sende(`/api/events/${t.id}`, { ...t, type: 'Meeting', cast_ids: undefined }, 'PUT')
+    expect(await sperren(p)).toEqual([vonHand])
+    await sende(`/api/events/${t.id}`, { ...t, cast_ids: undefined }, 'PUT')
+    expect(await sperren(p)).toEqual([[mara, '2027-05-12', '2027-05-12', 'Premiere Köln'], vonHand])
+
+    // Ohne Personen ein reiner Kalendereintrag, andere Typen sperren niemanden
+    await sende(`/api/projects/${p}/events`, { title: 'Betriebsruhe', start_date: '2027-05-12', type: 'Sperrtag' })
+    await sende(`/api/projects/${p}/events`, { title: 'Leseprobe', start_date: '2027-05-12', type: 'Probe', cast_ids: [ida] })
+    expect(await sperren(p)).toHaveLength(2)
+  })
+
+  it('Sperrtag aus einem Termin: gelöscht wird er im Kalender; Papierkorb bringt ihn mit zurück', async () => {
+    const { inDenPapierkorb, ausDemPapierkorb } = await import('../lib/papierkorb')
+    const { p, mara, ida } = await sperrtagProjekt('Sperrtag D6 b')
+    const hand = (await sende(`/api/projects/${p}/cast/${mara}/blackout-dates`, { start_date: '2027-05-13', end_date: '2027-05-13' })).daten
+    const t = (await sende(`/api/projects/${p}/events`, { title: 'Premiere', start_date: '2027-05-12', type: 'Sperrtag', cast_ids: [mara, ida] })).daten
+    const verknuepft = ((await hole(`/api/projects/${p}/blackout-dates`, tokenInhaber)).daten as any[]).filter((b) => b.event_id === t.id)
+    expect(verknuepft.map((b) => b.cast_id).sort()).toEqual([mara, ida].sort())
+    expect(((await hole(`/api/projects/${p}/cast/${mara}/blackout-dates`, tokenInhaber)).daten as any[]).map((b) => b.reason)).toEqual(['Premiere', ''])
+
+    // Auf der Sperrtage-Seite nicht löschbar, mit Grund
+    const abgelehnt = await hole(`/api/blackout-dates/${verknuepft[0].id}`, tokenInhaber, { method: 'DELETE' })
+    expect(abgelehnt.status).toBe(409)
+    expect(abgelehnt.fehler).toContain('Premiere')
+    expect((await hole(`/api/blackout-dates/${hand.id}`, tokenInhaber, { method: 'DELETE' })).status).toBe(200)
+    await sende(`/api/projects/${p}/cast/${mara}/blackout-dates`, { start_date: '2027-05-13', end_date: '2027-05-13' })
+    const vorher = await sperren(p)
+    expect(vorher).toHaveLength(3)
+
+    // Termin löschen nimmt seine Sperrtage mit, Rückgängig bringt sie wieder
+    const korb = (await inDenPapierkorb('project_events', t.id, { projectId: p }))!
+    await hole(`/api/events/${t.id}`, tokenInhaber, { method: 'DELETE' })
+    expect(await sperren(p)).toEqual([[mara, '2027-05-13', '2027-05-13', '']])
+    expect((await ausDemPapierkorb(korb.id, p)).wiederhergestellt).toBe(true)
+    expect(await sperren(p)).toEqual(vorher)
+    expect(await radar(p)).toEqual(['Mara Lind ist am 12.05.2027 gesperrt | Drehtag 1 - Premiere'])
+
+    // Darstellerin gelöscht: raus aus Termin und Sperrtagen. Zurückgeholt ist
+    // sie wieder dabei, mit dem inzwischen geänderten Datum.
+    const person = (await inDenPapierkorb('cast', mara, { projectId: p }))!
+    expect((await hole(`/api/cast/${mara}`, tokenInhaber, { method: 'DELETE' })).status).toBeLessThan(300)
+    const ohne = ((await hole(`/api/projects/${p}/events`, tokenInhaber)).daten as any[]).find((e) => e.id === t.id)
+    expect(ohne.cast_ids).toEqual([ida])
+    await sende(`/api/events/${t.id}`, { ...ohne, start_date: '2027-05-11' }, 'PUT')
+    expect((await ausDemPapierkorb(person.id, p)).wiederhergestellt).toBe(true)
+    const wieder = ((await hole(`/api/projects/${p}/events`, tokenInhaber)).daten as any[]).find((e) => e.id === t.id)
+    expect([...wieder.cast_ids].sort()).toEqual([mara, ida].sort())
+    expect((await sperren(p)).filter((s) => s[3] === 'Premiere').map((s) => s[1])).toEqual(['2027-05-11', '2027-05-11'])
+  })
+
+  it('Sperrtag-Termin: fremde Darsteller 404 ohne Spur, eine Sicherung zeigt auf die Kopie', async () => {
+    const { importiereInhalt } = await import('../lib/wiederherstellung')
+    const { p, mara } = await sperrtagProjekt('Sperrtag D6 c')
+    const fremd = await sperrtagProjekt('Sperrtag D6 d')
+    expect((await sende(`/api/projects/${p}/events`, { title: 'Fremd', start_date: '2027-05-12', type: 'Sperrtag', cast_ids: [mara, fremd.mara] })).status).toBe(404)
+    expect((await hole(`/api/projects/${p}/events`, tokenInhaber)).daten).toEqual([])
+    expect(await sperren(p)).toEqual([])
+    expect((await hole(`/api/projects/${p}/events`, tokenFremd, { method: 'POST', body: JSON.stringify({ title: 'x', start_date: '2027-05-12', type: 'Sperrtag', cast_ids: [mara] }) })).status).toBe(403)
+
+    const t = (await sende(`/api/projects/${p}/events`, { title: 'Premiere', start_date: '2027-05-12', type: 'Sperrtag', cast_ids: [mara] })).daten
+    const tabellen: Record<string, any[]> = {}
+    for (const name of ['characters', 'cast', 'project_events', 'event_people', 'cast_blackout_dates']) {
+      tabellen[name] = await db.all(`SELECT * FROM ${name} WHERE project_id = ?`, [p])
+    }
+    const ziel = (await db.run("INSERT INTO projects (title, owner_id) VALUES ('Kopie D6', ?)", [nutzerId])).id
+    await importiereInhalt(JSON.parse(JSON.stringify(tabellen)), ziel, nutzerId)
+    const kopie = (await hole(`/api/projects/${ziel}/events`, tokenInhaber)).daten as any[]
+    const maraKopie = (await db.get("SELECT id FROM cast WHERE project_id = ? AND actor_name = 'Mara Lind'", [ziel])).id
+    expect(kopie.map((e) => [e.title, e.cast_ids])).toEqual([['Premiere', [maraKopie]]])
+    expect(kopie[0].id).not.toBe(t.id)
+    expect((await db.all('SELECT event_id, cast_id FROM cast_blackout_dates WHERE project_id = ?', [ziel]))).toEqual([{ event_id: kopie[0].id, cast_id: maraKopie }])
+  })
+
   it('Verpflegungsliste ohne Dispo: Besetzung der Szenen und Stab, vorläufig; mit Dispo wie bisher', async () => {
     const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Catering D6', nutzerId])).id
     const rolle = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])).id
@@ -5150,7 +5263,7 @@ describe('Verknüpfungen statt Freitext (AP D6)', () => {
     expect(d).toMatchObject({ agency: 'Agentur Nord', agency_id: agentur.id, agency_email: 'post@nord.test', agency_phone: '040 1', agency_contact: 'Ina Berg' })
     // Eine Agentur einer anderen Firma gibt es hier nicht
     expect((await sende(`/api/cast/${d.id}`, { ...d, agency_id: fremd.id }, 'PUT')).status).toBe(404)
-    expect((await sende(`/api/projects/${p}/extras`, { name: 'Kim', agency_id: fremd.id })).status).toBe(400)
+    expect((await sende(`/api/projects/${p}/extras`, { name: 'Kim', agency_id: fremd.id })).status).toBe(404)
     // Nur Text, gleich geschrieben: verknüpft. Sonst Text.
     const k = (await sende(`/api/projects/${p}/extras`, { name: 'Kim', agency: ' agentur nord ' })).daten
     expect(k).toMatchObject({ agency: 'Agentur Nord', agency_id: agentur.id })

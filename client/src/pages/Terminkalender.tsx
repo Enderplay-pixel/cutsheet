@@ -18,6 +18,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isSameDay, isSameMonth, parseISO, isToday } from 'date-fns'
 import { ChevronLeft, ChevronRight, Plus, Trash2, Calendar, Download } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { isCreatorProject } from '@/lib/projectKind'
 import { useT, useGebietsschema } from '@/lib/useT'
 import type { Lang } from '@/lib/i18n'
 import { terminkalenderT as T, terminTypT } from '@/lib/texte/Terminkalender'
@@ -36,8 +37,20 @@ const EVENT_TYPES = [
   { value: 'Sonstiges', color: '#6b7280' },
 ]
 
-/** Termine mit Teilnehmern aus der Besetzung: Sie stehen im DOOD (seit 13.11.2026). */
-const MIT_BESETZUNG = new Set(['Probe', 'Kostümprobe'])
+/**
+ * Termine mit Personen aus der Besetzung: Proben stehen in ihrem DOOD (seit
+ * 13.11.2026), ein Sperrtag sperrt sie (AP D6). Nur im Film: Creator-Projekte
+ * haben weder DOOD noch Sperrtage noch Konfliktradar.
+ */
+const MIT_BESETZUNG = new Set(['Probe', 'Kostümprobe', 'Sperrtag'])
+
+function useMitBesetzung(projectId: number) {
+  const { data: projekt } = useQuery<any>({ queryKey: ['project', projectId], queryFn: () => api.projects.get(projectId) })
+  return (typ: string) => MIT_BESETZUNG.has(typ) && !!projekt && !isCreatorProject(projekt)
+}
+
+/** Was ein Termin mit Personen außerhalb des Kalenders ändert. */
+const FOLGEN = ['events', 'dood-report', 'blackout-dates', 'blackout-conflicts', 'conflicts']
 
 /** Beschriftung eines Termintyps; unbekannte Werte erscheinen, wie sie sind. */
 function typLabel(tt: (m: Record<Lang, string>) => string, wert: string): string {
@@ -62,10 +75,11 @@ function AddEventDialog({ open, onClose, projectId, defaultDate }: { open: boole
     notes: '',
     cast_ids: [] as number[],
   })
+  const mitBesetzung = useMitBesetzung(projectId)
   const { data: besetzung = [] } = useQuery<any[]>({
     queryKey: ['cast', projectId],
     queryFn: () => api.cast.list(projectId),
-    enabled: open && MIT_BESETZUNG.has(form.type),
+    enabled: open && mitBesetzung(form.type),
   })
 
   // Der Dialog bleibt eingehängt - der Startwert von useState galt nur beim
@@ -77,11 +91,10 @@ function AddEventDialog({ open, onClose, projectId, defaultDate }: { open: boole
   const mutation = useMutation({
     mutationFn: (data: any) => api.calendar.create(projectId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['events', projectId] })
       toast({ title: tt(T.hinzugefuegt) })
       onClose()
       setForm({ title: '', start_date: '', end_date: '', type: 'Meeting', color: '#6366f1', notes: '', cast_ids: [] })
-      queryClient.invalidateQueries({ queryKey: ['dood-report', projectId] })
+      for (const k of FOLGEN) queryClient.invalidateQueries({ queryKey: [k, projectId] })
     },
     onError: (f: any) => toast({ title: tt(T.fehler), description: f.message, variant: 'destructive' }),
   })
@@ -127,10 +140,10 @@ function AddEventDialog({ open, onClose, projectId, defaultDate }: { open: boole
             <Label className="text-xs">{tt(T.notizen)}</Label>
             <Textarea aria-label={tt(T.notizen)} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className="mt-1 resize-none" />
           </div>
-          {MIT_BESETZUNG.has(form.type) && (
+          {mitBesetzung(form.type) && (
             <fieldset className="border-0 p-0 m-0 min-w-0">
-              <legend className="text-xs font-medium">{tt(T.teilnehmer)}</legend>
-              <p className="text-[11px] text-muted-foreground mb-1.5">{tt(T.teilnehmerHilfe)}</p>
+              <legend className="text-xs font-medium">{tt(form.type === 'Sperrtag' ? T.gesperrt : T.teilnehmer)}</legend>
+              <p className="text-[11px] text-muted-foreground mb-1.5">{tt(form.type === 'Sperrtag' ? T.gesperrtHilfe : T.teilnehmerHilfe)}</p>
               {besetzung.length === 0
                 ? <p className="text-xs text-muted-foreground">{tt(T.keineBesetzung)}</p>
                 : <div className="max-h-40 overflow-y-auto space-y-1 rounded-md border border-border/50 p-2">
@@ -147,7 +160,7 @@ function AddEventDialog({ open, onClose, projectId, defaultDate }: { open: boole
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{tt(T.abbrechen)}</Button>
-          <Button onClick={() => form.title && form.start_date && mutation.mutate({ ...form, cast_ids: MIT_BESETZUNG.has(form.type) ? form.cast_ids : [] })} disabled={!form.title || !form.start_date || mutation.isPending}>
+          <Button onClick={() => form.title && form.start_date && mutation.mutate({ ...form, cast_ids: mitBesetzung(form.type) ? form.cast_ids : [] })} disabled={!form.title || !form.start_date || mutation.isPending}>
             {tt(T.hinzufuegen)}
           </Button>
         </DialogFooter>
@@ -180,9 +193,23 @@ export function Component() {
     queryFn: () => api.drehplan.listDays(pid),
   })
 
+  const mitBesetzung = useMitBesetzung(pid)
+  const { data: besetzung } = useQuery<any[]>({
+    queryKey: ['cast', pid],
+    queryFn: () => api.cast.list(pid),
+    enabled: !!events?.some((e: any) => e.cast_ids?.length > 0),
+  })
+  /** Wer dabei oder gesperrt ist; bei anderen Arten von Terminen nichts. */
+  const personen = (ev: any): string => {
+    if (!mitBesetzung(ev.type)) return ''
+    const namen = (besetzung ?? []).filter((c: any) => (ev.cast_ids ?? []).includes(c.id)).map((c: any) => c.actor_name)
+    if (namen.length > 0) return tt(ev.type === 'Sperrtag' ? T.gesperrtSind : T.dabei).replace('{namen}', namen.join(', '))
+    return ev.type === 'Sperrtag' && !(ev.cast_ids?.length > 0) ? tt(T.sperrtNiemanden) : ''
+  }
+
   const deleteEvent = useMutation({
     mutationFn: (id: number) => api.calendar.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['events', pid] }),
+    onSuccess: () => { for (const k of FOLGEN) queryClient.invalidateQueries({ queryKey: [k, pid] }) },
   })
 
   // Build calendar grid
@@ -352,6 +379,7 @@ export function Component() {
                       )}
                     </div>
                     <Badge variant="outline" className="text-xs mt-1">{typLabel(tt, ev.type)}</Badge>
+                    {personen(ev) && <p className="text-xs mt-1">{personen(ev)}</p>}
                     {ev.notes && <p className="text-xs text-muted-foreground mt-1">{ev.notes}</p>}
                   </div>
                 )) : (

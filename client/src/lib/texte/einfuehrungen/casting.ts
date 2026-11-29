@@ -38,10 +38,11 @@ export const casting: Record<string, Schritt[]> = {
       reiter: 'darsteller',
       titel: { de: 'Darsteller', en: 'Cast', fr: 'Acteurs' },
       text: {
-        de: 'Je Darsteller die Rolle, Mail, Telefon, Agentur, Tagesgage und Geburtsdatum. Zugeklappt siehst du sofort die Drehtage und die Gage für alle Tage zusammen.',
-        en: 'For each actor the role, email, phone, agency, day rate and date of birth. Collapsed, you see the shoot days and the fee for all days together at once.',
-        fr: "Pour chaque acteur : rôle, e-mail, téléphone, agence, cachet journalier et date de naissance. Replié, tu vois aussitôt les jours de tournage et le cachet total.",
+        de: 'Je Darsteller die Rolle, Mail, Telefon, Agentur, Tagesgage und Geburtsdatum. Die Agentur wählst du aus dem Adressbuch der Firma oder legst sie dort neu an; ihr Name und Kontakt stehen dann auch in Kontaktliste und Vertrag. Ohne Firma ist es ein Textfeld. Zugeklappt siehst du sofort die Drehtage und die Gage für alle Tage zusammen.',
+        en: 'For each actor the role, email, phone, agency, day rate and date of birth. You pick the agency from the company’s address book or add it there; its name and contact then also appear in the contact list and the contract. Without a company it is a text field. Collapsed, you see the shoot days and the fee for all days together at once.',
+        fr: "Pour chaque acteur : rôle, e-mail, téléphone, agence, cachet journalier et date de naissance. L'agence se choisit dans le carnet d'adresses de la société ou s'y ajoute ; son nom et son contact figurent alors aussi dans la liste de contacts et le contrat. Sans société, c'est un champ de texte. Replié, tu vois aussitôt les jours de tournage et le cachet total.",
       },
+      wirktAuf: ['agenturen', 'kontakte', 'vertraege'],
     },
     {
       ziel: 'darsteller|reiter-darsteller',
@@ -101,10 +102,11 @@ export const casting: Record<string, Schritt[]> = {
       ziel: 'kalender',
       titel: { de: 'Die Wochen im Überblick', en: 'The weeks at a glance', fr: "Les semaines d'un coup d'œil" },
       text: {
-        de: 'Je Darsteller eine Zeile, je Woche eine Spalte. Gesperrte Wochen sind markiert; wer mit der Maus darüber fährt, sieht Zeitraum und Grund. Ein Klick löscht einen Sperrtag nach einer Rückfrage.',
-        en: 'One row per actor, one column per week. Blocked weeks are marked; hovering shows the period and reason. A click deletes a blocked day after confirmation.',
-        fr: "Une ligne par acteur, une colonne par semaine. Les semaines bloquées sont marquées ; le survol montre la période et la raison. Un clic supprime un jour bloqué après confirmation.",
+        de: 'Je Darsteller eine Zeile, je Woche eine Spalte. Gesperrte Wochen sind markiert. Ganz rechts stehen die Sperrtage der Person: Mit der Maus darüber siehst du Zeitraum und Grund, ein Klick löscht, "Rückgängig" holt zurück. Ein Sperrtag mit Kalenderzeichen kommt aus einem Termin der Art "Sperrtag" - gelöscht wird er dort.',
+        en: 'One row per actor, one column per week. Blocked weeks are marked. On the far right are the person’s blocked days: hover for period and reason, click to delete, "Undo" brings it back. A blocked day with a calendar icon comes from an appointment of the kind "blocked day" - delete it there.',
+        fr: "Une ligne par acteur, une colonne par semaine. Les semaines bloquées sont marquées. Tout à droite figurent les jours bloqués de la personne : le survol montre la période et la raison, un clic supprime, « Annuler » rétablit. Un jour bloqué avec une icône de calendrier vient d'un rendez-vous de type « jour bloqué » - il se supprime là-bas.",
       },
+      wirktAuf: ['kalender'],
     },
     {
       ziel: 'titel',
@@ -142,9 +144,9 @@ export const casting: Record<string, Schritt[]> = {
       ziel: 'neu',
       titel: { de: 'Einen Komparsen anlegen', en: 'Add an extra', fr: 'Ajouter un figurant' },
       text: {
-        de: 'Eine Person oder eine Gruppe ("Deicharbeiter", 40 Köpfe) - mit Telefon, Mail, Art, Agentur, Tagessatz und Notizen, direkt in einer Tabellenzeile. Eine Gruppe mit Kindern bekommt "mit Minderjährigen"; die Kinder erfasst ihr für den Jugendschutz einzeln.',
-        en: 'A person or a group ("dyke workers", 40 heads) - with phone, email, type, agency, daily rate and notes, right in a table row. A group with children gets "with minors"; for child protection you add the children individually.',
-        fr: 'Une personne ou un groupe (« ouvriers de la digue », 40 personnes) - avec téléphone, e-mail, type, agence, tarif journalier et notes, directement dans une ligne du tableau. Un groupe avec enfants reçoit « avec mineurs » ; pour la protection des mineurs, les enfants s’enregistrent un par un.',
+        de: 'Eine Person oder eine Gruppe ("Deicharbeiter", 40 Köpfe) - mit Telefon, Mail, Art, Agentur aus dem Adressbuch der Firma, Tagessatz und Notizen, direkt in einer Tabellenzeile. Eine Gruppe mit Kindern bekommt "mit Minderjährigen"; die Kinder erfasst ihr für den Jugendschutz einzeln.',
+        en: 'A person or a group ("dyke workers", 40 heads) - with phone, email, type, agency from the company’s address book, daily rate and notes, right in a table row. A group with children gets "with minors"; for child protection you add the children individually.',
+        fr: 'Une personne ou un groupe (« ouvriers de la digue », 40 personnes) - avec téléphone, e-mail, type, agence du carnet d’adresses de la société, tarif journalier et notes, directement dans une ligne du tableau. Un groupe avec enfants reçoit « avec mineurs » ; pour la protection des mineurs, les enfants s’enregistrent un par un.',
       },
     },
     {
@@ -224,9 +226,9 @@ export const casting: Record<string, Schritt[]> = {
       ziel: 'titel',
       titel: { de: 'Alle Nummern an einem Ort', en: 'Every number in one place', fr: 'Tous les numéros au même endroit' },
       text: {
-        de: 'Damit vor dem ersten Drehtag alle Nummern im Telefon sind. Getippt wird hier nichts: Jede Änderung in Stab, Besetzung, Komparserie oder bei einem Motiv steht sofort auch hier.',
-        en: 'So every number is in the phone before the first shoot day. Nothing is typed here: every change in crew, cast, extras or a location shows up here at once.',
-        fr: "Pour avoir tous les numéros dans le téléphone avant le premier jour. Rien n'est saisi ici : chaque modification de l'équipe, des acteurs, de la figuration ou d'un décor apparaît aussitôt ici.",
+        de: 'Damit vor dem ersten Drehtag alle Nummern im Telefon sind. Getippt wird hier nichts: Jede Änderung in Stab, Besetzung, Komparserie, bei einer Agentur oder einem Motiv steht sofort auch hier.',
+        en: 'So every number is in the phone before the first shoot day. Nothing is typed here: every change in crew, cast, extras, an agency or a location shows up here at once.',
+        fr: "Pour avoir tous les numéros dans le téléphone avant le premier jour. Rien n'est saisi ici : chaque modification de l'équipe, des acteurs, de la figuration, d'une agence ou d'un décor apparaît aussitôt ici.",
       },
       wirktAuf: ['stabliste', 'besetzung', 'komparsen', 'motive'],
     },

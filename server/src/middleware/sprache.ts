@@ -50,6 +50,8 @@ const MUSTER: Array<[RegExp, Record<Sprache, string>]> = [
   [/^Validierungsfehler: (.*)$/s, { en: 'Validation error: $1', fr: 'Erreur de validation : $1' }],
   [/^Einchecken geht erst am Drehtag \((.+)\)$/,
     { en: 'Check-in opens on the shoot day ($1)', fr: 'L’enregistrement ouvre le jour du tournage ($1)' }],
+  [/^Dieser Sperrtag kommt aus dem Termin „(.*)"\. Im Kalender löschen\.$/s,
+    { en: 'This blocked day comes from the appointment “$1”. Delete it in the calendar.', fr: 'Ce jour bloqué vient du rendez-vous « $1 ». À supprimer dans le calendrier.' }],
   // Komparserie als Gruppen (AP C1)
   [/^Abgerufen sind (\d+) - eingecheckt werden 0 bis (\d+)$/,
     { en: '$1 are called - check in 0 to $2', fr: '$1 convoqués - enregistrer de 0 à $2' }],

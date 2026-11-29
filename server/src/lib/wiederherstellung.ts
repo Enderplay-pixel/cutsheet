@@ -61,6 +61,10 @@ const FREMDSCHLUESSEL: Record<string, string> = {
   entry_id: 'call_sheet_entries',
   vehicle_id: 'vehicles',
   driver_crew_id: 'crew',
+  // Teilnehmer eines Termins und Sperrtage aus einem Termin (AP D6). Gemessen
+  // am 29.11.2026: Ohne diese Zeile standen die Teilnehmer einer Probe in der
+  // Kopie ohne Termin.
+  event_id: 'project_events',
 }
 
 /**

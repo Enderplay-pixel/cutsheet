@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express'
 import { db } from '../db'
-import { sperrtagKonflikte } from '../lib/sperrtage'
+import { sperrtagKonflikte, SPERRTAGE_SQL } from '../lib/sperrtage'
 import { requireMember } from '../middleware/projectAuth'
 import { istIsoDatum } from '../lib/datum'
 
@@ -10,11 +10,9 @@ router.use('/projects/:projectId', requireMember)
 
 // GET /api/projects/:projectId/cast/:castId/blackout-dates
 router.get('/projects/:projectId/cast/:castId/blackout-dates', async (req: Request, res: Response) => {
-  const dates = await db.all(`
-    SELECT * FROM cast_blackout_dates
-    WHERE project_id = ? AND cast_id = ?
-    ORDER BY start_date ASC
-  `, [req.params.projectId, req.params.castId])
+  const dates = await db.all(
+    `${SPERRTAGE_SQL} WHERE cbd.project_id = ? AND cbd.cast_id = ? ORDER BY cbd.start_date ASC, cbd.id ASC`,
+    [req.params.projectId, req.params.castId])
 
   res.json({ data: dates, error: null })
 })
@@ -23,13 +21,8 @@ router.get('/projects/:projectId/cast/:castId/blackout-dates', async (req: Reque
 router.get('/projects/:projectId/blackout-dates', async (req: Request, res: Response) => {
   // Handle the /conflicts sub-path - Express evaluates routes in order but this GET
   // is registered after the conflicts route, so the conflicts route will match first.
-  const dates = await db.all(`
-    SELECT cbd.*, c.actor_name as cast_name
-    FROM cast_blackout_dates cbd
-    LEFT JOIN "cast" c ON cbd.cast_id = c.id
-    WHERE cbd.project_id = ?
-    ORDER BY cbd.start_date ASC
-  `, [req.params.projectId])
+  const dates = await db.all(
+    `${SPERRTAGE_SQL} WHERE cbd.project_id = ? ORDER BY cbd.start_date ASC, cbd.id ASC`, [req.params.projectId])
 
   res.json({ data: dates, error: null })
 })
@@ -77,6 +70,13 @@ router.post('/projects/:projectId/cast/:castId/blackout-dates', async (req: Requ
 router.delete('/blackout-dates/:id', async (req: Request, res: Response) => {
   const user = (req as any).user
   if (!user) return res.status(401).json({ data: null, error: 'Nicht authentifiziert' })
+
+  // Aus einem Termin (AP D6): Kalender und Sperrtage sagten sonst Verschiedenes
+  const termin = (await db.get(
+    'SELECT e.title FROM cast_blackout_dates cbd JOIN project_events e ON e.id = cbd.event_id WHERE cbd.id = ?', [req.params.id])) as any
+  if (termin) {
+    return res.status(409).json({ data: null, error: `Dieser Sperrtag kommt aus dem Termin „${termin.title}". Im Kalender löschen.` })
+  }
 
   await db.run('DELETE FROM cast_blackout_dates WHERE id = ?', [req.params.id])
   res.json({ data: { ok: true }, error: null })

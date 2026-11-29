@@ -246,8 +246,10 @@ function ReiseAnlegen({ pid, schliessen, angelegt }: {
     staleTime: 0,
   })
   useEffect(() => {
-    if (vorschlag && !vonHand) setWerte((w) => ({ ...w, from_date: vorschlag.von, to_date: vorschlag.bis }))
-  }, [vorschlag, vonHand])
+    // null: kein Arbeitstag - dann nicht den Zeitraum der vorher gewählten Person stehen lassen
+    if (vorschlag === undefined || vonHand) return
+    setWerte((w) => ({ ...w, from_date: vorschlag?.von ?? heute, to_date: vorschlag?.bis ?? heute }))
+  }, [vorschlag, vonHand, heute])
 
   const { data: stab } = useQuery({ queryKey: ['crew', pid], queryFn: () => api.crew.list(pid) })
   const { data: besetzung } = useQuery({ queryKey: ['cast', pid], queryFn: () => api.cast.list(pid) })

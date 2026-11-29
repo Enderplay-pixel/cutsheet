@@ -2089,6 +2089,11 @@ export async function initDatabase() {
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_projekt_idx ON project_files (project_id, kind)`)
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_bezug_idx ON project_files (entity_type, entity_id)`)
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_frist_idx ON project_files (valid_until) WHERE valid_until IS NOT NULL`)
+  // Ein Termin der Art "Sperrtag" mit Personen sperrt sie (AP D6,
+  // lib/sperrtage.ts). Mit dem Termin gehen und kommen seine Sperrtage;
+  // NULL heißt: von Hand angelegt.
+  await db.exec(`ALTER TABLE cast_blackout_dates ADD COLUMN IF NOT EXISTS event_id INTEGER REFERENCES project_events(id) ON DELETE CASCADE`)
+  await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS cast_blackout_dates_termin_idx ON cast_blackout_dates (event_id, cast_id) WHERE event_id IS NOT NULL`)
   // Agentur der Komparsen aus dem Adressbuch der Firma (AP D6); die Besetzung hat die Spalte schon
   await db.exec(`ALTER TABLE extras ADD COLUMN IF NOT EXISTS agency_id INTEGER`)
   // Fahrer eines Fahrzeugs aus dem Stab (AP D6); der Text bleibt für Fremdfahrer

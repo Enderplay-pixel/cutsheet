@@ -542,9 +542,9 @@ export const creator: Record<string, Schritt[]> = {
       reiter: 'darsteller',
       titel: { de: 'Darsteller', en: 'Cast', fr: 'Acteurs' },
       text: {
-        de: "Je Person Mail, Telefon, Agentur, Honorar pro Tag und Geburtsdatum. Die Kontakte stehen auch in der Kontaktliste.",
-        en: "For each person email, phone, agency, fee per day and date of birth. The contacts also appear in the contact list.",
-        fr: "Pour chaque personne : e-mail, téléphone, agence, cachet par jour et date de naissance. Les contacts figurent aussi dans la liste de contacts.",
+        de: "Je Person Mail, Telefon, Agentur aus dem Adressbuch der Firma, Honorar pro Tag und Geburtsdatum. Die Kontakte, auch die der Agentur, stehen in der Kontaktliste.",
+        en: "For each person email, phone, agency from the company’s address book, fee per day and date of birth. The contacts, including the agency’s, appear in the contact list.",
+        fr: "Pour chaque personne : e-mail, téléphone, agence du carnet d'adresses de la société, cachet par jour et date de naissance. Les contacts, y compris ceux de l'agence, figurent dans la liste de contacts.",
       },
       wirktAuf: ['kontakte'],
     },

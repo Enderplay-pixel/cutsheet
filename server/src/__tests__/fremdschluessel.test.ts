@@ -119,6 +119,13 @@ const faelle: Fall[] = [
   ['Szene fremde Figur', 'POST', '/api/scenes/1/characters', { character_id: FREMD }],
   ['Besetzung fremde Figur', 'POST', '/api/projects/1/cast', { character_id: FREMD }],
   ['Besetzung ändern fremde Figur', 'PUT', '/api/cast/1', { character_id: FREMD }],
+  // Agentur aus dem Adressbuch, Fahrer aus dem Stab (AP D6)
+  ['Besetzung fremde Agentur', 'POST', '/api/projects/1/cast', { agency_id: FREMD }],
+  ['Besetzung ändern fremde Agentur', 'PUT', '/api/cast/1', { agency_id: FREMD }],
+  ['Komparse fremde Agentur', 'POST', '/api/projects/1/extras', { name: 'Neu', agency_id: FREMD }],
+  ['Komparse ändern fremde Agentur', 'PUT', '/api/projects/1/extras/1', { agency_id: FREMD }],
+  ['Fahrzeug fremder Fahrer', 'POST', '/api/projects/1/vehicles', { name: 'Bus', driver_crew_id: FREMD }],
+  ['Fahrzeug ändern fremder Fahrer', 'PUT', '/api/projects/1/vehicles/1', { driver_crew_id: FREMD }],
   ['Drehtag fremde Szene', 'POST', '/api/shoot-days/1/scenes', { scene_id: FREMD }],
   ['Verpflegung fremde Person', 'POST', '/api/projects/1/catering-preferences', { person_type: 'crew', person_id: FREMD }],
   ['Arbeitszeit fremde Person', 'POST', '/api/shoot-days/1/timesheets', { person_type: 'cast', person_id: FREMD }],
@@ -189,6 +196,9 @@ const eigene: Fall[] = [
   ['Anschluss eigene Besetzung', 'POST', '/api/projects/1/continuity', { cast_id: 1 }],
   ['Szene eigenes Motiv', 'POST', '/api/projects/1/scenes', { location_id: 1 }],
   ['Besetzung eigene Figur', 'POST', '/api/projects/1/cast', { character_id: 1 }],
+  ['Besetzung eigene Agentur', 'POST', '/api/projects/1/cast', { agency_id: 1 }],
+  ['Komparse eigene Agentur', 'PUT', '/api/projects/1/extras/1', { agency_id: 1 }],
+  ['Fahrzeug eigener Fahrer', 'POST', '/api/projects/1/vehicles', { name: 'Bus', driver_crew_id: 1 }],
   ['Rechnung eigener Kunde', 'POST', '/api/companies/1/invoices', { client_id: 1 }],
   ['Komparse eigen ändern', 'PUT', '/api/projects/1/extras/1', { name: 'Neu' }],
 ]

@@ -13,6 +13,7 @@
  */
 import { db, TxClient } from '../db'
 import { dateiIdAus } from './dateien'
+import { terminSperrtageNachRueckkehr } from './sperrtage'
 
 /** Wie lange ein Eintrag im Papierkorb liegt. */
 export const AUFBEWAHRUNG_TAGE = 30
@@ -306,6 +307,8 @@ export async function ausDemPapierkorb(
         [daten.budget_version_id, daten.budget_version_id]
       )
     }
+    // Platz im Termin der Art "Sperrtag" (AP D6)
+    if (eintrag.table_name === 'cast') await terminSperrtageNachRueckkehr(tx, Number(eintrag.row_id))
     // Ein Set-Plan nimmt beim Löschen sein Hintergrundbild aus der Ablage
     // (als gelöscht markiert, routes/floorplans.ts) - es kommt mit zurück
     if (eintrag.table_name === 'floorplans') {

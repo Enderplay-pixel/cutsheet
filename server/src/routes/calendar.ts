@@ -3,6 +3,7 @@ import { db } from '../db'
 import { getHolidays } from '../services/holidays'
 import { requireMember } from '../middleware/projectAuth'
 import { heuteISO, istIsoDatum } from '../lib/datum'
+import { terminSperrtageAbgleichen } from '../lib/sperrtage'
 
 const router = Router()
 
@@ -41,9 +42,10 @@ router.get('/projects/:projectId/events', async (req, res) => {
 /**
  * Wer aus der Besetzung an einem Termin teilnimmt (seit 13.11.2026).
  *
- * Proben und Kostümproben stehen so im DOOD der Person (lib/dood.ts). Nicht
- * geschickt heißt: bleibt, wie es ist. Nur Darsteller aus dem Projekt des
- * Termins - sonst 404 für die ganze Anfrage, bevor etwas gespeichert ist.
+ * Proben und Kostümproben stehen so im DOOD der Person (lib/dood.ts), ein
+ * Sperrtag sperrt sie (lib/sperrtage.ts, AP D6). Nicht geschickt heißt:
+ * bleibt, wie es ist. Nur Darsteller aus dem Projekt des Termins - sonst 404
+ * für die ganze Anfrage, bevor etwas gespeichert ist.
  */
 function castListe(wert: unknown): number[] | null | 'falsch' {
   if (wert === undefined) return null
@@ -92,9 +94,13 @@ router.post('/projects/:projectId/events', async (req, res) => {
   const besetzung = castListe(req.body.cast_ids)
   if (besetzung === 'falsch') return res.status(400).json({ data: null, error: TEILNEHMER_FEHLER })
   if (besetzung && await fremdeDarsteller(projectId, besetzung)) return res.status(404).json({ data: null, error: 'Darsteller nicht gefunden' })
-  const result = await db.run('INSERT INTO project_events (project_id, title, start_date, end_date, type, color, notes, all_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [req.params.projectId, title, daten.start, daten.ende, type, color, notes, all_day ? 1 : 0])
-  if (besetzung) await teilnehmerSetzen(db, projectId, result.id, besetzung)
-  res.status(201).json({ data: await mitTeilnehmern(result.id), error: null })
+  const id = await db.transaction(async (tx) => {
+    const result = await tx.run('INSERT INTO project_events (project_id, title, start_date, end_date, type, color, notes, all_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [req.params.projectId, title, daten.start, daten.ende, type, color, notes, all_day ? 1 : 0])
+    if (besetzung) await teilnehmerSetzen(tx, projectId, result.id, besetzung)
+    await terminSperrtageAbgleichen(tx, result.id)
+    return result.id
+  })
+  res.status(201).json({ data: await mitTeilnehmern(id), error: null })
 })
 
 // PUT /api/events/:id
@@ -110,8 +116,11 @@ router.put('/events/:id', async (req, res) => {
   const besetzung = castListe(req.body.cast_ids)
   if (besetzung === 'falsch') return res.status(400).json({ data: null, error: TEILNEHMER_FEHLER })
   if (besetzung && await fremdeDarsteller(Number(termin.project_id), besetzung)) return res.status(404).json({ data: null, error: 'Darsteller nicht gefunden' })
-  await db.run('UPDATE project_events SET title=?, start_date=?, end_date=?, type=?, color=?, notes=?, all_day=? WHERE id=?', [title, daten.start, daten.ende, type, color, notes, all_day ? 1 : 0, req.params.id])
-  if (besetzung) await teilnehmerSetzen(db, Number(termin.project_id), Number(req.params.id), besetzung)
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE project_events SET title=?, start_date=?, end_date=?, type=?, color=?, notes=?, all_day=? WHERE id=?', [title, daten.start, daten.ende, type, color, notes, all_day ? 1 : 0, req.params.id])
+    if (besetzung) await teilnehmerSetzen(tx, Number(termin.project_id), Number(req.params.id), besetzung)
+    await terminSperrtageAbgleichen(tx, Number(req.params.id))
+  })
   res.json({ data: await mitTeilnehmern(Number(req.params.id)), error: null })
 })
 

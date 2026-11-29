@@ -35,7 +35,7 @@ const MIT_DREHTAGEN = `SELECT e.*, ${agenturSpalten('e')},
  * Tagessatz, Agentur, "mit Minderjährigen". Was nicht mitkommt, bleibt. Eine
  * Person zählt immer 1; eine Gruppe nicht weniger Köpfe, als abgerufen sind.
  */
-async function eintragAngaben(projectId: number, body: any, vorher: any): Promise<{ werte: Record<string, unknown> } | { fehler: string }> {
+async function eintragAngaben(projectId: number, body: any, vorher: any): Promise<{ werte: Record<string, unknown> } | { fehler: string; status?: number }> {
   const gruppe = body?.is_group === undefined ? vorher?.is_group === true : body.is_group === true
   let kopfzahl = 1
   if (gruppe) {
@@ -54,7 +54,8 @@ async function eintragAngaben(projectId: number, body: any, vorher: any): Promis
   const satz = satzRoh === null || satzRoh === '' ? 0 : Number(satzRoh)
   if (!Number.isInteger(satz) || satz < 0 || satz > 100_000_000) return { fehler: 'Der Tagessatz ist ein Betrag ab 0' }
   const agentur = await agenturAusEingabe(projectId, body ?? {}, vorher)
-  if (!agentur) return { fehler: 'Agentur nicht gefunden' }
+  // Fremde Kennung: 404 wie in Besetzung und Fahrzeugen
+  if (!agentur) return { fehler: 'Agentur nicht gefunden', status: 404 }
   const text = (k: string, vorgabe = '') => (body?.[k] === undefined ? String(vorher?.[k] ?? vorgabe) : String(body[k] ?? '').trim())
   return {
     werte: {
@@ -132,7 +133,7 @@ router.put('/projects/:projectId/extras/:id/drehtage', requireAuth, async (req: 
 router.post('/projects/:projectId/extras', requireAuth, async (req: Request, res: Response) => {
   const projectId = Number(req.params.projectId)
   const a = await eintragAngaben(projectId, req.body, null)
-  if ('fehler' in a) return res.status(400).json({ data: null, error: a.fehler })
+  if ('fehler' in a) return res.status(a.status ?? 400).json({ data: null, error: a.fehler })
   const w = a.werte
   const result = await db.run(`
     INSERT INTO extras (project_id, name, phone, email, tariff_group, notes, is_group, headcount, fee_per_day, agency, agency_id, minors_included)
@@ -153,7 +154,7 @@ router.post('/projects/:projectId/extras/mehrere', requireAuth, async (req: Requ
   if (!namen.length) return res.status(400).json({ data: null, error: 'Keine Namen' })
   if (namen.length > 500) return res.status(400).json({ data: null, error: 'Höchstens 500 Namen auf einmal' })
   const a = await eintragAngaben(projectId, { ...req.body, is_group: false }, null)
-  if ('fehler' in a) return res.status(400).json({ data: null, error: a.fehler })
+  if ('fehler' in a) return res.status(a.status ?? 400).json({ data: null, error: a.fehler })
   const w = a.werte
   const ids = await db.transaction(async (tx) => {
     const neu: number[] = []
@@ -177,7 +178,7 @@ router.put('/projects/:projectId/extras/:id', requireAuth, async (req: Request, 
   if (!existing) return res.status(404).json({ data: null, error: 'Komparse nicht gefunden' })
 
   const a = await eintragAngaben(Number(req.params.projectId), req.body, existing)
-  if ('fehler' in a) return res.status(400).json({ data: null, error: a.fehler })
+  if ('fehler' in a) return res.status(a.status ?? 400).json({ data: null, error: a.fehler })
   const w = a.werte
   await db.run(`
     UPDATE extras SET name = ?, phone = ?, email = ?, tariff_group = ?, notes = ?,
