@@ -383,7 +383,7 @@ export function renderCallSheetHtml(data: CallSheetData): string {
   .page2 { page-break-before: always; }
   .crewcol { width: 33.33%; vertical-align: top; border: none; padding: 0 2pt; }
   .crewtab { margin-bottom: 5pt; }
-  .crewtab td { font-size: 6.8pt; padding: 1.2pt 3pt; }
+  .crewtab td { font-size: 6.8pt; padding: 1.2pt 3pt; overflow-wrap: break-word; word-break: normal; }
   .dept2 td, td.dept2 { background: var(--ink); color: #fff; font-weight: 600; text-align: center;
                         font-size: 6.8pt; letter-spacing: 0.04em; }
   .num { width: 12pt; color: var(--gray); }
@@ -402,7 +402,7 @@ export function renderCallSheetHtml(data: CallSheetData): string {
       ${firma && (firma.phone || firma.email) ? `${esc([firma.phone, firma.email].filter(Boolean).join(' · '))}<br>` : ''}
       ${project?.producer ? `${esc(project.producer)}<br>` : ''}
       ${aufnahmeleitung ? `<b>${esc(aufnahmeleitung.rolle || 'Aufnahmeleitung')}:</b> ${esc([aufnahmeleitung.name, aufnahmeleitung.telefon].filter(Boolean).join(', '))}<br>` : ''}
-      ${s.basecamp ? `${esc(s.basecamp)}<br>` : ''}
+      ${s.basecamp ? `<b>Basecamp:</b> ${esc(s.basecamp)}<br>` : ''}
     </td>
     <td class="titlebox">
       <div class="name">${esc(project?.title)}</div>
@@ -478,14 +478,6 @@ ${advanceBlocks ? `<table style="margin-top:4pt">
   ${advanceBlocks}
 </table>` : ''}
 
-<table class="sign">
-  <tr>
-    <td><div class="line">1. Aufnahmeleitung</div></td>
-    <td><div class="line">Produktionsleitung</div></td>
-    <td><div class="line">Herstellungsleitung</div></td>
-  </tr>
-</table>
-
 <!-- ── Seite 2: Crew ── -->
 <div class="page2">
   <table class="top">
@@ -499,6 +491,15 @@ ${advanceBlocks ? `<table style="margin-top:4pt">
   <table style="margin-top:4pt"><tr class="nb">${crewColumns}</tr></table>
 
   ${s.walkie_channels ? `<div class="walkie"><b>Funkkanäle:</b> ${esc(s.walkie_channels)}</div>` : ''}
+
+  ${/* Am Ende: Vor der Crew rutschten die Unterschriften allein auf eine eigene Seite */ ''}
+  <table class="sign">
+    <tr>
+      <td><div class="line">1. Aufnahmeleitung</div></td>
+      <td><div class="line">Produktionsleitung</div></td>
+      <td><div class="line">Herstellungsleitung</div></td>
+    </tr>
+  </table>
 </div>
 
 </body>

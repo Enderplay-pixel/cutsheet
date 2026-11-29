@@ -213,6 +213,19 @@ describe('renderCallSheetHtml', () => {
 
   const html = renderCallSheetHtml(data as any)
 
+  it('beschriftet den Basecamp (Abnahme 29.11.2026: stand ohne Namen unter der Aufnahmeleitung)', () => {
+    const mit = renderCallSheetHtml({ ...data, sheet: { ...data.sheet, basecamp: 'Schulhof' } } as any)
+    expect(mit).toContain('<b>Basecamp:</b> Schulhof')
+  })
+
+  it('setzt die Unterschriften ans Ende, hinter die Crew - allein füllten sie sonst eine Seite', () => {
+    expect(html.indexOf('class="sign"')).toBeGreaterThan(html.indexOf('class="page2"'))
+  })
+
+  it('bricht Funktionen der Crew nicht mitten im Wort', () => {
+    expect(html).toMatch(/\.crewtab td \{[^}]*word-break: normal/)
+  })
+
   it('druckt den Erzähltag hinter T/N, wo es einen gibt, und den Vorstopp des Tages (AP E5)', () => {
     const mit = renderCallSheetHtml({ ...data, scenes: [
       { ...data.scenes[0], story_day: '1', pretimed_seconds: 130 },
