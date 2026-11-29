@@ -38,7 +38,7 @@ export function Aktionsleiste({ anzahl, was, aktionen, laeuft, onAnwenden, loesc
   const bereit = !!aktion && (aktion.eingabe.art !== 'zahl' || wert.trim() !== '') && (aktion.eingabe.art !== 'auswahl' || wert !== '')
 
   return (
-    <div role="region" aria-label={tt(massT.aktion)} data-einfuehrung="aktionsleiste"
+    <div role="region" aria-label={tt(massT.aktion)} data-einfuehrung="aktionsleiste" data-aktionsleiste
       className="sticky bottom-3 z-20 mx-auto mt-4 flex max-w-4xl flex-wrap items-center gap-2 rounded-xl border border-border bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur">
       <span className="text-sm font-semibold tabular-nums" role="status">{tt(massT.gewaehlt).replace('{menge}', menge(anzahl, was))}</span>
       <select value={schluessel} aria-label={tt(massT.aktion)} disabled={laeuft}

@@ -7,6 +7,18 @@
  */
 import { useCallback, useMemo, useRef, useState } from 'react'
 
+/** Die Auswahl nach einem Klick; mit `bereich` alles zwischen der letzten Wahl und dieser Zeile. */
+export function nachUmschalten(alt: Set<number>, ids: number[], id: number, bereich: boolean, zuletzt: number | null): Set<number> {
+  const neu = new Set([...alt].filter((x) => ids.includes(x)))
+  const an = !neu.has(id)
+  if (bereich && zuletzt !== null && ids.includes(zuletzt)) {
+    const [a, b] = [ids.indexOf(zuletzt), ids.indexOf(id)].sort((x, y) => x - y)
+    for (const x of ids.slice(a, b + 1)) { if (an) neu.add(x); else neu.delete(x) }
+  } else if (an) neu.add(id)
+  else neu.delete(id)
+  return neu
+}
+
 export function useAuswahl(ids: number[]) {
   const [roh, setRoh] = useState<Set<number>>(new Set())
   const letzte = useRef<number | null>(null)
@@ -14,18 +26,12 @@ export function useAuswahl(ids: number[]) {
   const gewaehlt = useMemo(() => new Set([...roh].filter((id) => sichtbar.has(id))), [roh, sichtbar])
 
   const umschalten = useCallback((id: number, bereich = false) => {
-    setRoh((alt) => {
-      const neu = new Set([...alt].filter((x) => sichtbar.has(x)))
-      const an = !neu.has(id)
-      if (bereich && letzte.current !== null && ids.includes(letzte.current)) {
-        const [a, b] = [ids.indexOf(letzte.current), ids.indexOf(id)].sort((x, y) => x - y)
-        for (const x of ids.slice(a, b + 1)) { if (an) neu.add(x); else neu.delete(x) }
-      } else if (an) neu.add(id)
-      else neu.delete(id)
-      return neu
-    })
+    // Vorher merken: Die Funktion läuft erst beim Rendern, dann steht in
+    // `letzte` schon diese Zeile
+    const zuletzt = letzte.current
+    setRoh((alt) => nachUmschalten(alt, ids, id, bereich, zuletzt))
     letzte.current = id
-  }, [ids, sichtbar])
+  }, [ids])
 
   const alle = useCallback(() => setRoh(new Set(ids)), [ids])
   const keine = useCallback(() => { setRoh(new Set()); letzte.current = null }, [])

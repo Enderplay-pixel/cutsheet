@@ -793,3 +793,9 @@ main tbody tr:active { background: hsl(var(--primary) / 0.06); }
   [role='tabpanel'][data-state='active'] { animation: none !important; }
   .lift:hover, .lift:active { transform: none !important; }
 }
+
+/* Meldungen über der Aktionsleiste (Massenaktionen): Sonst liegen sie auf
+   "Löschen", und der nächste Klick trifft die Meldung. */
+body:has([data-aktionsleiste]) [data-meldungen] {
+  bottom: 4.75rem;
+}
