@@ -335,6 +335,7 @@ export function renderCallSheetHtml(data: CallSheetData): string {
   table { width: 100%; border-collapse: collapse; }
   td, th { border: 0.5pt solid var(--line); padding: 1.8pt 3.5pt; vertical-align: top;
            overflow-wrap: anywhere; word-break: break-word; }
+  th { overflow-wrap: normal; word-break: normal; }
   .c { text-align: center; }
   .r { text-align: right; }
   .b { font-weight: 600; }

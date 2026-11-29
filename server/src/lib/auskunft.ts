@@ -281,10 +281,12 @@ export async function auskunft(
                      WHERE f.project_id = v.project_id AND f.entity_type = 'contract' AND f.entity_id = v.id AND f.deleted_at IS NULL) AS dateien
          FROM contracts v WHERE v.person_type = ? AND v.person_id = ? AND v.project_id = ? ORDER BY v.created_at`), [
       ['Vertrag', (z) => text(z.title)],
-      ['Art', (z) => VERTRAG_ART(z.kind)],
+      // Die Art nur, wenn der Titel sie nicht schon nennt
+      ['Art', (z) => (text(z.title).startsWith(VERTRAG_ART(z.kind)) ? '' : VERTRAG_ART(z.kind))],
       ['Stand', (z) => VERTRAG_STAND(z.status)],
       ['Gage', (z) => (Number(z.fee_cents) ? euro(z.fee_cents) : '')],
-      ['Verschickt', (z) => zeitpunkt(z.sent_at)],
+      // Der Link gilt ab hier; ob eine Mail hinausging, steht unter "E-Mails"
+      ['Freigegeben', (z) => zeitpunkt(z.sent_at)],
       ['Bestätigt', (z) => zeitpunkt(z.confirmed_at)],
       ['Bestätigt als', (z) => text(z.confirmed_name)],
       // Name und Zeitpunkt in einer Spalte: Die Tabelle ist im PDF schon eng
@@ -376,13 +378,18 @@ export const NICHT_ENTHALTEN =
 export function auskunftHtml(a: Auskunft & { projekt: string; erstellt_am: string; erstellt_von: string; verantwortlich: string }): string {
   const belegt = a.posten.filter((x) => x.zeilen.length > 0)
   const ohne = a.posten.filter((x) => x.zeilen.length === 0)
-  const abschnitte = belegt.map((x) => section(x.bereich, hint(x.erklaerung) + table({
+  // Bis acht Spalten bleiben die Wörter ganz (".ganz"); darüber reicht die
+  // Breite nicht, dort darf jede Stelle umbrechen. Lange Zeichenketten ohne
+  // Leerzeichen bekommen Umbruchstellen - sonst sprengen sie die Spalte.
+  const brechbar = (w: string) => String(w ?? '').replace(/\S{25}(?=\S)/g, '$&\u200b')
+  const ganz = (x: { spalten: string[] }, html: string) => (x.spalten.length <= 8 ? `<div class="ganz">${html}</div>` : html)
+  const abschnitte = belegt.map((x) => section(x.bereich, hint(x.erklaerung) + ganz(x, table({
     columns: x.spalten.map((titel, i) => ({
-      header: titel, value: (z: string[]) => z[i],
+      header: titel, value: (z: string[]) => brechbar(z[i]),
       ...(x.spalten.length === 2 && x.spalten[0] === 'Angabe' && i === 0 ? { width: '34%', muted: true } : {}),
     })),
     rows: x.zeilen,
-  }), x.spalten[0] === 'Angabe' ? undefined : `${x.zeilen.length} ${x.zeilen.length === 1 ? 'Eintrag' : 'Einträge'}`)).join('')
+  })), x.spalten[0] === 'Angabe' ? undefined : `${x.zeilen.length} ${x.zeilen.length === 1 ? 'Eintrag' : 'Einträge'}`)).join('')
   return renderDocument({
     kind: 'Datenschutz',
     title: 'Auskunft nach Artikel 15 DSGVO',
@@ -395,7 +402,7 @@ export function auskunftHtml(a: Auskunft & { projekt: string; erstellt_am: strin
       { label: 'Erstellt von', value: a.erstellt_von },
     ],
     footnote: 'Vertraulich - nur für die betroffene Person',
-    extraCss: '.sect .hint { margin: -3pt 0 5pt; }',
+    extraCss: '.sect .hint { margin: -3pt 0 5pt; } .ganz th, .ganz td { overflow-wrap: break-word; word-break: normal; }',
     body: definitions([
       { label: 'Über wen', value: a.name },
       { label: 'Im Projekt als', value: a.funktion },
