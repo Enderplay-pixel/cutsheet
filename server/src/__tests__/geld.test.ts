@@ -7,6 +7,9 @@
  * wurde angenommen, eine Menge "abc" ergab HTTP 500.
  */
 import { describe, it, expect } from 'vitest'
+import fs from 'fs'
+import path from 'path'
+import { istAbzug } from '../../../client/src/lib/budgetZeile'
 import {
   GELD_MAX_CENT, GELDSPALTEN, istGeldfeld, pruefeBudgetzeile, pruefeGeldgeberBetrag,
 } from '../lib/geld'
@@ -65,6 +68,14 @@ describe('pruefeBudgetzeile', () => {
     // Im freien Schema ist ein Abzug nicht anders zu buchen. Das FFA-Schema
     // (AP B1) hat dafür die Kostenart "Kostenmindernde Erträge".
     expect(pruefeBudgetzeile(2, -10000)).toMatchObject({ ok: true, total_cents: -20000 })
+  })
+
+  it('das Kennzeichen "Abzug" trägt jede Zeile mit negativem Preis, sonst keine', () => {
+    expect([-1, -10000, '-5'].map(istAbzug)).toEqual([true, true, true])
+    expect([0, 1, 10000, '', null, undefined, 'abc', -0].map(istAbzug)).toEqual([false, false, false, false, false, false, false, false])
+    // Und die Seite setzt es an der Zeile, nach dem Preis im Formular
+    const seite = fs.readFileSync(path.join(__dirname, '../../../client/src/pages/Budget.tsx'), 'utf-8')
+    expect(seite).toMatch(/istAbzug\(form\.unit_price_cents\)[\s\S]{0,200}tt\(T\.abzug\)/)
   })
 
   it('lehnt eine Zeile über der Geldgrenze ab', () => {

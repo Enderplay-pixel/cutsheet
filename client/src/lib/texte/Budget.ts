@@ -9,6 +9,7 @@ export const budgetT = {
   mengeFuer:        { de: 'Menge für {name}', en: 'Quantity for {name}', fr: 'Quantité pour {name}' },
   einzelpreisEuro:  { de: 'Einzelpreis in Euro', en: 'Unit price in euros', fr: 'Prix unitaire en euros' },
   einzelpreisFuer:  { de: 'Einzelpreis in Euro für {name}', en: 'Unit price in euros for {name}', fr: 'Prix unitaire en euros pour {name}' },
+  abzug:            { de: 'Abzug', en: 'Deduction', fr: 'Déduction' },
   positionLoeschenN:{ de: 'Position {name} löschen', en: 'Delete item {name}', fr: 'Supprimer le poste {name}' },
   positionLoeschen: { de: 'Position löschen', en: 'Delete item', fr: 'Supprimer le poste' },
   geldgeberQuelle:  { de: 'Geldgeber oder Quelle', en: 'Funder or source', fr: 'Financeur ou source' },

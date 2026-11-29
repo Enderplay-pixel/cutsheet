@@ -1,6 +1,7 @@
 import { Fragment, useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { useNeueZeile } from '@/lib/neueZeile'
+import { istAbzug } from '@/lib/budgetZeile'
 import { useAutosave, verfolge } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -352,9 +353,13 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
       )}
       <td className="py-1.5 pl-4 pr-2 w-8 text-xs text-muted-foreground font-mono">{line.account_code}</td>
       <td className="py-1.5 px-2 flex-1 min-w-[150px]">
-        <Input value={form.description || ''} onChange={e => update('description', e.target.value)}
-          disabled={!darf} aria-label={tt(T.beschreibungPos)} data-erstes-feld
-          className="h-7 text-sm border-0 bg-transparent focus-visible:ring-1" />
+        <div className="flex items-center gap-2">
+          <Input value={form.description || ''} onChange={e => update('description', e.target.value)}
+            disabled={!darf} aria-label={tt(T.beschreibungPos)} data-erstes-feld
+            className="h-7 text-sm border-0 bg-transparent focus-visible:ring-1" />
+          {/* Ein negativer Preis ist ein Abzug, kein Vertipper (AP B0, Soll 5). Abgelehnt ist er keiner. */}
+          {!fehler && istAbzug(form.unit_price_cents) && <Badge variant="outline" className="shrink-0 text-[10px]">{tt(T.abzug)}</Badge>}
+        </div>
       </td>
       <td className="py-1.5 px-2 w-24">
         <Select value={form.unit || 'Pauschal'} onValueChange={v => update('unit', v)} disabled={!darf}>
