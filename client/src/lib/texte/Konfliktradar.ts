@@ -14,5 +14,11 @@ export const konfliktradarT = {
   warnung:      { de: 'Warnung', en: 'Warning', fr: 'Avertissement' },
   warnungMehr:  { de: 'Warnungen', en: 'Warnings', fr: 'Avertissements' },
   hinweis:      { de: 'Hinweis', en: 'Note', fr: 'Remarque' },
+  ueberschneidung: { de: 'Überschneidungen', en: 'Overlaps', fr: 'Chevauchements' },
+  ueberschneidungHilfe: { de: 'Dasselbe an zwei Stellen zugleich - eines davon muss weichen.', en: 'The same thing in two places at once - one of them has to give way.', fr: 'La même chose à deux endroits en même temps - l’un des deux doit céder.' },
+  nichtVerfuegbar: { de: 'Nicht verfügbar', en: 'Not available', fr: 'Indisponible' },
+  nichtVerfuegbarHilfe: { de: 'Gesperrt, nicht genehmigt oder nicht erlaubt: Sperrtage, Genehmigungen, Jugendschutz.', en: 'Blocked, not permitted or not allowed: blocked days, permits, child protection.', fr: 'Bloqué, sans autorisation ou interdit : jours bloqués, autorisations, protection des mineurs.' },
+  weitere:      { de: 'Weitere Prüfungen', en: 'Further checks', fr: 'Autres vérifications' },
+  nichts:       { de: 'Nichts gefunden.', en: 'Nothing found.', fr: 'Rien trouvé.' },
   hinweisMehr:  { de: 'Hinweise', en: 'Notes', fr: 'Remarques' },
 } satisfies Record<string, Text>

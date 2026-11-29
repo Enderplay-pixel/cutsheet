@@ -173,7 +173,8 @@ beforeAll(async () => {
   const { default: drehplanRouter } = await import('../routes/drehplan')
   app.use('/api', optionalAuth, drehplanRouter)
   const { default: konfliktRouter } = await import('../routes/conflicts')
-  app.use('/api', optionalAuth, konfliktRouter)
+  const { default: sonnenRouter } = await import('../routes/sun')
+  app.use('/api', optionalAuth, konfliktRouter, sonnenRouter)
   const { default: tagesberichtRouter } = await import('../routes/dailyreports')
   app.use('/api', optionalAuth, tagesberichtRouter)
   const { default: kalkulationRouter } = await import('../routes/budget')
@@ -5017,6 +5018,172 @@ describe('Massenaktionen (AP D3)', () => {
     expect((await db.all('SELECT department FROM crew WHERE id = ANY(?::int[])', [[a, b]])).map((z: any) => z.department)).toEqual(['Licht', 'Licht'])
     const k = (await db.run("INSERT INTO extras (project_id, name) VALUES (?, 'Fischer')", [p])).id
     expect((await sende(`/api/projects/${p}/extras/massenaktion`, { ids: [k], aktion: 'drehtag', wert: tag.id })).daten).toEqual({ dazu: 1, schon: 0 })
+  })
+})
+
+describe('Konfliktradar erweitern (AP D7)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+  const radar = async (p: number, token = tokenInhaber) => (await hole(`/api/projects/${p}/conflicts`, token)).daten as any[]
+  const projekt = async (titel: string) => (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', [titel, nutzerId])).id
+  const tagAm = async (p: number, nr: number, date: string, status = 'Geplant') =>
+    (await db.run('INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, ?, ?, ?)', [p, nr, date, status])).id
+  const dispoFuer = async (tag: number, werte: { call?: number; wrap?: number | null } = {}) =>
+    (await db.run('INSERT INTO call_sheets (shoot_day_id, general_call, planned_wrap) VALUES (?, ?, ?)', [tag, werte.call ?? 480, werte.wrap ?? null])).id
+  const aufDispo = (dispo: number, art: string, person: number, call = 480) =>
+    db.run('INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time) VALUES (?, ?, ?, ?)', [dispo, art, person, call])
+  const inTagen = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+
+  it('Kind mit Call 07:15: derselbe Verstoß wie auf der Jugendschutz-Seite, mit Paragraf; fehlende Bewilligung als Warnung', async () => {
+    const p = await projekt('Radar Jugend')
+    const emma = (await db.run("INSERT INTO cast (project_id, actor_name, birthdate, guardian_name) VALUES (?, 'Emma Voss', '2016-03-01', 'Jo Voss')", [p])).id
+    const tag = await tagAm(p, 1, '2027-05-12')
+    const dispo = await dispoFuer(tag, { call: 435, wrap: 600 })
+    await aufDispo(dispo, 'cast', emma, 435)
+    const jugend = async () => (await radar(p)).filter((k) => k.category === 'Jugendschutz')
+
+    const m = await jugend()
+    expect(m.map((k) => k.severity).sort()).toEqual(['error', 'warning'])
+    const fehler = m.find((k) => k.severity === 'error')
+    expect(fehler).toMatchObject({ message: 'Emma Voss (11 Jahre) am 12.05.2027: Jugendschutz verletzt', gruppe: 'nicht_verfuegbar', link: `tagesdispo/${tag}` })
+    const seite = (await hole(`/api/projects/${p}/jugendschutz`, tokenInhaber)).daten.personen[0].tage[0].befunde as any[]
+    const aufSeite = seite.filter((b) => b.art === 'verstoss' && b.thema !== 'bewilligung').map((b) => b.text)
+    expect(aufSeite).toHaveLength(1)
+    expect(aufSeite[0]).toMatch(/Beginn um 07:15 liegt vor 8 Uhr.*§ 6/)
+    expect(fehler.detail).toBe(`Drehtag 1 - ${aufSeite[0]}`)
+
+    // Bewilligt und Call nach 8: nichts mehr. Der geplante Drehschluss der
+    // Dispo gilt, nicht der des Projekts (20:00 wären zwölf Stunden)
+    await db.run('UPDATE cast SET permit_granted = true WHERE id = ?', [emma])
+    await db.run('UPDATE call_sheet_entries SET call_time = 480 WHERE call_sheet_id = ?', [dispo])
+    expect(await jugend()).toEqual([])
+    // Ein ausgefallener Tag zählt weder hier noch auf der Seite
+    await db.run('UPDATE call_sheet_entries SET call_time = 435 WHERE call_sheet_id = ?', [dispo])
+    await db.run("UPDATE shoot_days SET status = 'Ausgefallen' WHERE id = ?", [tag])
+    expect(await jugend()).toEqual([])
+    expect((await hole(`/api/projects/${p}/jugendschutz`, tokenInhaber)).daten.personen[0].tage).toEqual([])
+  })
+
+  it('zwei Dämmerungsszenen mit drei Stunden: ein Hinweis mit den Sonnenzeiten des Motivs; Tag-für-Nacht nicht', async () => {
+    const p = await projekt('Radar Dämmerung')
+    const hafen = (await db.run("INSERT INTO locations (project_id, name, lat, lng) VALUES (?, 'Hafen', 53.54, 9.98)", [p])).id
+    const tag = await tagAm(p, 1, '2027-05-12')
+    const szenen: number[] = []
+    for (const nr of ['1', '2']) {
+      const s = (await db.run("INSERT INTO scenes (project_id, scene_number, title, day_night, estimated_minutes, location_id) VALUES (?, ?, 'Kai', 'DÄMMERUNG', 90, ?)", [p, nr, hafen])).id
+      await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [tag, s])
+      szenen.push(s)
+    }
+    const licht = async () => (await radar(p)).filter((k) => /Dämmerungsszenen/.test(k.message))
+    const m = await licht()
+    expect(m).toHaveLength(1)
+    expect(m[0].severity).toBe('info')
+    expect(m[0].detail).toMatch(/Sonnenaufgang 05:[23]\d, Sonnenuntergang 21:[01]\d \(Hafen\)/)
+    const sonne = (await hole(`/api/locations/${hafen}/sun?date=2027-05-12`, tokenInhaber)).daten
+    expect(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(new Date(sonne.sunrise))).toBe(/Sonnenaufgang (\d\d:\d\d)/.exec(m[0].detail)![1])
+    await db.run('UPDATE scenes SET day_for_night = true WHERE id = ?', [szenen[0]])
+    expect(await licht()).toEqual([])
+    // Ein Teil der Szene zählt mit seinem Anteil (AP E6)
+    await db.run('UPDATE scenes SET day_for_night = false, eighths = 8 WHERE id = ?', [szenen[0]])
+    await db.run('UPDATE shoot_day_scenes SET eighths = 2 WHERE scene_id = ?', [szenen[0]])
+    expect(await licht()).toEqual([])
+  })
+
+  it('eine entfallene Szene im Drehplan ist ein Fehler, an einem ausgefallenen Tag nicht', async () => {
+    const p = await projekt('Radar Entfallen')
+    const tag = await tagAm(p, 1, '2027-05-12')
+    const s = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '4', 'Deich')", [p])).id
+    await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [tag, s])
+    const entfallen = async () => (await radar(p)).filter((k) => /Entfallene Szene/.test(k.message))
+    expect(await entfallen()).toEqual([])
+    await db.run('UPDATE scenes SET omitted = true WHERE id = ?', [s])
+    expect((await entfallen()).map((k) => k.severity)).toEqual(['error'])
+    await db.run("UPDATE shoot_days SET status = 'Ausgefallen' WHERE id = ?", [tag])
+    expect(await entfallen()).toEqual([])
+  })
+
+  it('Vertrag fehlt: Dispo in den nächsten 14 Tagen ohne bestätigten Vertrag; nur für die Produktion', async () => {
+    const p = await projekt('Radar Vertrag')
+    const mara = (await db.run("INSERT INTO cast (project_id, actor_name) VALUES (?, 'Mara Lind')", [p])).id
+    const gruppe = (await db.run("INSERT INTO extras (project_id, name, is_group, headcount) VALUES (?, 'Statisten', true, 20)", [p])).id
+    const bald = await dispoFuer(await tagAm(p, 1, inTagen(5)))
+    const spaet = await dispoFuer(await tagAm(p, 2, inTagen(30)))
+    await aufDispo(bald, 'cast', mara)
+    await aufDispo(bald, 'extra', gruppe)
+    const nurSpaet = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Spät', 'Licht')", [p])).id
+    await aufDispo(spaet, 'crew', nurSpaet)
+    const vertrag = async () => (await radar(p)).filter((k) => k.category === 'Verträge')
+    const m = await vertrag()
+    expect(m).toHaveLength(1)
+    expect(m[0].message).toMatch(/^Mara Lind steht am .* auf der Dispo, ohne bestätigten Vertrag$/)
+    // Die Regie sieht weder Verträge noch Kalkulation (lib/gagenschutz.ts setzt ohneGagen)
+    await db.run("INSERT INTO budget_versions (project_id, name, status, schema) VALUES (?, 'K1', 'Aktiv', 'ffa')", [p])
+    const { optionalAuth } = await import('../middleware/auth')
+    const { default: konfliktRouter } = await import('../routes/conflicts')
+    const regie = express()
+    regie.use('/api', optionalAuth, (req: any, _res: any, next: any) => { req.ohneGagen = true; next() }, konfliktRouter)
+    const rserver: http.Server = await new Promise((fertig) => { const x = regie.listen(0, () => fertig(x)) })
+    const alsRegie = (await (await fetch(`http://127.0.0.1:${(rserver.address() as any).port}/api/projects/${p}/conflicts`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })).json() as any).data as any[]
+    rserver.close()
+    expect(alsRegie.length).toBeGreaterThan(0)
+    expect(alsRegie.filter((k) => ['Verträge', 'Budget'].includes(k.category))).toEqual([])
+    expect((await radar(p)).some((k) => k.category === 'Budget')).toBe(true)
+
+    // Verschickt reicht nicht, bestätigt schon; das unterschriebene Exemplar auch
+    const v = (await db.run("INSERT INTO contracts (project_id, person_type, person_id, title, status) VALUES (?, 'cast', ?, 'V', 'versendet')", [p, mara])).id
+    expect(await vertrag()).toHaveLength(1)
+    await db.run("INSERT INTO project_files (project_id, kind, filename, mime, bytes, content, entity_type, entity_id) VALUES (?, 'vertrag', 'v.pdf', 'application/pdf', 1, ?, 'contract', ?)", [p, Buffer.from('x'), v])
+    expect(await vertrag()).toEqual([])
+    await db.run('UPDATE project_files SET deleted_at = NOW() WHERE entity_id = ?', [v])
+    expect(await vertrag()).toHaveLength(1)
+    await db.run("UPDATE contracts SET status = 'bestaetigt' WHERE id = ?", [v])
+    expect(await vertrag()).toEqual([])
+  })
+
+  it('unvollständige Kalkulation im FFA-Schema: ein Hinweis, bis der Satz steht; das freie Schema hat ihn nicht', async () => {
+    const p = await projekt('Radar Kalkulation')
+    const k = (await db.run("INSERT INTO budget_versions (project_id, name, status, schema) VALUES (?, 'K1', 'Aktiv', 'ffa')", [p])).id
+    const unvoll = async () => (await radar(p)).filter((x) => /unvollständig/.test(x.message))
+    expect((await unvoll()).map((x) => [x.severity, x.detail])).toEqual([['info', 'Zusatzkosten Gagen fehlen']])
+    await db.run('UPDATE budget_versions SET social_percent_bp = 2000 WHERE id = ?', [k])
+    expect(await unvoll()).toEqual([])
+    await db.run("UPDATE budget_versions SET social_percent_bp = NULL, schema = 'frei' WHERE id = ?", [k])
+    expect(await unvoll()).toEqual([])
+  })
+
+  it('zwei Gruppen: Überschneidungen und Nicht verfügbar, alles andere weiter; keine Prüfung fällt aus', async () => {
+    const p = await projekt('Radar Gruppen')
+    const rolle = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])).id
+    const mara = (await db.run("INSERT INTO cast (project_id, character_id, actor_name) VALUES (?, ?, 'Mara')", [p, rolle])).id
+    const s = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '1', 'Deich')", [p])).id
+    await db.run('INSERT INTO scene_characters (scene_id, character_id) VALUES (?, ?)', [s, rolle])
+    const t1 = await tagAm(p, 1, '2027-05-12')
+    await tagAm(p, 2, '2027-05-12')
+    await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [t1, s])
+    await sende(`/api/projects/${p}/cast/${mara}/blackout-dates`, { start_date: '2027-05-12', end_date: '2027-05-12' })
+    const alle = await radar(p)
+    expect(alle.filter((k) => k.gruppe === 'ueberschneidung').map((k) => k.message)).toEqual(['Mehrere Drehtage am 12.05.2027'])
+    expect(alle.filter((k) => k.gruppe === 'nicht_verfuegbar').map((k) => k.message)).toEqual(['Mara ist am 12.05.2027 gesperrt'])
+    expect(alle.every((k) => ['ueberschneidung', 'nicht_verfuegbar', 'weitere'].includes(k.gruppe))).toBe(true)
+    expect(alle.every((k) => k.link)).toBe(true)
+    expect(alle.some((k) => k.category === 'Prüfung')).toBe(false)
+  })
+
+  it('Ruhezeit und Arbeitszeit nennen ihre Fundstelle und springen in die Dispo des Tages', async () => {
+    const p = await projekt('Radar Fundstelle')
+    const ida = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Ida', 'Kamera')", [p])).id
+    const t1 = await tagAm(p, 1, '2027-05-12')
+    const t2 = await tagAm(p, 2, '2027-05-13')
+    const d1 = await dispoFuer(t1, { call: 480, wrap: 1320 })
+    const d2 = await dispoFuer(t2, { call: 360, wrap: 720 })
+    await aufDispo(d1, 'crew', ida, 480)
+    await aufDispo(d2, 'crew', ida, 360)
+    const alle = await radar(p)
+    const ruhe = alle.find((k) => k.category === 'Turnaround')
+    expect(`${ruhe.message} ${ruhe.detail}`).toMatch(/§ 5 ArbZG/)
+    expect(ruhe.link).toBe(`tagesdispo/${t2}`)
+    const az = alle.find((k) => k.category === 'Arbeitszeit' && /§ 3 ArbZG/.test(k.message))
+    expect(az.link).toBe(`tagesdispo/${t1}`)
   })
 })
 

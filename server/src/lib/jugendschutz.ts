@@ -145,6 +145,8 @@ export type Befund = {
   /** 'verstoss' heißt: so darf nicht gedreht werden. 'hinweis' ist zu klären. */
   art: 'verstoss' | 'hinweis'
   text: string
+  /** Die fehlende Bewilligung meldet der Konfliktradar gesondert (AP D7) */
+  thema?: 'bewilligung'
 }
 
 export type Pruefung = {
@@ -225,6 +227,7 @@ export function pruefeEinsatz(e: Einsatz): Pruefung {
   if (grenze.bewilligungNoetig && !e.bewilligung) {
     befunde.push({
       art: 'verstoss',
+      thema: 'bewilligung',
       text: 'Die Bewilligung der Aufsichtsbehörde fehlt. Ohne sie darf das Kind nicht mitwirken '
         + '(§ 6 Abs. 4 JArbSchG) - der Antrag braucht je nach Land ein bis zwei Wochen.',
     })

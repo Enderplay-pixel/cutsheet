@@ -15,6 +15,17 @@ const SEV_CONFIG = {
 } as const
 
 type Severity = keyof typeof SEV_CONFIG
+const RANG: Record<string, number> = { error: 0, warning: 1, info: 2 }
+
+/**
+ * Überschneidungen und Nicht verfügbar getrennt (AP D7, R3): Das eine löst
+ * man durch Verschieben, das andere durch Klären - je mit eigenem Zähler.
+ */
+const GRUPPEN = [
+  { id: 'ueberschneidung', titel: T.ueberschneidung, hilfe: T.ueberschneidungHilfe, immer: true },
+  { id: 'nicht_verfuegbar', titel: T.nichtVerfuegbar, hilfe: T.nichtVerfuegbarHilfe, immer: true },
+  { id: 'weitere', titel: T.weitere, hilfe: null, immer: false },
+] as const
 
 export function Component() {
   const { projectId } = useParams()
@@ -32,13 +43,12 @@ export function Component() {
   const warnings = (conflicts || []).filter((c: any) => c.severity === 'warning')
   const infos    = (conflicts || []).filter((c: any) => c.severity === 'info')
 
-  const groups: { sev: Severity; items: any[] }[] = (
-    [
-      { sev: 'error' as Severity,   items: errors },
-      { sev: 'warning' as Severity, items: warnings },
-      { sev: 'info' as Severity,    items: infos },
-    ] as { sev: Severity; items: any[] }[]
-  ).filter(g => g.items.length > 0)
+  const gruppen = GRUPPEN.map(g => ({
+    ...g,
+    meldungen: (conflicts || [])
+      .filter((c: any) => (c.gruppe ?? 'weitere') === g.id)
+      .sort((x: any, y: any) => (RANG[x.severity] ?? 3) - (RANG[y.severity] ?? 3)),
+  })).filter(g => g.immer || g.meldungen.length > 0)
 
   return (
     <div className="px-5 py-6 sm:p-7 max-w-3xl mx-auto animate-fade-up">
@@ -91,49 +101,46 @@ export function Component() {
           <p className="text-sm text-muted-foreground mt-1">{tt(T.keineKonflikte)}</p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {groups.map(({ sev, items }) => {
-            const cfg = SEV_CONFIG[sev]
-            return (
-              <div key={sev}>
-                <div className="flex items-center gap-2 mb-3">
-                  <cfg.icon className={cn('w-4 h-4', cfg.color)} />
-                  <h2 className={cn('text-sm font-semibold', cfg.color)}>
-                    {tt(items.length !== 1 ? cfg.mehr : cfg.label)} ({items.length})
-                  </h2>
-                </div>
-                <div data-einfuehrung="liste" className="space-y-2">
-                  {items.map((conflict: any, i: number) => (
-                    <div key={i} className={cn(
-                      'flex items-start gap-3 p-4 rounded-xl border',
-                      cfg.bg
-                    )}>
+        <div data-einfuehrung="liste" className="space-y-7">
+          {gruppen.map(g => (
+            <section key={g.id} aria-labelledby={`radar-${g.id}`} data-einfuehrung={g.id}>
+              <div className="flex items-baseline gap-2 mb-1">
+                <h2 id={`radar-${g.id}`} className="text-sm font-semibold">{tt(g.titel)}</h2>
+                <span className="text-sm tabular-nums text-muted-foreground">{g.meldungen.length}</span>
+              </div>
+              {g.hilfe && <p className="text-xs text-muted-foreground mb-3">{tt(g.hilfe)}</p>}
+              {g.meldungen.length === 0 && <p className="text-sm text-muted-foreground">{tt(T.nichts)}</p>}
+              <ul className={cn('space-y-2', !g.hilfe && 'mt-3')}>
+                {g.meldungen.map((conflict: any, i: number) => {
+                  const cfg = SEV_CONFIG[conflict.severity as Severity] ?? SEV_CONFIG.info
+                  return (
+                    <li key={i} className={cn('flex items-start gap-3 p-4 rounded-xl border', cfg.bg)}>
                       <span className={cn('w-1.5 h-1.5 rounded-full mt-1.5 shrink-0', cfg.dot)} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium leading-snug">{conflict.message}</p>
                         {conflict.detail && (
                           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{conflict.detail}</p>
                         )}
-                        <div className="flex items-center gap-2 mt-1.5">
-                          <span className="text-[11px] text-muted-foreground/60 uppercase tracking-wide">
-                            {conflict.category}
-                          </span>
-                        </div>
+                        <p className="text-[11px] uppercase tracking-wide mt-1.5">
+                          <span className={cfg.color}>{tt(cfg.label)}</span>
+                          <span className="text-muted-foreground/60"> · {conflict.category}</span>
+                        </p>
                       </div>
                       {conflict.link && (
                         <Button variant="ghost" size="sm"
                           data-einfuehrung="sprung"
+                          aria-label={`${tt(T.oeffnen)}: ${conflict.message}`}
                           className={cn('shrink-0 h-7 text-xs gap-1', cfg.color)}
                           onClick={() => navigate(`/projects/${pid}/${conflict.link}`)}>
                           {tt(T.oeffnen)} <ArrowRight className="w-3 h-3" />
                         </Button>
                       )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
       )}
     </div>

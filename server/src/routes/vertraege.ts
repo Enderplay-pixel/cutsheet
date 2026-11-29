@@ -25,27 +25,14 @@ import {
   ARTEN, STANDARDVORLAGEN, VERTRAGS_PLATZHALTER,
   platzhalterIn, fehlendeWerte, fuelleVorlage, lesbareLuecken, vermerkText, vertragAlsText, euroText, datumText,
 } from '../lib/vertraege'
-import {
-  pruefeEinsatz, grenzeFuer, alterAm, ANTRAGSUNTERLAGEN, KIND_BIS_ALTER,
-} from '../lib/jugendschutz'
+import { alterAm, ANTRAGSUNTERLAGEN, KIND_BIS_ALTER } from '../lib/jugendschutz'
+import { jugendschutzPersonen } from '../lib/jugendschutzProjekt'
 import { heuteISO } from '../lib/datum'
 import { drehtageBesetzung, drehtageStab } from '../lib/drehtage'
 import { ladeDood } from '../lib/dood'
 import { personAngaben } from '../lib/person'
 
 const router = Router()
-
-/**
- * Minuten seit Mitternacht als Uhrzeit.
- *
- * Die Dispositionen speichern Zeiten als Ganzzahl - 480 heisst 8 Uhr. Der
- * Jugendarbeitsschutz rechnet mit Uhrzeiten, weil die Grenzen im Gesetz als
- * Uhrzeiten stehen und in jeder Meldung so auftauchen sollen.
- */
-function alsUhrzeit(minuten: number): string {
-  const m = Math.max(0, Math.round(Number(minuten) || 0))
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
-}
 
 // ─── Vorlagen ────────────────────────────────────────────────────────────────
 
@@ -813,108 +800,7 @@ router.post('/vertrag/:token/ablehnen', async (req: Request, res: Response) => {
  */
 router.get('/projects/:projectId/jugendschutz', requireAuth, requireMember, async (req: Request, res: Response) => {
   const projectId = Number(req.params.projectId)
-  const heute = heuteISO()
-
-  const personen = (await db.all(
-    `SELECT 'cast' AS art, id, actor_name AS name, birthdate, guardian_name, guardian_email, permit_granted,
-            permit_reference, permit_valid_until, school_bound
-       FROM "cast" WHERE project_id = ? AND birthdate IS NOT NULL
-     UNION ALL
-     SELECT 'extra' AS art, id, name, birthdate, guardian_name, guardian_email, permit_granted,
-            '' AS permit_reference, NULL AS permit_valid_until, school_bound
-       FROM extras WHERE project_id = ? AND birthdate IS NOT NULL
-     UNION ALL
-     SELECT 'crew' AS art, id, name, birthdate, '' AS guardian_name, '' AS guardian_email, false AS permit_granted,
-            '' AS permit_reference, NULL AS permit_valid_until, NULL AS school_bound
-       FROM crew WHERE project_id = ? AND birthdate IS NOT NULL`,
-    [projectId, projectId, projectId]
-  )) as any[]
-
-  const minderjaehrige = personen.filter(
-    (p) => alterAm(String(p.birthdate).slice(0, 10), heute) < 18
-  )
-
-  // Das Standard-Drehende des Projekts. Es gilt, solange in der Disposition
-  // kein eigenes Ende steht - fuer ein Kind sollte dort eines stehen.
-  const einstellungen = (await db.get(
-    'SELECT default_wrap_time FROM project_settings WHERE project_id = ?', [projectId]
-  )) as any
-  const standardEnde = Number(einstellungen?.default_wrap_time ?? 1200)
-
-  // Die Dispositionen aller Minderjährigen - eine Abfrage, nicht eine je Person.
-  const einsaetze = minderjaehrige.length === 0 ? [] : (await db.all(
-    `SELECT cse.person_type, cse.person_id, sd.date, cse.call_time, cse.wrap_time,
-            cs.general_call
-       FROM call_sheet_entries cse
-       JOIN call_sheets cs ON cse.call_sheet_id = cs.id
-       JOIN shoot_days sd ON cs.shoot_day_id = sd.id
-      WHERE sd.project_id = ? AND sd.date <> ''
-      ORDER BY sd.date ASC`,
-    [projectId]
-  )) as any[]
-  // Undatierte Drehtage bleiben draußen: Ohne Datum kein Alter - vorher kam
-  // dort "Ohne Geburtsdatum lässt sich nichts entscheiden", obwohl es da war.
-
-  const ergebnisse = minderjaehrige.map((p) => {
-    const eigene = einsaetze.filter(
-      (e) => e.person_type === p.art && Number(e.person_id) === Number(p.id)
-    )
-    const tage = eigene.map((e) => {
-      const datum = String(e.date).slice(0, 10)
-      const beginn = Number(e.call_time ?? e.general_call ?? 480)
-      // Steht kein eigenes Ende in der Disposition, wird gegen den Drehschluss
-      // des Projekts gerechnet. Das meldet dann fast sicher einen Verstoss -
-      // und zwar zu Recht: Niemand hat aufgeschrieben, wann das Kind geht.
-      const eigenesEnde = e.wrap_time !== null && e.wrap_time !== undefined
-      const ende = eigenesEnde ? Number(e.wrap_time) : standardEnde
-      // Eine Bewilligung gilt bis zu ihrem Datum. Gemessen am 25.10.2026: gültig
-      // bis 31.10., Drehtag 02.11. - die Prüfung meldete nichts.
-      const bewilligtBis = p.permit_valid_until ? String(p.permit_valid_until).slice(0, 10) : null
-      const abgelaufen = p.permit_granted === true && bewilligtBis !== null && datum > bewilligtBis
-      const pruefung = pruefeEinsatz({
-        name: p.name,
-        geburtstag: String(p.birthdate).slice(0, 10),
-        datum,
-        von: alsUhrzeit(beginn),
-        bis: alsUhrzeit(ende),
-        bewilligung: p.permit_granted === true && !abgelaufen,
-        einverstaendnis: !!String(p.guardian_name || '').trim(),
-        schulpflichtig: p.school_bound ?? null,
-      })
-      if (abgelaufen) {
-        pruefung.befunde = pruefung.befunde.map((b) => b.text.startsWith('Die Bewilligung der Aufsichtsbehörde fehlt')
-          ? { art: 'verstoss' as const, text: `Die Bewilligung gilt nur bis ${datumText(bewilligtBis)} - dieser Drehtag liegt danach.` }
-          : b)
-      }
-      if (!eigenesEnde && pruefung.istKind) {
-        pruefung.befunde.push({
-          art: 'hinweis',
-          text: 'In der Disposition steht kein eigenes Drehende für diese Person. '
-            + `Gerechnet wurde mit dem Drehschluss des Projekts (${alsUhrzeit(standardEnde)} Uhr).`,
-        })
-      }
-      return { datum, eigenes_ende: eigenesEnde, ...pruefung }
-    })
-    const alter = alterAm(String(p.birthdate).slice(0, 10), heute)
-    return {
-      person_type: p.art,
-      person_id: p.id,
-      name: p.name,
-      alter,
-      grenze: grenzeFuer(alter, 'film', p.school_bound ?? null),
-      school_bound: p.school_bound ?? null,
-      permit_granted: p.permit_granted === true,
-      permit_reference: p.permit_reference || '',
-      permit_valid_until: p.permit_valid_until,
-      guardian_name: p.guardian_name || '',
-      // Der Angaben-Dialog füllt sein Feld damit. Fehlte bis zum 03.11.2026 -
-      // jedes Speichern im Dialog überschrieb die Adresse, an die die
-      // Verträge des Kindes gehen, mit leer.
-      guardian_email: p.guardian_email || '',
-      tage,
-      verstoesse: tage.reduce((s, t) => s + t.befunde.filter((b: any) => b.art === 'verstoss').length, 0),
-    }
-  })
+  const ergebnisse = await jugendschutzPersonen(db, projectId, heuteISO())
 
   // Wer kein Geburtsdatum hat, mit Namen: Die Seite fragt es dort ab. Vorher
   // nur die Anzahl - und keine Seite hatte ein Feld dafür (Fund 263).

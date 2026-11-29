@@ -1,19 +1,26 @@
 import { Router } from 'express'
 import { genehmigungsMeldungen } from '../lib/genehmigungen'
 import { fahrtenDerDispo } from './fahrdispo'
-import { teileGanz } from '../lib/board'
+import { teileGanz, plusTage, TEIL_SPALTEN } from '../lib/board'
 import { offeneCoverSets } from '../lib/coverSets'
 import { arbeitszeitEinstellung } from '../lib/arbeitszeitProjekt'
 import { pruefeTag, pruefeRuhezeit } from '../lib/arbeitszeit'
 import { db } from '../db'
 import { requireMember } from '../middleware/projectAuth'
 import { ruhezeit } from '../lib/drehzeit'
-import { istIsoDatum, heuteISO } from '../lib/datum'
+import { heuteISO } from '../lib/datum'
 import { sperrtagKonflikte } from '../lib/sperrtage'
 import { ohneGagen } from '../lib/gagenschutz'
 import { massgeblicheKalkulation, massgeblicherFinanzierungsplan, finanzierungsstand, ausKalkulation } from '../lib/kalkulation'
 import { KEIN_DREHTAG_SQL } from '../lib/drehtage'
 import { effektiveUnit, drehtagNameSql } from '../lib/units'
+import {
+  datumText, jugendschutzMeldungen, daemmerungsMeldungen, entfalleneMeldungen, vertragMeldungen, kalkulationsMeldungen,
+  VERTRAG_TAGE, type Gruppe, type DaemmerungsTag,
+} from '../lib/konflikte'
+import { jugendschutzPersonen } from '../lib/jugendschutzProjekt'
+import { sonnenzeiten, hatKoordinaten } from '../lib/sonne'
+import { auswertung } from '../lib/ffaSchema'
 
 const router = Router()
 
@@ -32,23 +39,14 @@ router.use('/projects/:projectId', requireMember)
  * Vertrauen, das sie nicht deckt. Deshalb steht ein Ausfall jetzt im Log UND
  * im Ergebnis - der Radar sagt, was er nicht prüfen konnte.
  */
-/**
- * Ein Drehtagsdatum für den Satz: "04.11.2026" oder "ohne Datum".
- * Gemessen am 25.10.2026 stand ohne Datum "Drehtag 1 () enthält keine
- * Szenen", sonst das ISO-Datum mitten im deutschen Satz.
- */
 /** Seiten in Achteln als "1 7/8". */
 function achtelText(achtel: number): string {
   const ganze = Math.floor(achtel / 8), rest = achtel % 8
   return ganze === 0 ? `${rest}/8` : rest === 0 ? String(ganze) : `${ganze} ${rest}/8`
 }
 
-function datumText(datum: unknown): string {
-  const d = String(datum ?? '')
-  return istIsoDatum(d) ? d.split('-').reverse().join('.') : 'ohne Datum'
-}
-
-async function pruefung(name: string, ziel: any[], fn: () => Promise<void>) {
+async function pruefung(name: string, ziel: any[], fn: () => Promise<void>, gruppe: Gruppe = 'weitere') {
+  const vorher = ziel.length
   try {
     await fn()
   } catch (e: any) {
@@ -60,6 +58,7 @@ async function pruefung(name: string, ziel: any[], fn: () => Promise<void>) {
       link: '',
     })
   }
+  for (const k of ziel.slice(vorher)) k.gruppe ??= gruppe
 }
 
 /**
@@ -240,36 +239,37 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
   await pruefung('Arbeitszeit', conflicts, async () => {
     const e = await arbeitszeitEinstellung(db, pid)
     const zeilen = await db.all(`
-      SELECT cse.person_type, cse.person_id, cse.call_time, cs.general_call, cs.planned_wrap, sd.date, sd.day_number
+      SELECT cse.person_type, cse.person_id, cse.call_time, cs.general_call, cs.planned_wrap, sd.id AS tag_id, sd.date, ${drehtagNameSql('sd', 'u')} AS tag
         FROM call_sheet_entries cse
         JOIN call_sheets cs ON cse.call_sheet_id = cs.id
         JOIN shoot_days sd ON cs.shoot_day_id = sd.id
+        LEFT JOIN units u ON u.id = ${effektiveUnit('sd')}
        WHERE sd.project_id = ? AND sd.status NOT IN ${KEIN_DREHTAG_SQL}
        ORDER BY sd.date, sd.day_number`, [pid]) as any[]
     const namen = new Map<string, string>([
       ...((await db.all('SELECT id, actor_name AS name FROM "cast" WHERE project_id = ?', [pid])) as any[]).map((c): [string, string] => [`cast:${c.id}`, c.name]),
       ...((await db.all('SELECT id, name FROM crew WHERE project_id = ?', [pid])) as any[]).map((c): [string, string] => [`crew:${c.id}`, c.name]),
     ])
-    const jeTag = new Map<string, { tag: number; befunde: Map<string, string[]> }>()
+    const jeTag = new Map<number, { tag: string; datum: string; befunde: Map<string, string[]> }>()
     for (const z of zeilen) {
       const call = z.call_time ?? z.general_call
       const wrap = z.planned_wrap ?? e.defaultWrap
       for (const b of pruefeTag({ call, wrap }, e.regel)) {
         if (b.art === 'hinweis') continue
-        const eintrag = jeTag.get(z.date) ?? { tag: z.day_number, befunde: new Map<string, string[]>() }
+        const eintrag = jeTag.get(z.tag_id) ?? { tag: z.tag, datum: z.date, befunde: new Map<string, string[]>() }
         const schluessel = `${b.quelle}: ${b.art === 'verstoss' ? 'Verstoß' : 'zuschlagspflichtig'}`
         const name = namen.get(`${z.person_type}:${z.person_id}`)
         if (name) eintrag.befunde.set(schluessel, [...(eintrag.befunde.get(schluessel) ?? []), name])
-        jeTag.set(z.date, eintrag)
+        jeTag.set(z.tag_id, eintrag)
       }
     }
-    for (const [datum, { tag, befunde }] of jeTag) {
+    for (const [tagId, { tag, datum, befunde }] of jeTag) {
       for (const [art, leute] of befunde) {
         conflicts.push({
           severity: art.includes('Verstoß') ? 'warning' : 'info', category: 'Arbeitszeit',
-          message: `Drehtag ${tag} (${datumText(datum)}): ${leute.length} ${leute.length === 1 ? 'Person' : 'Personen'} über der Tagesarbeitszeit - ${art}`,
+          message: `${tag} (${datumText(datum)}): ${leute.length} ${leute.length === 1 ? 'Person' : 'Personen'} über der Tagesarbeitszeit - ${art}`,
           detail: `Nach eingestellter Regel (${e.regel === 'tarif' ? 'Tarifvertrag' : 'Gesetz'}), geplant bis zum Drehschluss der Dispo, abzüglich der Mindestpause: ${leute.slice(0, 5).join(', ')}${leute.length > 5 ? ` und ${leute.length - 5} weitere` : ''}`,
-          link: 'tagesdispo',
+          link: `tagesdispo/${tagId}`,
         })
       }
     }
@@ -290,7 +290,7 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
 
     // Get all call sheet entries for this project, joined to shoot day date
     const entries = await db.all(`
-      SELECT cse.person_type, cse.person_id, cse.call_time, sd.date, sd.day_number,
+      SELECT cse.person_type, cse.person_id, cse.call_time, sd.id AS tag_id, sd.date, sd.day_number,
              cs.general_call, cs.planned_wrap
       FROM call_sheet_entries cse
       JOIN call_sheets cs ON cse.call_sheet_id = cs.id
@@ -334,7 +334,7 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
     // Eine Meldung je Person, nicht je Nacht: 45 Drehtage × 100 Leute hätten
     // sonst tausende Einzelwarnungen erzeugt, in denen die wichtigen untergehen.
     for (const [key, days] of Object.entries(byPerson)) {
-      const verletzungen: Array<{ von: string; bis: string; stunden: number }> = []
+      const verletzungen: Array<{ von: string; bis: string; stunden: number; tag: number; quelle: string }> = []
       for (let i = 0; i < days.length - 1; i++) {
         const today = days[i]
         const tomorrow = days[i + 1]
@@ -354,7 +354,7 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         const befund = pruefeRuhezeit(wrapToday, callToday, tomorrow.call_time, einstellung.regel, turnaroundMins)
         const restMins = ruhezeit(wrapToday, callToday, tomorrow.call_time)
         if (befund.length > 0 && restMins !== null) {
-          verletzungen.push({ von: today.date, bis: tomorrow.date, stunden: Math.round(restMins / 60 * 10) / 10 })
+          verletzungen.push({ von: today.date, bis: tomorrow.date, stunden: Math.round(restMins / 60 * 10) / 10, tag: tomorrow.tag_id, quelle: befund[0].quelle })
         }
       }
       if (verletzungen.length === 0) continue
@@ -365,8 +365,8 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         message: verletzungen.length === 1
           ? `Turnaround-Verletzung: ${namen.get(key) || 'Unbekannt'}`
           : `Turnaround-Verletzung: ${namen.get(key) || 'Unbekannt'} (${verletzungen.length}×)`,
-        detail: `${liste}${verletzungen.length > 3 ? ` und ${verletzungen.length - 3} weitere` : ''}. Kürzeste Ruhezeit ${kuerzeste.stunden}h (Minimum: ${turnaroundMins / 60}h)`,
-        link: 'tagesdispo'
+        detail: `${liste}${verletzungen.length > 3 ? ` und ${verletzungen.length - 3} weitere` : ''}. Kürzeste Ruhezeit ${kuerzeste.stunden}h (Minimum: ${turnaroundMins / 60}h, ${kuerzeste.quelle})`,
+        link: `tagesdispo/${kuerzeste.tag}`
       })
     }
   })
@@ -388,7 +388,7 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         link: 'drehplan'
       })
     })
-  })
+  }, 'ueberschneidung')
 
   // 11a. Dieselbe Figur am selben Datum in zwei Units (AP C2, R3): Niemand
   // steht an zwei Sets zugleich.
@@ -411,7 +411,7 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         link: 'drehplan',
       })
     }
-  })
+  }, 'ueberschneidung')
 
   // 11b. Dasselbe Motiv am selben Datum in zwei Units: oft gewollt (Second
   // Unit dreht Totalen am selben Ort), deshalb nur ein Hinweis.
@@ -434,12 +434,12 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         link: 'drehplan',
       })
     }
-  })
+  }, 'ueberschneidung')
 
   // 11c. Dieselbe Person des Stabs auf zwei Dispos am selben Datum
   await pruefung('Stab auf zwei Dispos', conflicts, async () => {
     const doppelt = await db.all(`${AKTIVE_TAGE}
-      SELECT c.name, b.date, string_agg(DISTINCT b.name, ', ') AS tage
+      SELECT c.name, b.date, string_agg(DISTINCT b.name, ', ') AS tage, MIN(b.id) AS tag_id
         FROM benannt b
         JOIN call_sheets cs ON cs.shoot_day_id = b.id
         JOIN call_sheet_entries e ON e.call_sheet_id = cs.id AND e.person_type = 'crew'
@@ -453,10 +453,10 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         severity: 'error', category: 'Stab',
         message: `${d.name} steht am ${datumText(d.date)} auf zwei Dispos`,
         detail: `${d.tage} - aus einer der Dispos nehmen oder die Unit der Person prüfen.`,
-        link: 'tagesdispo',
+        link: `tagesdispo/${d.tag_id}`,
       })
     }
-  })
+  }, 'ueberschneidung')
 
   // 11d. Ein Tag nur mit Außenszenen, und das Projekt kennt kein offenes
   // Cover-Set (AP C5): bei Regen gibt es nichts zum Ausweichen
@@ -485,14 +485,16 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
   // mehr Mitfahrende als Plätze
   await pruefung('Fahrdispo', conflicts, async () => {
     const dispos = await db.all(
-      `SELECT cs.id, ${drehtagNameSql('sd', 'u')} AS name, sd.date FROM call_sheets cs JOIN shoot_days sd ON sd.id = cs.shoot_day_id
+      `SELECT cs.id, sd.id AS tag_id, ${drehtagNameSql('sd', 'u')} AS name, sd.date FROM call_sheets cs JOIN shoot_days sd ON sd.id = cs.shoot_day_id
         LEFT JOIN units u ON u.id = ${effektiveUnit('sd')}
        WHERE sd.project_id = ? AND EXISTS (SELECT 1 FROM call_sheet_rides r WHERE r.call_sheet_id = cs.id)
        ORDER BY sd.date, sd.day_number`, [pid]) as any[]
     for (const d of dispos) {
       for (const f of await fahrtenDerDispo(db, Number(d.id))) {
         for (const h of f.hinweise) {
-          conflicts.push({ severity: 'warning', category: 'Fahrdispo', message: `${d.name} (${datumText(d.date)}): ${h}`, detail: [f.vehicle_name, f.from_place].filter(Boolean).join(' · '), link: 'tagesdispo' })
+          conflicts.push({ severity: 'warning', category: 'Fahrdispo', message: `${d.name} (${datumText(d.date)}): ${h}`, detail: [f.vehicle_name, f.from_place].filter(Boolean).join(' · '), link: `tagesdispo/${d.tag_id}`,
+            // Dasselbe Fahrzeug zweimal ist eine Überschneidung, zu wenige Plätze nicht
+            ...(/andere Fahrt/.test(h) ? { gruppe: 'ueberschneidung' } : {}) })
         }
       }
     }
@@ -509,7 +511,7 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         link: 'sperrtage',
       })
     }
-  })
+  }, 'nicht_verfuegbar')
 
   // 13. Drehgenehmigungen (AP C3): Drehtag an einem Motiv mit "Genehmigung
   // nötig" ohne vorliegende Genehmigung, die das Datum abdeckt
@@ -523,6 +525,91 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
         link: 'motive',
       })
     }
+  }, 'nicht_verfuegbar')
+
+  // 14. Jugendschutz - dieselbe Aufbereitung wie die Jugendschutz-Seite (AP D7)
+  await pruefung('Jugendschutz', conflicts, async () => {
+    conflicts.push(...jugendschutzMeldungen(await jugendschutzPersonen(db, Number(pid), heuteISO())))
+  }, 'nicht_verfuegbar')
+
+  // 15. Dämmerung: Drehzeit der Dämmerungsszenen gegen das Licht am Motiv
+  await pruefung('Dämmerung', conflicts, async () => {
+    const zeilen = await db.all(`
+      SELECT sd.id AS tag_id, ${drehtagNameSql('sd', 'u')} AS tag, sd.date, s.scene_number, s.day_night, s.day_for_night,
+             ${TEIL_SPALTEN},
+             l.name AS motiv, l.lat, l.lng, dl.name AS dispo_motiv, dl.lat AS dispo_lat, dl.lng AS dispo_lng
+        FROM shoot_days sd
+        JOIN shoot_day_scenes sds ON sds.shoot_day_id = sd.id
+        JOIN scenes s ON s.id = sds.scene_id AND NOT s.omitted
+        LEFT JOIN locations l ON l.id = s.location_id
+        LEFT JOIN call_sheets cs ON cs.shoot_day_id = sd.id
+        LEFT JOIN locations dl ON dl.id = cs.location_id
+        LEFT JOIN units u ON u.id = ${effektiveUnit('sd')}
+       WHERE sd.project_id = ? AND sd.date <> '' AND sd.status NOT IN ${KEIN_DREHTAG_SQL} AND sd.status <> 'Abgedreht'
+       ORDER BY sd.date, sd.day_number, sds.sort_order`, [pid]) as any[]
+    const tage = new Map<number, any[]>()
+    for (const z of zeilen) tage.set(z.tag_id, [...(tage.get(z.tag_id) ?? []), z])
+    const geprueft: DaemmerungsTag[] = [...tage.values()].map((eigene) => {
+      // Das Motiv des Tages: das der Dispo, sonst das erste seiner Szenen mit Koordinaten
+      const ort = [{ name: eigene[0].dispo_motiv, lat: eigene[0].dispo_lat, lng: eigene[0].dispo_lng }, ...eigene.map((z) => ({ name: z.motiv, lat: z.lat, lng: z.lng }))]
+        .find((o) => hatKoordinaten(o.lat, o.lng))
+      const { aufgang, untergang } = sonnenzeiten(String(eigene[0].date).slice(0, 10), ort?.lat, ort?.lng)
+      return {
+        name: eigene[0].tag, datum: String(eigene[0].date).slice(0, 10), sonne: { aufgang, untergang, ort: ort?.name ?? null },
+        szenen: eigene.map((z) => ({ nummer: z.scene_number, day_night: z.day_night, minuten: Number(z.estimated_minutes) || 0, day_for_night: z.day_for_night === true })),
+      }
+    })
+    conflicts.push(...daemmerungsMeldungen(geprueft))
+  })
+
+  // 16. Entfallene Szene (AP A3) noch im Drehplan - etwa aus einer alten Version
+  await pruefung('Entfallene Szenen', conflicts, async () => {
+    conflicts.push(...entfalleneMeldungen(await db.all(`
+      SELECT s.scene_number, s.title, sd.date, ${drehtagNameSql('sd', 'u')} AS tag
+        FROM shoot_day_scenes sds
+        JOIN scenes s ON s.id = sds.scene_id AND s.omitted
+        JOIN shoot_days sd ON sd.id = sds.shoot_day_id
+        LEFT JOIN units u ON u.id = ${effektiveUnit('sd')}
+       WHERE sd.project_id = ? AND sd.status NOT IN ${KEIN_DREHTAG_SQL} AND sd.status <> 'Abgedreht'
+       ORDER BY sd.date, sd.day_number`, [pid]) as any[]))
+  })
+
+  // 17. Auf einer Dispo der nächsten 14 Tage ohne bestätigten Vertrag - nur
+  // für die Produktion (lib/gagenschutz.ts). Bestätigt ist auch, wessen
+  // unterschriebenes Exemplar am Vertrag liegt (AP A5). Gruppen der
+  // Komparserie schließen keinen Vertrag (AP C1).
+  if (!ohneGagen(req)) await pruefung('Verträge', conflicts, async () => {
+    const heute = heuteISO()
+    const ohne = await db.all(`
+      SELECT p.name, MIN(sd.date) AS datum
+        FROM call_sheet_entries e
+        JOIN call_sheets cs ON cs.id = e.call_sheet_id
+        JOIN shoot_days sd ON sd.id = cs.shoot_day_id
+        JOIN (SELECT 'cast' AS art, id, actor_name AS name FROM "cast" WHERE project_id = ?
+              UNION ALL SELECT 'crew', id, name FROM crew WHERE project_id = ?
+              UNION ALL SELECT 'extra', id, name FROM extras WHERE project_id = ? AND NOT is_group) p
+          ON p.art = e.person_type AND p.id = e.person_id
+       WHERE sd.project_id = ? AND sd.status NOT IN ${KEIN_DREHTAG_SQL} AND sd.status <> 'Abgedreht'
+         AND sd.date >= ? AND sd.date <= ?
+         AND NOT EXISTS (
+           SELECT 1 FROM contracts v
+            WHERE v.project_id = sd.project_id AND v.person_type = e.person_type AND v.person_id = e.person_id
+              AND (v.status = 'bestaetigt' OR EXISTS (
+                SELECT 1 FROM project_files f WHERE f.project_id = v.project_id AND f.entity_type = 'contract'
+                   AND f.entity_id = v.id AND f.kind = 'vertrag' AND f.deleted_at IS NULL)))
+       GROUP BY p.art, p.id, p.name
+       ORDER BY MIN(sd.date), p.name`,
+      [pid, pid, pid, pid, heute, plusTage(heute, VERTRAG_TAGE)]) as any[]
+    conflicts.push(...vertragMeldungen(ohne.map((o) => ({ name: o.name || 'Ohne Namen', datum: o.datum }))))
+  })
+
+  // 18. Unvollständige Kalkulation im FFA-Schema (AP B1), nur Produktion
+  if (!ohneGagen(req)) await pruefung('Kalkulation', conflicts, async () => {
+    const k = await massgeblicheKalkulation(pid)
+    if (!k || k.schema !== 'ffa') return
+    const version = await db.get('SELECT * FROM budget_versions WHERE id = ?', [k.id]) as any
+    const zeilen = await db.all('SELECT cost_group, social, total_cents FROM budget_lines WHERE budget_version_id = ?', [k.id]) as any[]
+    conflicts.push(...kalkulationsMeldungen({ name: k.name, hinweise: auswertung(zeilen, version).hinweise }))
   })
 
   res.json({ data: conflicts, error: null })

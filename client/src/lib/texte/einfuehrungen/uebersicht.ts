@@ -47,9 +47,9 @@ export const uebersicht: Record<string, Schritt[]> = {
       ziel: 'konflikte',
       titel: { de: 'Der Konfliktradar', en: 'The conflict radar', fr: 'Le radar des conflits' },
       text: {
-        de: 'Er prüft laufend das ganze Projekt: Szenen doppelt oder gar nicht eingeplant, leere Drehtage, zu kurze Ruhezeiten, Besetzung an ihren Sperrtagen, Szenen ohne Motiv und mehr. Fehler sind rot, Warnungen gelb; beide zählt auch die Seitenleiste. "Details anzeigen" öffnet die ganze Liste.',
-        en: 'It keeps checking the whole project: scenes scheduled twice or not at all, empty shoot days, rest periods too short, cast on blocked days, scenes without a location and more. Errors are red, warnings yellow; the sidebar counts both. "Show details" opens the full list.',
-        fr: "Il vérifie en continu tout le projet : scènes planifiées deux fois ou pas du tout, jours vides, repos trop courts, acteurs pendant leurs jours bloqués, scènes sans décor, etc. Les erreurs sont rouges, les avertissements jaunes ; la barre latérale compte les deux. « Afficher les détails » ouvre la liste complète.",
+        de: 'Er prüft laufend das ganze Projekt: Szenen nicht eingeplant, leere Drehtage, zu kurze Ruhezeiten, Jugendschutz, Besetzung an ihren Sperrtagen, fehlende Genehmigungen und mehr. Fehler sind rot, Warnungen gelb; beide zählt auch die Seitenleiste. "Details anzeigen" öffnet die ganze Liste.',
+        en: 'It keeps checking the whole project: unscheduled scenes, empty shoot days, rest periods too short, child protection, cast on blocked days, missing permits and more. Errors are red, warnings yellow; the sidebar counts both. "Show details" opens the full list.',
+        fr: "Il vérifie en continu tout le projet : scènes non planifiées, jours vides, repos trop courts, protection des mineurs, acteurs pendant leurs jours bloqués, autorisations manquantes, etc. Les erreurs sont rouges, les avertissements jaunes ; la barre latérale compte les deux. « Afficher les détails » ouvre la liste complète.",
       },
       wirktAuf: ['konfliktradar'],
     },

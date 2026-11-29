@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
 import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useUngespeichert } from '@/lib/speicherstand'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useDownload } from '@/lib/useDownload'
@@ -54,6 +54,9 @@ export function Component() {
   // Den Jugendschutz braucht das Set trotzdem - er bleibt für alle.
   const { rolle, siehtGagen } = useSchreibrecht()
   const nurJugendschutz = !!rolle && !siehtGagen
+  // Der Konfliktradar springt auf den Reiter (AP D7)
+  const [suche] = useSearchParams()
+  const reiter = nurJugendschutz || suche.get('reiter') === 'jugendschutz' ? 'jugendschutz' : 'personen'
 
   return (
     <div className="px-5 py-6 sm:p-6 max-w-5xl mx-auto space-y-4">
@@ -69,7 +72,7 @@ export function Component() {
         </p>
       )}
 
-      <Tabs key={nurJugendschutz ? 'js' : 'alle'} defaultValue={nurJugendschutz ? 'jugendschutz' : 'personen'}>
+      <Tabs key={nurJugendschutz ? 'js' : 'alle'} defaultValue={reiter}>
         <TabsList data-einfuehrung="reiter">
           {!nurJugendschutz && (
           <TabsTrigger value="personen" data-einfuehrung="reiter-personen">

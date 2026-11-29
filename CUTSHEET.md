@@ -136,8 +136,9 @@ Material. Ein Vorschlag wird mit einem Klick zur Besetzung.
 ### Drehplanung
 
 Drehplan mit Drehtagen und Szenenzuordnung, Stäbchenplan (Stripboard) zum
-Umsortieren, Kalender, Sperrtage, Feiertage, **Konfliktradar** (Doppelbuchung,
-zu kurze Ruhezeit, Motivkonflikte), Zeitanalyse, DOOD-Bericht
+Umsortieren, Kalender, Sperrtage, Feiertage, **Konfliktradar** (Überschneidungen,
+nicht Verfügbares wie Sperrtag, Genehmigung und Jugendschutz, Arbeits- und
+Ruhezeit, Dämmerungslicht, fehlende Verträge), Zeitanalyse, DOOD-Bericht
 (Day-out-of-Days), Vorschläge zur Optimierung.
 
 ### Motive, Equipment, Fahrzeuge
