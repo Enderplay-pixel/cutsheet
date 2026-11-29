@@ -185,7 +185,7 @@ Firma, ausdrücklich **nicht** auf Inhalte fremder Projekte.
 | **Listen** | `/projects/:id/listen` | Einlesen als CSV: Stab, Besetzung, Komparserie - mit Vorschau vor dem Übernehmen. Ausgeben dazu Szenen und Drehplan. | Wenn Daten aus einer Tabelle kommen oder dorthin sollen. |
 | **EmailCenter** | `/projects/:id/email` | Postausgang, Vorlagen, Empfängergruppen, Absenderidentität, Quittungen. | Wenn eine Mail nicht ankam - und zum Pflegen der Vorlagen. |
 | **AuditLog** | `/projects/:id/audit` | Jede Änderung mit Zeitpunkt, Person und Inhalt. Sechs Filter, seitenweise, CSV-Ausleitung. | Wenn jemand fragt „wer hat das geändert". |
-| **DatenschutzWerkzeuge** | `/projects/:id/datenschutz` | Auskunft nach Art. 15 DSGVO je Person, Zugriffsübersicht, Anonymisieren. | Auf Verlangen einer betroffenen Person. |
+| **DatenschutzWerkzeuge** | `/projects/:id/datenschutz` | Auskunft nach Art. 15 DSGVO je Person als lesbare Tabellen und PDF (bis zu 16 Bereiche), dazu maschinenlesbar als JSON (Art. 20); Zugriffsübersicht, Anonymisieren. Nur für die Produktion. | Auf Verlangen einer betroffenen Person. |
 | **Papierkorb** | `/projects/:id/papierkorb` | Alles, was im Projekt gelöscht wurde, 30 Tage lang wiederherstellbar; direkt nach dem Löschen auch über "Rückgängig" in der Meldung. | Nach einem Fehlklick. |
 | **Abschluss** | `/projects/:id/abschluss` | Prüfliste aus acht Quellen: offene Rechnungen, unbestätigte Verträge, Abnahmen ohne Entscheidung, fehlende Bewilligungen, nicht abgerechnete Reisen, KSK, Agenturanfragen, abgelaufene Nachweise. Dazu die Aufbewahrungsfristen. | Wenn ein Projekt vorbei scheint. |
 

@@ -13,9 +13,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
-import { ShieldCheck, FileSearch, UserX, Users, Download, AlertTriangle } from 'lucide-react'
+import { ShieldCheck, FileSearch, FileJson, UserX, Users, Download, AlertTriangle, Info } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { useT, useGebietsschema } from '@/lib/useT'
+import { useDownload } from '@/lib/useDownload'
+import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { uiT, type Lang } from '@/lib/i18n'
 import { datenschutzWerkzeugeT as dw } from '@/lib/texte/DatenschutzWerkzeuge'
 
@@ -29,6 +31,19 @@ export function Component() {
   const { projectId } = useParams()
   const pid = Number(projectId)
   const tt = useT()
+  // Der Server lehnt alle drei Werkzeuge unterhalb der Produktion ab - vorher
+  // sagte das erst die Fehlermeldung nach dem Klick
+  const { rolle, siehtGagen } = useSchreibrecht()
+  if (rolle && !siehtGagen) {
+    return (
+      <div className="px-5 py-6 sm:p-6 max-w-5xl mx-auto space-y-4">
+        <PageHeader title={tt(dw.titel)} subtitle={tt(dw.untertitel)} />
+        <p className="text-sm text-muted-foreground flex items-start gap-2">
+          <Info className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{tt(dw.nurProduktion)}
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="px-5 py-6 sm:p-6 max-w-5xl mx-auto space-y-4">
@@ -72,6 +87,8 @@ function Auskunft({ pid }: { pid: number }) {
   const [ergebnis, setErgebnis] = useState<any | null>(null)
   const tt = useT()
   const gs = useGebietsschema()
+  const download = useDownload()
+  const [pdfLaeuft, setPdfLaeuft] = useState(false)
 
   const abrufen = useMutation({
     mutationFn: () => api.datenschutz.auskunft(pid, art, Number(person)),
@@ -83,12 +100,14 @@ function Auskunft({ pid }: { pid: number }) {
 
   const herunterladen = () => {
     if (!ergebnis) return
-    const text = JSON.stringify(ergebnis, null, 2)
+    // Die rohen Einträge; Tabellen und Überschriften sind nur für Menschen
+    const { posten, ...kopf } = ergebnis
+    const text = JSON.stringify({ ...kopf, posten: posten.map(({ bereich, erklaerung, eintraege }: any) => ({ bereich, erklaerung, eintraege })) }, null, 2)
     const datei = new Blob([text], { type: 'application/json;charset=utf-8' })
     const url = URL.createObjectURL(datei)
     const a = document.createElement('a')
     a.href = url
-    a.download = `auskunft-${ergebnis.person?.name || ergebnis.person?.actor_name || 'person'}.json`
+    a.download = `auskunft-${ergebnis.name || 'person'}.json`
     a.click()
     // Erst später freigeben: Sofort freigegeben bricht manchem Browser der
     // Download ab (wie in lib/useDownload.ts)
@@ -115,7 +134,7 @@ function Auskunft({ pid }: { pid: number }) {
             </div>
             <div className="sm:col-span-2">
               <Label className="text-xs">{tt(dw.person)}</Label>
-              <Select value={person} onValueChange={setPerson}>
+              <Select value={person} onValueChange={v => { setPerson(v); setErgebnis(null) }}>
                 <SelectTrigger aria-label={tt(dw.person)} className="h-8 text-sm mt-1"><SelectValue placeholder={tt(dw.waehlen)} /></SelectTrigger>
                 <SelectContent>
                   {liste.map((p: any) => (
@@ -135,32 +154,61 @@ function Auskunft({ pid }: { pid: number }) {
 
       {ergebnis && (
         <Card>
-          <CardHeader className="pb-2 pt-3 flex-row items-center justify-between space-y-0">
+          <CardHeader className="pb-2 pt-3 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
             <CardTitle className="text-sm">
-              {ergebnis.person?.name || ergebnis.person?.actor_name}
+              {ergebnis.name}
               <span className="text-xs text-muted-foreground font-normal ml-2">
                 {tt(dw.stand).replace('{datum}', new Date(ergebnis.erstellt_am).toLocaleDateString(gs))}
               </span>
             </CardTitle>
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={herunterladen}>
-              <Download className="w-3.5 h-3.5 mr-1" />{tt(dw.alsDatei)}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" className="h-7 text-xs" title={tt(dw.alsPdfTitel)} disabled={pdfLaeuft}
+                onClick={async () => { setPdfLaeuft(true); try { await download(api.datenschutz.auskunftPdf(pid, art, Number(person)), 'auskunft.pdf') } finally { setPdfLaeuft(false) } }}>
+                <Download className="w-3.5 h-3.5 mr-1" />{tt(dw.alsPdf)}
+              </Button>
+              <Button variant="outline" size="sm" className="h-7 text-xs" title={tt(dw.maschinenlesbarTitel)} onClick={herunterladen}>
+                <FileJson className="w-3.5 h-3.5 mr-1" />{tt(dw.maschinenlesbar)}
+              </Button>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {(ergebnis.posten || []).map((posten: any) => (
-              <div key={posten.bereich}>
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium">{posten.bereich}</p>
-                  <Badge variant="secondary" className="text-xs font-normal">{posten.eintraege.length}</Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mt-0.5">{posten.erklaerung}</p>
-                {posten.eintraege.length > 0 && (
-                  <pre className="mt-2 text-xs bg-muted/40 rounded-lg p-3 overflow-x-auto max-h-48">
-                    {JSON.stringify(posten.eintraege, null, 2)}
-                  </pre>
-                )}
-              </div>
-            ))}
+          <CardContent className="space-y-5">
+            {ergebnis.posten.filter((p: any) => p.zeilen.length > 0).map((posten: any) => {
+              const paare = posten.spalten[0] === 'Angabe'
+              return (
+                <section key={posten.bereich}>
+                  <div className="flex items-baseline gap-2">
+                    <h3 className="text-sm font-medium">{posten.bereich}</h3>
+                    {!paare && (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {posten.zeilen.length === 1 ? tt(dw.eintrag) : tt(dw.eintraege).replace('{n}', String(posten.zeilen.length))}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">{posten.erklaerung}</p>
+                  <div className="mt-2 rounded-lg border border-border/60 overflow-x-auto max-h-96 overflow-y-auto">
+                    <table className="w-full text-xs">
+                      <thead className={paare ? 'sr-only' : 'bg-muted/40'}>
+                        <tr>{posten.spalten.map((s: string) => <th key={s} scope="col" className="text-left font-medium text-muted-foreground px-3 py-1.5 whitespace-nowrap">{s}</th>)}</tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/40">
+                        {posten.zeilen.map((z: string[], i: number) => (
+                          <tr key={i}>
+                            {z.map((wert, j) => paare && j === 0
+                              ? <th key={j} scope="row" className="text-left font-normal text-muted-foreground px-3 py-1.5 align-top w-2/5">{wert}</th>
+                              : <td key={j} className="px-3 py-1.5 align-top whitespace-pre-line break-words">{wert || '-'}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )
+            })}
+            {ergebnis.posten.some((p: any) => p.zeilen.length === 0) && (
+              <p className="text-xs text-muted-foreground">
+                {tt(dw.nichtsGespeichert).replace('{bereiche}', ergebnis.posten.filter((p: any) => p.zeilen.length === 0).map((p: any) => p.bereich).join(', '))}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}

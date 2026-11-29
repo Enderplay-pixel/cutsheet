@@ -269,9 +269,9 @@ export const werkzeuge: Record<string, Schritt[]> = {
       reiter: 'auskunft',
       titel: { de: 'Auskunft', en: 'Subject access', fr: "Droit d'accès" },
       text: {
-        de: "Person aus Stab, Besetzung oder Komparserie wählen: Alles, was dieses Projekt über sie gespeichert hat, steht an einer Stelle - als Datei zum Weitergeben.",
-        en: "Choose a person from crew, cast or extras: everything this project has stored about them appears in one place - as a file to hand over.",
-        fr: "Choisis une personne de l'équipe, du casting ou de la figuration : tout ce que ce projet a stocké sur elle apparaît au même endroit - en fichier à transmettre.",
+        de: "Person aus Stab, Besetzung oder Komparserie wählen: Alles, was dieses Projekt über sie gespeichert hat, steht in Tabellen an einer Stelle. \"Als PDF\" ist das Dokument für die betroffene Person, \"Maschinenlesbar\" die Datei zur Datenübertragung. Auskunft gibt nur die Produktion.",
+        en: "Choose a person from crew, cast or extras: everything this project has stored about them appears in tables in one place. \"As PDF\" is the document for the person, \"Machine-readable\" the file for data portability. Only production gives subject access.",
+        fr: "Choisis une personne de l'équipe, du casting ou de la figuration : tout ce que ce projet a stocké sur elle apparaît en tableaux au même endroit. « En PDF » est le document pour la personne, « Lisible par machine » le fichier de portabilité. Seule la production répond aux demandes d'accès.",
       },
     },
     {

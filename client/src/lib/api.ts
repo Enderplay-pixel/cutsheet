@@ -951,6 +951,8 @@ export const api = {
   datenschutz: {
     auskunft: (projectId: number, art: string, person: number) =>
       req<any>(`/projects/${projectId}/datenschutz/auskunft?art=${art}&person=${person}`),
+    auskunftPdf: (projectId: number, art: string, person: number) =>
+      `/api/projects/${projectId}/datenschutz/auskunft.pdf?art=${art}&person=${person}`,
     anonymisieren: (projectId: number, art: string, personId: number, grund: string) =>
       req<{ ersatzname: string; betroffen: Record<string, number>; hinweis: string }>(
         `/projects/${projectId}/datenschutz/anonymisieren`,

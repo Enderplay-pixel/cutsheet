@@ -175,6 +175,8 @@ beforeAll(async () => {
   const { default: konfliktRouter } = await import('../routes/conflicts')
   const { default: sonnenRouter } = await import('../routes/sun')
   app.use('/api', optionalAuth, konfliktRouter, sonnenRouter)
+  const { default: datenschutzRouter } = await import('../routes/datenschutz')
+  app.use('/api', optionalAuth, datenschutzRouter)
   const { default: tagesberichtRouter } = await import('../routes/dailyreports')
   app.use('/api', optionalAuth, tagesberichtRouter)
   const { default: kalkulationRouter } = await import('../routes/budget')
@@ -5184,6 +5186,115 @@ describe('Konfliktradar erweitern (AP D7)', () => {
     expect(ruhe.link).toBe(`tagesdispo/${t2}`)
     const az = alle.find((k) => k.category === 'Arbeitszeit' && /§ 3 ArbZG/.test(k.message))
     expect(az.link).toBe(`tagesdispo/${t1}`)
+  })
+})
+
+describe('Datenschutz-Auskunft lesbar (AP D8)', () => {
+  let p = 0, mara = 0, lars = 0
+  beforeAll(async () => {
+    p = (await db.run("INSERT INTO projects (title, owner_id, production_company) VALUES ('Auskunft D8', ?, 'Nordlicht Film')", [nutzerId])).id
+    const rolle = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])).id
+    mara = (await db.run(
+      `INSERT INTO cast (project_id, character_id, actor_name, email, phone, agency, fee_per_day, hold_fee_per_day, birthdate, notes)
+       VALUES (?, ?, 'Mara Lind', 'mara@d8.test', '0170 77', 'Agentur Nord', 123400, 45600, '1990-05-02', 'Vegetarierin')`, [p, rolle])).id
+    lars = (await db.run("INSERT INTO crew (project_id, name, role, department, email, fee_per_day) VALUES (?, 'Lars Weber', 'Fahrer', 'Produktion', 'lars@d8.test', 98700)", [p])).id
+    const szene = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '4', 'Deich')", [p])).id
+    const tag = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-05-12')", [p])).id
+    const dispo = (await db.run('INSERT INTO call_sheets (shoot_day_id) VALUES (?)', [tag])).id
+    const eintrag = (await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time, makeup_time, public_token) VALUES (?, 'cast', ?, 435, 400, 'geheim-d8')", [dispo, mara])).id
+    await db.run("INSERT INTO timesheets (project_id, shoot_day_id, person_type, person_id, call_time, wrap_time, break_minutes, status) VALUES (?, ?, 'cast', ?, 435, 1080, 45, 'geprueft')", [p, tag, mara])
+    await db.run("INSERT INTO cast_blackout_dates (project_id, cast_id, start_date, end_date, reason) VALUES (?, ?, '2027-06-01', '2027-06-03', 'Theater')", [p, mara])
+    const termin = (await db.run("INSERT INTO project_events (project_id, title, start_date, type) VALUES (?, 'Leseprobe', '2027-04-30', 'Probe')", [p])).id
+    await db.run("INSERT INTO event_people (project_id, event_id, person_type, person_id) VALUES (?, ?, 'cast', ?)", [p, termin, mara])
+    await db.run("INSERT INTO contracts (project_id, person_type, person_id, kind, title, body, status, fee_cents, token) VALUES (?, 'cast', ?, 'darsteller', 'Vertrag Mara', 'Gage 1.234,00 EUR', 'bestaetigt', 123400, 'geheim-v8')", [p, mara])
+    await db.run("INSERT INTO trips (project_id, person_type, person_id, person_name, purpose, from_date, to_date, kilometers) VALUES (?, 'cast', ?, 'Mara Lind', 'Dreh Husum', '2027-05-11', '2027-05-13', 320)", [p, mara])
+    await db.run("INSERT INTO catering_preferences (project_id, person_type, person_id, dietary, allergies) VALUES (?, 'cast', ?, 'vegetarisch', 'Nüsse')", [p, mara])
+    await db.run("INSERT INTO email_outbox (project_id, subject, html, recipient_email, status) VALUES (?, 'Dispo Tag 1', '<p>x</p>', 'MARA@d8.test', 'ohne_versand')", [p])
+    await db.run("INSERT INTO continuity_notes (project_id, scene_id, cast_id, category, description, shoot_day_id) VALUES (?, ?, ?, 'kostüm', 'Roter Schal', ?)", [p, szene, mara, tag])
+    const bus = (await db.run("INSERT INTO vehicles (project_id, name, driver_crew_id) VALUES (?, 'Bus', ?)", [p, lars])).id
+    const fahrt = (await db.run("INSERT INTO call_sheet_rides (call_sheet_id, vehicle_id, driver_crew_id, depart_time, from_place, to_place) VALUES (?, ?, ?, 380, 'Hotel', 'Deich')", [dispo, bus, lars])).id
+    await db.run('INSERT INTO call_sheet_ride_people (ride_id, entry_id) VALUES (?, ?)', [fahrt, eintrag])
+  })
+  const bereich = (a: any, name: string) => a.posten.find((x: any) => x.bereich === name)
+
+  it('je Bereich eine Tabelle mit deutschen Feldnamen und lesbaren Werten', async () => {
+    const a = (await hole(`/api/projects/${p}/datenschutz/auskunft?art=cast&person=${mara}`, tokenInhaber)).daten
+    expect(a).toMatchObject({ projekt: 'Auskunft D8', erstellt_von: 'Inhaberin', verantwortlich: 'Nordlicht Film', name: 'Mara Lind' })
+    expect(a.posten.map((x: any) => x.bereich)).toEqual([
+      'Stammdaten', 'Kontakt', 'Einsätze', 'Arbeitszeiten', 'Tagesberichte', 'Sperrtage', 'Termine', 'Verträge', 'Reisen', 'Unterkunft',
+      'Fahrten', 'Verpflegung', 'Anschlussnotizen', 'Verteiler', 'Casting', 'E-Mails',
+    ])
+    const paare = Object.fromEntries(bereich(a, 'Stammdaten').zeilen)
+    expect(paare).toMatchObject({ Name: 'Mara Lind', Figur: 'Johanna', Geburtsdatum: '02.05.1990', 'Gage je Tag': '1.234,00\u00a0€', Notizen: 'Vegetarierin' })
+    expect(Object.fromEntries(bereich(a, 'Kontakt').zeilen)).toMatchObject({ 'E-Mail': 'mara@d8.test', Telefon: '0170 77', Agentur: 'Agentur Nord' })
+    expect(bereich(a, 'Einsätze')).toMatchObject({ spalten: ['Drehtag', 'Datum', 'Call', 'Maske', 'Eingecheckt'], zeilen: [['Drehtag 1', '12.05.2027', '07:15', '06:40', 'Nein']] })
+    expect(bereich(a, 'Arbeitszeiten').zeilen).toEqual([['Drehtag 1', '12.05.2027', '07:15', '18:00', '45 Min.', expect.any(String), 'geprüft']])
+    expect(bereich(a, 'Sperrtage').zeilen).toEqual([['01.06.2027', '03.06.2027', 'Theater']])
+    expect(bereich(a, 'Termine').zeilen).toEqual([['Leseprobe', 'Probe', '30.04.2027']])
+    expect(bereich(a, 'Verträge').zeilen[0]).toEqual(expect.arrayContaining(['Vertrag Mara', 'Darstellervertrag', 'bestätigt', '1.234,00\u00a0€']))
+    expect(bereich(a, 'Reisen').zeilen[0]).toEqual(expect.arrayContaining(['Dreh Husum', '11.05.2027', '13.05.2027', '320 km']))
+    expect(bereich(a, 'Fahrten').zeilen).toEqual([['Drehtag 1', '12.05.2027', 'Mitfahrt', '06:20', 'Hotel', 'Deich', 'Bus']])
+    expect(bereich(a, 'Verpflegung').zeilen).toEqual([['vegetarisch', 'Nüsse']])
+    expect(bereich(a, 'Anschlussnotizen').zeilen).toEqual([['12.05.2027', '4', 'kostüm', 'Roter Schal']])
+    expect(bereich(a, 'E-Mails').zeilen[0]).toEqual(expect.arrayContaining(['Dispo Tag 1', 'nicht verschickt (kein Mailserver)']))
+    // Leere Bereiche stehen da und sagen es
+    expect(bereich(a, 'Casting')).toMatchObject({ zeilen: [], eintraege: [] })
+
+    // Stab: eigene Felder, Fahrzeug als Fahrer
+    const s = (await hole(`/api/projects/${p}/datenschutz/auskunft?art=crew&person=${lars}`, tokenInhaber)).daten
+    expect(Object.fromEntries(bereich(s, 'Stammdaten').zeilen)).toMatchObject({ Funktion: 'Fahrer', Abteilung: 'Produktion', 'Gage je Tag': '987,00\u00a0€', 'Fahrer von': 'Bus' })
+    expect(bereich(s, 'Fahrten').zeilen).toEqual([['Drehtag 1', '12.05.2027', 'Fahrer', '06:20', 'Hotel', 'Deich', 'Bus']])
+    expect(s.posten.some((x: any) => x.bereich === 'Sperrtage')).toBe(false)
+  })
+
+  it('keine Kennung, kein englischer Feldname, kein Zugangsschlüssel im Dokument', async () => {
+    const { auskunft, auskunftHtml } = await import('../lib/auskunft')
+    const a = (await auskunft(p, 'cast', mara))!
+    const html = auskunftHtml({ ...a, projekt: 'Auskunft D8', erstellt_am: '2026-11-29', erstellt_von: 'Inhaberin', verantwortlich: 'Nordlicht Film' })
+    const text = html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, '\n')
+    expect(text).toContain('Auskunft nach Artikel 15 DSGVO')
+    expect(text).toContain('Mara Lind')
+    expect(text).toContain('29.11.2026')
+    expect(text).toContain('Erstellt von')
+    expect(text).not.toMatch(/geheim-d8|geheim-v8/)
+    expect(text).not.toMatch(/\b(person_id|project_id|call_time|fee|status|birthdate|notes|created_at|undefined|null|NaN|true|false)\b/)
+    for (const x of a.posten) {
+      expect(x.spalten.every((t: string) => /^[A-ZÄÖÜ]/.test(t) && !/_/.test(t)), x.bereich).toBe(true)
+      expect(x.spalten.some((t: string) => /\bID\b|Kennung/i.test(t)), x.bereich).toBe(false)
+    }
+    // Die maschinenlesbare Fassung trägt ebenfalls keinen Zugangsschlüssel
+    expect(JSON.stringify(a)).not.toMatch(/geheim-d8|geheim-v8/)
+  })
+
+  it('ohne Recht auf Gagen: keine Gage und kein Vertrag, weder im Dokument noch in der Datei', async () => {
+    const { auskunft, auskunftHtml } = await import('../lib/auskunft')
+    const a = (await auskunft(p, 'cast', mara, { mitGagen: false }))!
+    const alles = JSON.stringify(a) + auskunftHtml({ ...a, projekt: 'x', erstellt_am: '2026-11-29', erstellt_von: 'Regie', verantwortlich: '' })
+    expect(alles).not.toMatch(/123400|1\.234,00|45600|456,00|Vertrag Mara/)
+    expect(a.posten.some((x) => x.bereich === 'Verträge')).toBe(false)
+    expect(Object.fromEntries(a.posten.find((x) => x.bereich === 'Stammdaten')!.zeilen)).toMatchObject({ Name: 'Mara Lind' })
+  })
+
+  it('Regie und fremde Konten bekommen weder Auskunft noch PDF; unbekannte Person 404', async () => {
+    const regie = (await db.run("INSERT INTO users (email, password_hash, name, role) VALUES ('regie-d8@example.com', 'x', 'Regie', 'user')")).id
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'director')", [p, regie])
+    const { signToken } = await import('../middleware/auth')
+    const tokenRegie = signToken({ id: regie, email: 'regie-d8@example.com', name: 'Regie', role: 'user' } as any)
+    for (const t of [tokenRegie, tokenFremd]) {
+      expect((await hole(`/api/projects/${p}/datenschutz/auskunft?art=cast&person=${mara}`, t)).status).toBe(403)
+      expect((await hole(`/api/projects/${p}/datenschutz/auskunft.pdf?art=cast&person=${mara}`, t)).status).toBe(403)
+    }
+    expect((await hole(`/api/projects/${p}/datenschutz/auskunft.pdf?art=cast&person=999999`, tokenInhaber)).status).toBe(404)
+    expect((await hole(`/api/projects/${p}/datenschutz/auskunft.pdf?art=hund&person=${mara}`, tokenInhaber)).status).toBe(400)
+  })
+
+  it('jede Spalte der drei Personentabellen steht in der Auskunft oder hat einen Grund, es nicht zu tun', async () => {
+    const { STAMMFELDER, OHNE_AUSKUNFT } = await import('../lib/auskunft')
+    for (const [art, tabelle] of [['cast', 'cast'], ['crew', 'crew'], ['extra', 'extras']] as const) {
+      const spalten = (await db.all("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?", [tabelle])).map((z: any) => z.column_name)
+      const bekannt = new Set<string>([...STAMMFELDER[art].map((f: any) => f.spalte), ...Object.keys(OHNE_AUSKUNFT)])
+      expect(spalten.filter((s: string) => !bekannt.has(s)), tabelle).toEqual([])
+    }
   })
 })
 

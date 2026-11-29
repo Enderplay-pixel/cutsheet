@@ -248,7 +248,7 @@ Tage vorher.
 Anmeldung mit Mail und Passwort, **zweiter Faktor** (TOTP) mit
 Wiederherstellungscodes, Sitzungen einzeln widerrufbar. Änderungsprotokoll
 über alles, durchsuchbar und seitenweise, mit CSV-Ausleitung.
-Datenschutz-Werkzeuge (Auskunft, Zugriffsübersicht). Papierkorb mit
+Datenschutz-Werkzeuge (Auskunft als PDF und JSON, Zugriffsübersicht). Papierkorb mit
 Wiederherstellung. Sicherung und Import je Projekt. Bereitschaftsanzeige unter
 `/api/ready`.
 

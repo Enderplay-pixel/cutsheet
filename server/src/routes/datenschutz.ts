@@ -9,7 +9,11 @@ import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { requireAuth } from '../middleware/auth'
 import { getUserProjectRole, ROLE_RANK } from '../middleware/projectAuth'
-import { auskunft, anonymisiere, type Personenart } from '../lib/datenschutz'
+import { anonymisiere } from '../lib/datenschutz'
+import { auskunft, auskunftHtml, type Personenart } from '../lib/auskunft'
+import { ohneGagen } from '../lib/gagenschutz'
+import { dateiname } from '../lib/dateiname'
+import { generatePdf } from './pdf'
 import { heuteISO } from '../lib/datum'
 
 const router = Router()
@@ -25,29 +29,47 @@ async function darfVerwalten(req: Request, projectId: number): Promise<boolean> 
   return (ROLE_RANK[rolle || ''] ?? 0) >= ROLE_RANK.producer
 }
 
-// GET /api/projects/:projectId/datenschutz/auskunft?art=crew&person=5
-router.get('/projects/:projectId/datenschutz/auskunft', requireAuth, async (req: Request, res: Response) => {
+/** Die Auskunft mit ihrem Kopf - oder die Ablehnung. Für Bildschirm, Datei und PDF. */
+async function auskunftMitKopf(req: Request): Promise<{ status: number; fehler: string } | { daten: any }> {
   const projectId = Number(req.params.projectId)
-  if (!(await darfVerwalten(req, projectId))) {
-    return res.status(403).json({ data: null, error: 'Auskunft erteilt die Produktion' })
-  }
+  if (!(await darfVerwalten(req, projectId))) return { status: 403, fehler: 'Auskunft erteilt die Produktion' }
   const art = String(req.query.art || 'crew') as Personenart
-  if (!ARTEN.includes(art)) {
-    return res.status(400).json({ data: null, error: 'Unbekannte Personenart' })
-  }
-  const ergebnis = await auskunft(projectId, art, Number(req.query.person))
-  if (!ergebnis) return res.status(404).json({ data: null, error: 'Person nicht gefunden' })
+  if (!ARTEN.includes(art)) return { status: 400, fehler: 'Unbekannte Personenart' }
+  const ergebnis = await auskunft(projectId, art, Number(req.query.person), { mitGagen: !ohneGagen(req) })
+  if (!ergebnis) return { status: 404, fehler: 'Person nicht gefunden' }
 
-  const projekt = (await db.get('SELECT title FROM projects WHERE id = ?', [projectId])) as any
-  return res.json({
-    data: {
+  // Verantwortlich ist die Firma des Projekts, sonst die Produktionsfirma aus den Stammdaten
+  const projekt = (await db.get(
+    `SELECT p.title, COALESCE(NULLIF(c.legal_name, ''), NULLIF(c.name, ''), p.production_company) AS verantwortlich
+       FROM projects p LEFT JOIN companies c ON c.id = p.company_id WHERE p.id = ?`, [projectId])) as any
+  const konto = (await db.get('SELECT name, email FROM users WHERE id = ?', [(req as any).user.id])) as any
+  return {
+    daten: {
       erstellt_am: heuteISO(),
+      erstellt_von: konto?.name || konto?.email || '',
       projekt: projekt?.title || '',
+      verantwortlich: projekt?.verantwortlich || '',
       rechtsgrundlage: 'Auskunft nach Artikel 15 DSGVO',
       ...ergebnis,
     },
-    error: null,
-  })
+  }
+}
+
+// GET /api/projects/:projectId/datenschutz/auskunft?art=crew&person=5
+router.get('/projects/:projectId/datenschutz/auskunft', requireAuth, async (req: Request, res: Response) => {
+  const a = await auskunftMitKopf(req)
+  if ('fehler' in a) return res.status(a.status).json({ data: null, error: a.fehler })
+  return res.json({ data: a.daten, error: null })
+})
+
+// Dieselbe Auskunft als Dokument, das man der betroffenen Person schickt (AP D8)
+router.get('/projects/:projectId/datenschutz/auskunft.pdf', requireAuth, async (req: Request, res: Response) => {
+  const a = await auskunftMitKopf(req)
+  if ('fehler' in a) return res.status(a.status).json({ data: null, error: a.fehler })
+  const pdf = await generatePdf(auskunftHtml(a.daten))
+  res.setHeader('Content-Type', 'application/pdf')
+  res.setHeader('Content-Disposition', `attachment; filename="auskunft-${dateiname(a.daten.name, 'person')}.pdf"`)
+  return res.send(pdf)
 })
 
 // POST /api/projects/:projectId/datenschutz/anonymisieren
