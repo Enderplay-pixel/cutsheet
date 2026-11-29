@@ -10,6 +10,7 @@ import { coverT } from '@/lib/texte/CoverSets'
 import { Switch } from '@/components/ui/switch'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNeueZeile } from '@/lib/neueZeile'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -196,7 +197,7 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
   const unassignedChars = characters.filter(c => !assignedCharIds.has(c.id))
 
   return (
-    <div className={cn('group border-b border-border/40 last:border-0')}>
+    <div data-zeile={scene.id} className={cn('group border-b border-border/40 last:border-0')}>
       {/* Compact header row - per Tastatur aufklappbar wie in der Besetzung */}
       <div
         className={cn(
@@ -207,6 +208,7 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
         tabIndex={0}
         data-einfuehrung="szene"
         aria-expanded={expanded}
+        data-aufklappen
         onClick={umschalten}
         onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); umschalten() } }}
       >
@@ -320,7 +322,7 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
             <div className="col-span-5">
               <Label className="text-xs text-muted-foreground">{tt(scenesT.detailTitle)}</Label>
               <Input value={form.title || ''} onChange={e => updateField('title', e.target.value)}
-                aria-label={tt(scenesT.detailTitle)} className="mt-1 h-8 text-sm" />
+                aria-label={tt(scenesT.detailTitle)} data-erstes-feld className="mt-1 h-8 text-sm" />
             </div>
             <div className="col-span-2">
               <Label className="text-xs text-muted-foreground">{tt(scenesT.detailIntExt)}</Label>
@@ -560,14 +562,19 @@ export function Component() {
     queryFn: () => api.characters.list(pid),
   })
 
+  // Nach dem Anlegen: Szene auf, Cursor im Schauplatz, Platzhalter markiert (AP D10)
+  const neueZeile = useNeueZeile()
   const createMutation = useMutation({
     // Die Nummer vergibt der Server - er kennt die höchste vergebene.
     mutationFn: () => api.scenes.create(pid, {
       title: 'Neue Szene', int_ext: 'INT', day_night: 'TAG', eighths: 8,
     }),
-    onSuccess: () => {
+    onSuccess: (neu: any) => {
+      // Ein Filter, in den die neue Szene nicht passt, versteckte sie samt Cursor
+      if (neu && !passt(neu)) { setFilterType('all'); setSearch('') }
       queryClient.invalidateQueries({ queryKey: ['scenes', pid] })
       queryClient.invalidateQueries({ queryKey: ['screenplay', pid] })
+      neueZeile(neu?.id)
     },
     onError: () => toast({ title: tt(scenesT.fehler), variant: 'destructive' }),
   })
@@ -594,7 +601,7 @@ export function Component() {
   const shotCount = aktive.filter((s: any) => s.shot_status === 'abgedreht').length
   const entfallenCount = (scenes || []).length - aktive.length
 
-  const filtered = (scenes || []).filter((s: any) => {
+  const passt = (s: any) => {
     const matchSearch = !search || s.title?.toLowerCase().includes(search.toLowerCase()) ||
       s.scene_number?.includes(search) || s.location_name?.toLowerCase().includes(search.toLowerCase())
     const matchFilter = filterType === 'all' ||
@@ -603,7 +610,8 @@ export function Component() {
       (filterType === 'abgedreht' && s.shot_status === 'abgedreht') ||
       (filterType === 'offen' && s.shot_status !== 'abgedreht')))
     return matchSearch && matchFilter
-  })
+  }
+  const filtered = (scenes || []).filter(passt)
 
   // Massenaktionen (AP D3): Bericht SALZWIND - "20 Duplikate einzeln löschen,
   // 32 Szenen einzeln ziehen". Gewählt wird aus den sichtbaren Szenen.
@@ -767,7 +775,7 @@ export function Component() {
               <>
                 <p className="text-sm font-medium mb-1">{tt(scenesT.noScenes)}</p>
                 <p className="text-xs mb-4">{tt(scenesT.noScenesHint)}</p>
-                <Button size="sm" onClick={() => createMutation.mutate()} disabled={!darfSchreiben}>
+                <Button size="sm" onClick={() => createMutation.mutate()} disabled={createMutation.isPending || !darfSchreiben}>
                   <Plus className="w-3.5 h-3.5 mr-1.5" />{tt(scenesT.newScene)}
                 </Button>
               </>

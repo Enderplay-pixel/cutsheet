@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNeueZeile } from '@/lib/neueZeile'
 import { api } from '@/lib/api'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -55,14 +56,14 @@ function EquipmentItemRow({ item, shootDayCount, onDelete }: { item: any; shootD
   const name = form.item || tt(equipT.position)
 
   return (
-    <tr className="border-b border-border/20 hover:bg-muted/10 group">
+    <tr data-zeile={item.id} className="border-b border-border/20 hover:bg-muted/10 group">
       <td className="py-2 pl-3">
         <Checkbox checked={!!form.checked} onCheckedChange={v => update('checked', v ? 1 : 0)} disabled={!canEdit}
           aria-label={tt(equipT.ariaGepackt).replace('{item}', name)} />
       </td>
       <td className="py-2 px-2">
         <Input value={form.item || ''} onChange={e => update('item', e.target.value)} disabled={!canEdit}
-          aria-label={tt(equipT.ariaBezeichnung)}
+          aria-label={tt(equipT.ariaBezeichnung)} data-erstes-feld
           className={`h-7 text-sm border-0 bg-transparent focus-visible:ring-1 ${form.checked ? 'line-through text-muted-foreground' : ''}`} />
       </td>
       <td className="py-2 px-2 w-16">
@@ -126,11 +127,13 @@ function EquipmentListCard({ list, shootDayCount }: { list: any; shootDayCount: 
     queryFn: () => api.equipment.listItems(list.id),
   })
 
+  // Nach dem Anlegen steht der Cursor in der neuen Zeile (AP D10)
+  const neueZeile = useNeueZeile()
   const createItem = useMutation({
     mutationFn: () => api.equipment.createItem(list.id, {
       item: tt(equipT.neuePosition), quantity: 1, supplier: '', rental_per_day_cents: 0, total_days: shootDayCount || 1
     }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['equipment-items', list.id] }),
+    onSuccess: (neu: any) => { queryClient.invalidateQueries({ queryKey: ['equipment-items', list.id] }); neueZeile(neu?.id) },
   })
 
   const deleteItem = useMutation({

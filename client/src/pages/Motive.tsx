@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNeueZeile } from '@/lib/neueZeile'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -460,14 +461,14 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
     : null
 
   return (
-    <div className={cn(
+    <div data-zeile={loc.id} className={cn(
       'border border-border/60 rounded-xl overflow-hidden bg-card transition-colors',
       expanded && 'border-border'
     )}>
       {/* Header */}
       <div className="flex items-center gap-3 p-4 cursor-pointer hover:bg-muted/20 transition-colors"
         data-einfuehrung="motiv"
-        role="button" tabIndex={0} aria-expanded={expanded}
+        role="button" tabIndex={0} aria-expanded={expanded} data-aufklappen
         onClick={() => setExpanded(!expanded)}
         onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setExpanded(!expanded) } }}>
         <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
@@ -525,7 +526,7 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
           <fieldset disabled={!darfSchreiben} className="space-y-3 border-0 p-0 m-0 min-w-0">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(locT.labelName)}</Label>
-            <Input aria-label={tt(locT.labelName)} value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
+            <Input aria-label={tt(locT.labelName)} data-erstes-feld value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -689,9 +690,11 @@ export function Component() {
   const { data: ablage } = useQuery({ queryKey: ['dateien', pid, 'motive'], queryFn: () => api.dateien.liste(pid) })
   const dateien: any[] = [...(ablage?.dateien ?? [])].sort((a: any, b: any) => (a.kind === 'genehmigung' ? 0 : 1) - (b.kind === 'genehmigung' ? 0 : 1))
 
+  // Nach dem Anlegen: Karte auf, Cursor im Namen, Platzhalter markiert (AP D10)
+  const neueZeile = useNeueZeile()
   const createMutation = useMutation({
     mutationFn: () => api.locations.create(pid, { name: tt(locT.neuesMotivName), city: '', address: '' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locations', pid] }),
+    onSuccess: (neu: any) => { queryClient.invalidateQueries({ queryKey: ['locations', pid] }); neueZeile(neu?.id) },
   })
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.locations.delete(id),
@@ -739,7 +742,7 @@ export function Component() {
               <MapPin className="w-10 h-10 mx-auto mb-3 opacity-20" />
               <p className="text-sm font-medium mb-1">{tt(locT.noLocations)}</p>
               {canEdit && (
-                <Button size="sm" className="mt-3" onClick={() => createMutation.mutate()}>
+                <Button size="sm" className="mt-3" onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
                   <Plus className="w-3.5 h-3.5 mr-1.5" />{tt(locT.newLocation)}
                 </Button>
               )}

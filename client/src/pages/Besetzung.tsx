@@ -6,6 +6,7 @@ import { Aktionsleiste, AuswahlKaestchen, AlleKaestchen, menge, type Massenaktio
 import { useAuswahl } from '@/lib/auswahl'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNeueZeile } from '@/lib/neueZeile'
 import { api } from '@/lib/api'
 import { csvHerunterladen, betragCsv } from '@/lib/csv'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,8 @@ const aufklappbar = (expanded: boolean, umschalten: () => void) => ({
   role: 'button' as const,
   tabIndex: 0,
   'aria-expanded': expanded,
+  // Die neue Karte klappt sich nach dem Anlegen auf (lib/neueZeile.ts)
+  'data-aufklappen': '',
   onClick: umschalten,
   onKeyDown: (e: React.KeyboardEvent) => {
     if (e.target !== e.currentTarget) return
@@ -76,7 +79,7 @@ function CharacterCard({ char, scenes, onDelete }: { char: any; scenes: any[]; o
   const sceneList = scenes.filter(s => s.characters?.some((c: any) => c.character_id === char.id))
 
   return (
-    <div data-einfuehrung="rolle" className="border border-border/60 rounded-xl overflow-hidden bg-card hover:border-border transition-colors">
+    <div data-einfuehrung="rolle" data-zeile={char.id} className="border border-border/60 rounded-xl overflow-hidden bg-card hover:border-border transition-colors">
       <div
         className="flex items-center gap-3 p-4 cursor-pointer"
         {...aufklappbar(expanded, () => setExpanded(!expanded))}
@@ -106,7 +109,7 @@ function CharacterCard({ char, scenes, onDelete }: { char: any; scenes: any[]; o
         <fieldset disabled={!darfSchreiben} className="border-0 border-t border-border/40 m-0 min-w-0 p-4 bg-muted/20 space-y-3 animate-fade-up">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(uiT.name)}</Label>
-            <Input aria-label={tt(uiT.name)} value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
+            <Input aria-label={tt(uiT.name)} data-erstes-feld value={form.name || ''} onChange={e => update('name', e.target.value)} className="mt-1 h-8 text-sm" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -202,7 +205,7 @@ function CastCard({ castMember, characters, daysCount, onDelete, auswahl }: {
   const bisher = castMember.birthdate ? String(castMember.birthdate).slice(0, 10) : ''
 
   return (
-    <div data-einfuehrung="darsteller" className="border border-border/60 rounded-xl overflow-hidden bg-card hover:border-border transition-colors">
+    <div data-einfuehrung="darsteller" data-zeile={castMember.id} className="border border-border/60 rounded-xl overflow-hidden bg-card hover:border-border transition-colors">
       <div className="flex items-center gap-3 p-4 cursor-pointer" {...aufklappbar(expanded, () => setExpanded(!expanded))}>
         {/* Mehrfachauswahl (AP D3) */}
         {auswahl && <AuswahlKaestchen an={auswahl.an} name={form.actor_name || tt(castT.keinName)} onUmschalten={auswahl.umschalten} />}
@@ -229,7 +232,7 @@ function CastCard({ castMember, characters, daysCount, onDelete, auswahl }: {
         <fieldset disabled={!darfSchreiben} className="border-0 border-t border-border/40 m-0 min-w-0 p-4 bg-muted/20 space-y-3 animate-fade-up">
           <div>
             <Label className="text-xs text-muted-foreground">{tt(castT.labelActor)}</Label>
-            <Input aria-label={tt(castT.labelActor)} value={form.actor_name || ''} onChange={e => update('actor_name', e.target.value)} className="mt-1 h-8 text-sm" />
+            <Input aria-label={tt(castT.labelActor)} data-erstes-feld value={form.actor_name || ''} onChange={e => update('actor_name', e.target.value)} className="mt-1 h-8 text-sm" />
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">{tt(castT.labelRole)}</Label>
@@ -361,9 +364,11 @@ export function Component() {
     ),
   })
 
+  // Nach dem Anlegen: Karte auf, Cursor im Namen, Platzhalter markiert (AP D10)
+  const neueZeile = useNeueZeile()
   const createChar = useMutation({
     mutationFn: () => api.characters.create(pid, { name: tt(castT.neueFigurName), gender: '', age_range: '' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['characters', pid] }),
+    onSuccess: (neu: any) => { queryClient.invalidateQueries({ queryKey: ['characters', pid] }); neueZeile(neu?.id) },
   })
   const deleteChar = useMutation({
     mutationFn: (id: number) => api.characters.delete(id),
@@ -371,7 +376,7 @@ export function Component() {
   })
   const createCast = useMutation({
     mutationFn: () => api.cast.create(pid, { actor_name: tt(castT.neuerDarstellerName) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cast', pid] }),
+    onSuccess: (neu: any) => { queryClient.invalidateQueries({ queryKey: ['cast', pid] }); neueZeile(neu?.id) },
   })
   // Massenaktionen in der Besetzung (AP D3): löschen, Agentur setzen
   const castAuswahl = useAuswahl((castList || []).map((c: any) => Number(c.id)))
@@ -455,7 +460,7 @@ export function Component() {
                   <Users className="w-10 h-10 mx-auto mb-3 opacity-20" />
                   <p className="text-sm">{tt(castT.noChars)}</p>
                   {canEdit && (
-                    <Button size="sm" className="mt-4" onClick={() => createChar.mutate()}>
+                    <Button size="sm" className="mt-4" onClick={() => createChar.mutate()} disabled={createChar.isPending}>
                       <Plus className="w-3.5 h-3.5 mr-1.5" />{tt(castT.firstChar)}
                     </Button>
                   )}
@@ -500,7 +505,7 @@ export function Component() {
                   <User className="w-10 h-10 mx-auto mb-3 opacity-20" />
                   <p className="text-sm">{tt(castT.noCast)}</p>
                   {canEdit && (
-                    <Button size="sm" className="mt-4" onClick={() => createCast.mutate()}>
+                    <Button size="sm" className="mt-4" onClick={() => createCast.mutate()} disabled={createCast.isPending}>
                       <Plus className="w-3.5 h-3.5 mr-1.5" />{tt(castT.firstCast)}
                     </Button>
                   )}

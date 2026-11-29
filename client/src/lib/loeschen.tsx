@@ -27,7 +27,7 @@ import {
  * Wohin der Fokus nach dem Löschen geht (AP D5): auf die nächste Zeile,
  * sonst die vorige. Gemerkt wird beim Klick auf einen Knopf in einer Zeile
  * (Tabellenzeile, Listeneintrag, `data-zeile`); gesetzt wird, sobald die
- * Löschung gemeldet ist und die Zeile weg ist.
+ * Löschung gemeldet ist und die Zeile weg ist - bleibt sie, dann bei ihr.
  */
 let letzteZeile: { zeile: Element; naechste: Element | null; vorige: Element | null } | null = null
 const ZEILE = 'tr, li, [data-zeile], [role=listitem]'
@@ -46,7 +46,9 @@ function fokusNachLoeschen() {
     // Erst, wenn die Zeile aus der Liste ist und der Fokus nirgends steht
     if (gemerkt.zeile.isConnected && ++versuche < 40) { setTimeout(pruefen, 50); return }
     if (document.activeElement && document.activeElement !== document.body) return
-    for (const ziel of [gemerkt.naechste, gemerkt.vorige]) {
+    // Blieb die Zeile stehen, wurde etwas in ihr gelöscht (das Set eines Motivs):
+    // Der Fokus bleibt bei ihr, statt zur nächsten zu springen
+    for (const ziel of gemerkt.zeile.isConnected ? [gemerkt.zeile] : [gemerkt.naechste, gemerkt.vorige]) {
       if (!ziel?.isConnected) continue
       const feld = ziel.matches('button, a, input, [tabindex="0"]') ? ziel as HTMLElement
         : ziel.querySelector<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]')
