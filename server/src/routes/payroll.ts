@@ -4,7 +4,7 @@ import { schreibeCsv, cents } from '../lib/tabelle'
 import { drehtageBesetzung, drehtageStab } from '../lib/drehtage'
 import { ladeDood } from '../lib/dood'
 import { zettelDesProjekts } from '../lib/arbeitszeitProjekt'
-import { SATZ_ARTEN, type Saetze } from '../lib/arbeitszeit'
+import { SATZ_ARTEN, befundText, type Saetze } from '../lib/arbeitszeit'
 
 const router = Router()
 
@@ -30,28 +30,39 @@ router.get('/projects/:pid/payroll/export.csv', async (req: Request, res: Respon
     /** Minuten je Zuschlagsart und Betrag aus den Stundenzetteln (AP B3) */
     zuschlag_minuten: Saetze
     zuschlag_cent: number
+    /** Befunde der Arbeitszeit-Prüfung mit Datum, dieselben wie in den Timesheets (AP B3, Soll 3) */
+    befunde: string[]
   }
 
   // Überstunden und Zuschläge je Person aus den Stundenzetteln im Zeitraum -
   // dieselbe Rechnung wie in den Timesheets (lib/arbeitszeitProjekt.ts)
   // Nur freigegebene und abgerechnete Zettel (AP E8); wie viele fehlen, sagt
   // die Seite neben dem Knopf (GET …/timesheets/staende)
-  const bedingung: string[] = [`AND t.status IN ('freigegeben', 'abgerechnet')`]
-  const bedingungWerte: any[] = []
-  if (from) { bedingung.push('AND sd.date >= ?'); bedingungWerte.push(from) }
-  if (to) { bedingung.push('AND sd.date <= ?'); bedingungWerte.push(to) }
-  const { zeilen: zettel, ergebnis } = await zettelDesProjekts(db, projectId, bedingung.join(' '), bedingungWerte)
-  const zuschlagJePerson = new Map<string, { minuten: Saetze; cent: number }>()
+  // Ausgewertet wird über alle Zettel des Projekts, sonst fehlten der Ruhezeit
+  // und der Woche die Nachbartage; gezählt werden danach nur diese.
+  const { zeilen: alleZettel, ergebnis } = await zettelDesProjekts(db, projectId)
+  const zettel = alleZettel.filter((z) => {
+    const datum = String(z.datum ?? '')
+    return ['freigegeben', 'abgerechnet'].includes(z.status)
+      && ((!from && !to) || (!!datum && (!from || datum >= from) && (!to || datum <= to)))
+  })
+  type Auswertung = { minuten: Saetze; cent: number; befunde: string[] }
+  const leereAuswertung = (): Auswertung => ({ minuten: { elfte: 0, ab_zwoelfte: 0, nacht: 0, sonntag: 0, feiertag: 0 }, cent: 0, befunde: [] })
+  const jePerson = new Map<string, Auswertung>()
   for (const z of zettel) {
     const a = ergebnis.get(Number(z.id))
     if (!a) continue
     const key = `${z.person_type}:${z.person_id}`
-    const bisher = zuschlagJePerson.get(key) ?? { minuten: { elfte: 0, ab_zwoelfte: 0, nacht: 0, sonntag: 0, feiertag: 0 }, cent: 0 }
+    const bisher = jePerson.get(key) ?? leereAuswertung()
     for (const art of SATZ_ARTEN) bisher.minuten[art] += a.zuschlag_minuten[art]
     bisher.cent += a.surcharge_cents
-    zuschlagJePerson.set(key, bisher)
+    bisher.befunde.push(...a.befunde.map((b) => befundText(b, String(z.datum ?? ''))))
+    jePerson.set(key, bisher)
   }
-  const keinZuschlag = { minuten: { elfte: 0, ab_zwoelfte: 0, nacht: 0, sonntag: 0, feiertag: 0 }, cent: 0 }
+  const auswertungVon = (art: 'cast' | 'crew', id: unknown) => {
+    const a = jePerson.get(`${art}:${id}`) ?? leereAuswertung()
+    return { zuschlag_minuten: a.minuten, zuschlag_cent: a.cent, befunde: a.befunde }
+  }
 
   /**
    * Drehtage je Person - dieselbe Zählung wie Kalkulation, DOOD und Vertrag
@@ -137,8 +148,7 @@ router.get('/projects/:pid/payroll/export.csv', async (req: Request, res: Respon
         overtime_hours: ueberstundenCast.get(Number(person.id)) ?? 0,
         hold_days: halt.get(Number(person.id))?.tage ?? 0,
         hold_fee_per_day: halt.get(Number(person.id))?.satz ?? 0,
-        zuschlag_minuten: (zuschlagJePerson.get(`cast:${person.id}`) ?? keinZuschlag).minuten,
-        zuschlag_cent: (zuschlagJePerson.get(`cast:${person.id}`) ?? keinZuschlag).cent,
+        ...auswertungVon('cast', person.id),
       })
     }
   }
@@ -166,8 +176,7 @@ router.get('/projects/:pid/payroll/export.csv', async (req: Request, res: Respon
         // Kein Halt für den Stab (Nicht-Ziel im Plan, AP A1)
         hold_days: 0,
         hold_fee_per_day: 0,
-        zuschlag_minuten: (zuschlagJePerson.get(`crew:${person.id}`) ?? keinZuschlag).minuten,
-        zuschlag_cent: (zuschlagJePerson.get(`crew:${person.id}`) ?? keinZuschlag).cent,
+        ...auswertungVon('crew', person.id),
       })
     }
   }
@@ -177,9 +186,11 @@ router.get('/projects/:pid/payroll/export.csv', async (req: Request, res: Respon
   // Komma und Dezimalpunkt - "6500.00" als einzige Ausnahme im Programm.
   const csv = schreibeCsv(
     // Die Haltetage stehen hinten, damit vorhandene Importe ihre Spalten behalten
-    // Die Zuschläge (AP B3) ebenfalls hinten: Stunden je Art und der Betrag
+    // Die Zuschläge (AP B3) ebenfalls hinten: Stunden je Art und der Betrag,
+    // danach die Befunde mit Datum und Fundstelle
     ['Typ', 'Name', 'Rolle', 'Drehtage', 'Tagesgage (EUR)', 'Gesamtgage (EUR)', 'Überstunden', 'Haltetage', 'Haltegage gesamt (EUR)',
-      'Std. erste Überstunde', 'Std. ab zweiter Überstunde', 'Std. Nacht', 'Std. Sonntag', 'Std. Feiertag', 'Zuschlag Überstunden und Zeiten'],
+      'Std. erste Überstunde', 'Std. ab zweiter Überstunde', 'Std. Nacht', 'Std. Sonntag', 'Std. Feiertag', 'Zuschlag Überstunden und Zeiten',
+      'Befunde Arbeitszeit'],
     rows.map((r) => [
       r.typ,
       r.name,
@@ -192,6 +203,7 @@ router.get('/projects/:pid/payroll/export.csv', async (req: Request, res: Respon
       cents(r.hold_fee_per_day * r.hold_days),
       ...SATZ_ARTEN.map((art) => (r.zuschlag_minuten[art] / 60).toFixed(2).replace('.', ',')),
       cents(r.zuschlag_cent),
+      r.befunde.join(' | '),
     ])
   )
 

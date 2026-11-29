@@ -4177,6 +4177,42 @@ describe('Arbeitszeit-Prüfung und Überstunden in Euro (AP B3)', () => {
     expect(wert('Zuschlag Überstunden und Zeiten')).toBe('65,00')
   })
 
+  it('der Lohnexport nennt die Befunde der freigegebenen Zettel, dieselben wie die Timesheets (Soll 3)', async () => {
+    const { p, kamera, tag1, tag2 } = await projekt('gesetz')
+    const z1 = (await sende(`/api/shoot-days/${tag1}/timesheets`, { person_type: 'crew', person_id: kamera, call_time: 420, wrap_time: 1140, break_minutes: 45 })).daten
+    const z2 = (await sende(`/api/shoot-days/${tag2}/timesheets`, { person_type: 'crew', person_id: kamera, call_time: 300, wrap_time: 900, break_minutes: 30 })).daten
+    const tagesdatum = async (tag: number) => {
+      const [j, m, t] = String((await db.get('SELECT date FROM shoot_days WHERE id = ?', [tag])).date).slice(0, 10).split('-')
+      return { iso: `${j}-${m}-${t}`, text: `${t}.${m}.${j}` }
+    }
+    const [d1, d2] = [await tagesdatum(tag1), await tagesdatum(tag2)]
+    const befunde = async (suche = '') => {
+      const text = await (await fetch(`${basis}/api/projects/${p}/payroll/export.csv?type=crew${suche}`, { headers: { Authorization: `Bearer ${tokenInhaber}` } })).text()
+      const [kopf, zeile] = text.replace(/^\ufeff/, '').split(/\r?\n/)
+      const spalten = kopf.split(';')
+      // Die Spalte steht hinten, damit vorhandene Importe ihre Spalten behalten
+      expect(spalten[spalten.length - 1]).toBe('Befunde Arbeitszeit')
+      return zeile.split(';')[spalten.length - 1]
+    }
+    // Nicht freigegebene Zettel zählen im Export nicht
+    expect(await befunde()).toBe('')
+
+    // Der Vortag ist noch nicht freigegeben - die Ruhezeit des zweiten Tags stimmt trotzdem
+    await sende(`/api/timesheets/${z2.id}/stand`, { status: 'freigegeben' })
+    const nurZwei = await befunde()
+    expect(nurZwei).toBe(z2.befunde.map((b: any) => `${d2.text} Verstoß ${b.quelle}: ${b.text}`).join(' | '))
+    expect(nurZwei).toContain('§ 5 ArbZG')
+
+    await sende(`/api/timesheets/${z1.id}/stand`, { status: 'freigegeben' })
+    const beide = await befunde()
+    expect(beide.split(' | ').map((x) => x.slice(0, 10))).toEqual([d1.text, ...z2.befunde.map(() => d2.text)])
+    expect(beide).toContain(`${d1.text} Verstoß § 3 ArbZG: Arbeitszeit 11,3 Stunden, mehr als 10 Stunden`)
+
+    // Der Zeitraum wirkt, ohne dass der Vortag aus der Ruhezeit fällt
+    expect(await befunde(`&from=${d2.iso}`)).toBe(nurZwei)
+    expect(await befunde(`&to=${d1.iso}`)).not.toContain(d2.text)
+  })
+
   it('Gesetz: keine Sätze eingetragen heißt Zuschläge 0, die Überstunde zahlt den Stundensatz', async () => {
     const { kamera, tag1 } = await projekt('gesetz')
     const r = await sende(`/api/shoot-days/${tag1}/timesheets`, { person_type: 'crew', person_id: kamera, call_time: 420, wrap_time: 1140, break_minutes: 45 })

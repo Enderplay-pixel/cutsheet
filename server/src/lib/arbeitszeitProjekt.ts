@@ -119,7 +119,7 @@ export function istVortag(vorher: string, datum: string): boolean {
  * Alle Stundenzettel eines Projekts ausgewertet, je Zeile mit dem Zettel
  * des Vortags derselben Person für die Ruhezeit.
  */
-export async function zettelDesProjekts(z: Lesen, projectId: number | string, bedingung = '', werte: any[] = []) {
+export async function zettelDesProjekts(z: Lesen, projectId: number | string) {
   const e = await arbeitszeitEinstellung(z, projectId)
   const zeilen = await z.all(
     `SELECT t.*, sd.date AS datum,
@@ -128,9 +128,9 @@ export async function zettelDesProjekts(z: Lesen, projectId: number | string, be
        JOIN shoot_days sd ON sd.id = t.shoot_day_id
        LEFT JOIN "cast" c ON t.person_type = 'cast' AND c.id = t.person_id
        LEFT JOIN crew cr ON t.person_type = 'crew' AND cr.id = t.person_id
-      WHERE t.project_id = ? ${bedingung}
+      WHERE t.project_id = ?
       ORDER BY t.person_type, t.person_id, sd.date, t.id`,
-    [projectId, ...werte])
+    [projectId])
   const feiertage = feiertageFuer(e.land, zeilen.map((r) => String(r.datum ?? '')))
   const ergebnis = new Map<number, ReturnType<typeof zettelAuswerten>>()
   // Je Person: Drehtage zählen (freier Tag) und Arbeitszeit je Kalenderwoche

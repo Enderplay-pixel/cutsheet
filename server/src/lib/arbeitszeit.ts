@@ -20,6 +20,14 @@ import { dauer, ruhezeit } from './drehzeit'
 export type Regel = 'gesetz' | 'tarif'
 export type Befund = { art: 'verstoss' | 'zuschlag' | 'hinweis'; text: string; quelle: string }
 
+const BEFUND_ART: Record<Befund['art'], string> = { verstoss: 'Verstoß', zuschlag: 'Zuschlag', hinweis: 'Hinweis' }
+
+/** Ein Befund als Zeile einer Liste: "02.03.2027 Verstoß § 3 ArbZG: …" */
+export function befundText(b: Befund, datum: string): string {
+  const tag = /^(\d{4})-(\d{2})-(\d{2})/.exec(datum)
+  return `${tag ? `${tag[3]}.${tag[2]}.${tag[1]} ` : ''}${BEFUND_ART[b.art]} ${b.quelle}: ${b.text}`
+}
+
 export const SATZ_ARTEN = ['elfte', 'ab_zwoelfte', 'nacht', 'sonntag', 'feiertag'] as const
 export type SatzArt = (typeof SATZ_ARTEN)[number]
 export type Saetze = Record<SatzArt, number>

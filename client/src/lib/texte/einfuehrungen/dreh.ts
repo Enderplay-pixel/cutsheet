@@ -467,9 +467,9 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'aktionen',
       titel: { de: 'Für die Lohnabrechnung', en: 'For payroll', fr: 'Pour la paie' },
       text: {
-        de: "Die Zeiten als CSV, und für die Produktion der Lohnexport: Drehtage laut Drehplan, Dispo und freigegebenen Stundenzetteln mal Tagesgage aus Besetzung und Stab, dazu Haltetage, Überstunden und die Zuschläge je Art in Stunden und Euro. Wie viele Zettel noch nicht freigegeben sind, steht darunter.",
-        en: "The times as CSV, and for production the payroll export: shoot days according to the schedule, call sheets and approved timesheets times the day rate from cast and crew, plus hold days, overtime and the surcharges by type in hours and euros. How many timesheets are not yet approved is shown below.",
-        fr: "Les horaires en CSV et, pour la production, l'export de paie : jours selon le plan, les feuilles de service et les feuilles de temps validées fois tarif journalier du casting et de l'équipe, plus jours de réserve, heures supplémentaires et majorations par type en heures et en euros. Le nombre de feuilles pas encore validées s'affiche en dessous.",
+        de: "Die Zeiten als CSV, und für die Produktion der Lohnexport: Drehtage laut Drehplan, Dispo und freigegebenen Stundenzetteln mal Tagesgage aus Besetzung und Stab, dazu Haltetage, Überstunden und die Zuschläge je Art in Stunden und Euro, am Ende die Befunde der Arbeitszeit mit Datum und Fundstelle. Wie viele Zettel noch nicht freigegeben sind, steht darunter.",
+        en: "The times as CSV, and for production the payroll export: shoot days according to the schedule, call sheets and approved timesheets times the day rate from cast and crew, plus hold days, overtime and the surcharges by type in hours and euros, with the working time findings and their legal source in the last column. How many timesheets are not yet approved is shown below.",
+        fr: "Les horaires en CSV et, pour la production, l'export de paie : jours selon le plan, les feuilles de service et les feuilles de temps validées fois tarif journalier du casting et de l'équipe, plus jours de réserve, heures supplémentaires et majorations par type en heures et en euros, avec dans la dernière colonne les constats sur le temps de travail et leur source. Le nombre de feuilles pas encore validées s'affiche en dessous.",
       },
       wirktAuf: ['tagesdispo', 'besetzung', 'stabliste'],
     },

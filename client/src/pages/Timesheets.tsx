@@ -686,7 +686,7 @@ export function Component() {
             variant="outline"
             size="sm"
             className="active:scale-[0.97]"
-            title="Drehtage laut Drehplan, Dispo und Stundenzetteln × Tagesgage, dazu Haltetage, Überstunden und Zuschläge nach der Arbeitszeit-Regel der Stammdaten - für die Lohnbuchhaltung"
+            title="Drehtage laut Drehplan, Dispo und Stundenzetteln × Tagesgage, dazu Haltetage, Überstunden, Zuschläge und Befunde nach der Arbeitszeit-Regel der Stammdaten - für die Lohnbuchhaltung"
             onClick={() => download(api.payroll.export(pid), 'lohnexport.csv')}
           >
             <FileText className="mr-2 h-4 w-4" />
@@ -699,7 +699,7 @@ export function Component() {
       {siehtGagen && (staende?.nicht_freigegeben ?? 0) > 0 && (
         <p role="status" className="mb-6 -mt-3 text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
           {staende!.nicht_freigegeben === 1 ? '1 Stundenzettel ist' : `${staende!.nicht_freigegeben} Stundenzettel sind`} noch nicht freigegeben.
-          Der Lohnexport nimmt nur freigegebene - Überstunden, Zuschläge und Drehtage aus diesen Zetteln fehlen dort, bis die Produktion sie freigibt.
+          Der Lohnexport nimmt nur freigegebene - Überstunden, Zuschläge, Befunde und Drehtage aus diesen Zetteln fehlen dort, bis die Produktion sie freigibt.
         </p>
       )}
 
