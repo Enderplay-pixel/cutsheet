@@ -908,9 +908,10 @@ router.get('/projects/:projectId/pdf/kalkulation/:versionId', async (req, res) =
   // Das Rechenwerk mit seinen Sätzen und Hinweisen (über dem Höchstsatz, gedeckelt)
   const rechenwerkHtml = ffa ? section('Rechenwerk', table({
     columns: [
-      { header: 'Zeile', value: (r: any) => r.bezeichnung },
+      // Feste Breite: Sonst brach "Überschreitungsreserve" mitten im Wort (Abnahme 29.11.2026)
+      { header: 'Zeile', value: (r: any) => r.bezeichnung, width: '27%' },
       { header: 'Satz', value: (r: any) => r.satz },
-      { header: 'Hinweis', value: (r: any) => r.hinweis, width: '22%' },
+      { header: 'Hinweis', value: (r: any) => r.hinweis, width: '20%' },
       { header: 'Betrag', value: (r: any) => fmtMoney(r.betrag_cent, currency), align: 'right', width: '18%' },
     ],
     rows: aufbau.rechenwerk.slice(0, -1),
