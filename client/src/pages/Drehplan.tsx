@@ -34,6 +34,7 @@ import { useT, useGebietsschema } from '@/lib/useT'
 import { drehplanT as T } from '@/lib/texte/Drehplan'
 import { useProjectPerms } from '@/contexts/ProjectRoleContext'
 import { vorInSpalte } from '@/lib/spaltenZiel'
+import { planErneuern } from '@/lib/planErneuern'
 import { useUnits, tageNachUnit, tagNummer, type Unit } from '@/lib/units'
 import { unitsT as U } from '@/lib/texte/Units'
 import { UnitWaehler, UnitsDialog } from '@/components/drehplan/Units'
@@ -193,7 +194,7 @@ export function Component() {
 
   const removeSceneMutation = useMutation({
     mutationFn: ({ dayId, sceneId }: { dayId: number; sceneId: number }) => api.drehplan.removeScene(dayId, sceneId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] }),
+    onSuccess: () => planErneuern(queryClient, pid),
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
 
@@ -215,18 +216,15 @@ export function Component() {
         return ja ? api.drehplan.deleteDay(dayId, true) : null
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] }),
+    onSuccess: () => planErneuern(queryClient, pid),
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
 
   const statusMutation = useMutation({
     mutationFn: ({ dayId, status }: { dayId: number; status: string }) => api.drehplan.updateDay(dayId, { status }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] })
       // Sperr-, Ausfall- und Reservetage zählen für niemanden: DOOD und Drehtage ändern sich
-      queryClient.invalidateQueries({ queryKey: ['dood-report', pid] })
-      queryClient.invalidateQueries({ queryKey: ['drehtage', pid] })
-      queryClient.invalidateQueries({ queryKey: ['tagesarten', pid] })
+      planErneuern(queryClient, pid)
     },
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
@@ -235,7 +233,7 @@ export function Component() {
   // hier für die Stelle immer 0 hinaus - die Reihenfolge im Tag war Zufall.
   const moveSceneMutation = useMutation({
     mutationFn: (data: { szenen: number[]; zielTag: number | null; vor: { art: 'szene'; id: number } | null; vonTag?: number }) => api.drehplan.verschieben(pid, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] }),
+    onSuccess: () => planErneuern(queryClient, pid),
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
 
@@ -254,7 +252,7 @@ export function Component() {
       }))
     },
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] }),
+    onSettled: () => planErneuern(queryClient, pid),
   })
 
   const { data: versions } = useQuery({
@@ -274,7 +272,7 @@ export function Component() {
   const restoreMutation = useMutation({
     mutationFn: (versionId: number) => api.drehplan.restore(pid, versionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] })
+      planErneuern(queryClient, pid)
       // Die Sicherung des alten Stands ist eine neue Version
       queryClient.invalidateQueries({ queryKey: ['drehplan-versions', pid] })
       setShowVersions(false)

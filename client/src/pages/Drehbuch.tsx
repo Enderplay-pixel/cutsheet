@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { drehortT as DT } from '@/lib/texte/MotivDrehort'
 import { szenenkopf } from '@/lib/szenenkopf'
 import { useAutosave, verfolge } from '@/lib/speicherstand'
+import { planErneuern } from '@/lib/planErneuern'
 import { useDownload } from '@/lib/useDownload'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { vorstopp, zeitText, zeitLesen } from '@/lib/vorstopp'
@@ -53,9 +54,7 @@ const zahl = (wert: string) => (wert === '' ? '' : Number(wert))
  * in "BAD" umbenannt, der Drehplan zeigte danach weiter den alten Titel.
  */
 function szenenErneuern(queryClient: ReturnType<typeof useQueryClient>, projectId: number) {
-  queryClient.invalidateQueries({ queryKey: ['scenes', projectId] })
-  queryClient.invalidateQueries({ queryKey: ['shoot-days', projectId] })
-  queryClient.invalidateQueries({ queryKey: ['screenplay', projectId] })
+  planErneuern(queryClient, projectId)
 }
 
 function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }: {
@@ -161,19 +160,19 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
   })
   const addCharMutation = useMutation({
     mutationFn: (charId: number) => api.scenes.addCharacter(scene.id, { character_id: charId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenes', projectId] }),
+    onSuccess: () => szenenErneuern(queryClient, projectId),
   })
   const removeCharMutation = useMutation({
     mutationFn: (charId: number) => api.scenes.removeCharacter(scene.id, charId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenes', projectId] }),
+    onSuccess: () => szenenErneuern(queryClient, projectId),
   })
   const addInventoryMutation = useMutation({
     mutationFn: () => api.scenes.addInventory(scene.id, { item: newItem, category: newItemCat }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['scenes', projectId] }); setNewItem('') },
+    onSuccess: () => { szenenErneuern(queryClient, projectId); setNewItem('') },
   })
   const removeInventoryMutation = useMutation({
     mutationFn: (itemId: number) => api.scenes.removeInventory(scene.id, itemId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['scenes', projectId] }),
+    onSuccess: () => szenenErneuern(queryClient, projectId),
   })
 
   // Beim Verlassen wird das Offene nachgereicht (AP D1); verfolgt wird in speichere
@@ -622,8 +621,6 @@ export function Component() {
     meta: { stumm: true },
     onSuccess: (r: any, { aktion }) => {
       szenenErneuern(queryClient, pid)
-      for (const k of ['shoot-days', 'dood-report', 'drehtage', 'screenplay']) queryClient.invalidateQueries({ queryKey: [k, pid] })
-      queryClient.invalidateQueries({ queryKey: ['call-sheet'] })
       if (aktion === 'loeschen') {
         meldeMassenLoeschung({
           projektId: pid, papierkorb: r.papierkorb ?? [], tt, qc: queryClient,

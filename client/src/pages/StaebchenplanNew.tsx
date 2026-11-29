@@ -7,6 +7,7 @@ import { teilenT } from '@/lib/texte/Teilen'
 import { zeitText } from '@/lib/vorstopp'
 import { vorstoppT } from '@/lib/texte/Vorstopp'
 import { coverT } from '@/lib/texte/CoverSets'
+import { planErneuern } from '@/lib/planErneuern'
 import { useUnits, tageNachUnit, tagNummer, unitKuerzel, type Unit } from '@/lib/units'
 import { UnitWaehler, UnitMarke } from '@/components/drehplan/Units'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -774,11 +775,7 @@ export function Component() {
     return auf && unter ? { auf, unter } : null
   }
 
-  const erneuern = () => {
-    for (const k of ['shoot-days', 'scenes', 'stats', 'conflicts', 'dood-report', 'drehtage', 'tagesarten']) {
-      queryClient.invalidateQueries({ queryKey: [k, pid] })
-    }
-  }
+  const erneuern = () => planErneuern(queryClient, pid)
 
   /** Eintrag für eine Szene aus der Ablage, solange der Server noch nicht geantwortet hat. */
   const neueSzene = (id: number): DayScene => {
