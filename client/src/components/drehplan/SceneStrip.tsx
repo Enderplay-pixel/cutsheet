@@ -38,6 +38,7 @@ export function SceneStrip({ scene, shootDayId, onRemove, draggable = true, teil
       ref={setNodeRef}
       style={style}
       role="listitem"
+      data-szene={scene.scene_id || scene.id}
       aria-label={sceneLabel}
       aria-grabbed={isDragging}
       // Die ganze Karte ist Greiffläche; der Entfernen-Knopf bleibt ein Klick

@@ -118,6 +118,7 @@ export function ShootDayColumn({ day, onRemoveScene, onDeleteDay, onStatusChange
 
       {/* Drop zone */}
       <div
+        data-spalte={day.id}
         className={cn(
           'flex-1 p-2 min-h-[120px] transition-colors',
           isOver && 'bg-primary/10',

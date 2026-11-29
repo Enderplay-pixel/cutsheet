@@ -33,6 +33,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useT, useGebietsschema } from '@/lib/useT'
 import { drehplanT as T } from '@/lib/texte/Drehplan'
 import { useProjectPerms } from '@/contexts/ProjectRoleContext'
+import { vorInSpalte } from '@/lib/spaltenZiel'
 import { useUnits, tageNachUnit, tagNummer, type Unit } from '@/lib/units'
 import { unitsT as U } from '@/lib/texte/Units'
 import { UnitWaehler, UnitsDialog } from '@/components/drehplan/Units'
@@ -230,8 +231,10 @@ export function Component() {
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
 
+  // Derselbe Weg wie im Board (AP A2): Tag und Stelle. Bis zum 29.11.2026 ging
+  // hier für die Stelle immer 0 hinaus - die Reihenfolge im Tag war Zufall.
   const moveSceneMutation = useMutation({
-    mutationFn: (data: any) => api.drehplan.moveScene(data),
+    mutationFn: (data: { szenen: number[]; zielTag: number | null; vor: { art: 'szene'; id: number } | null; vonTag?: number }) => api.drehplan.verschieben(pid, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['shoot-days', pid] }),
     onError: (e: any) => toast({ title: tt(T.fehler), description: e.message, variant: 'destructive' }),
   })
@@ -341,11 +344,18 @@ export function Component() {
       return
     }
 
-    await szeneVerschieben(scene, fromDayId || null, toDayId || null)
+    // Die Stelle aus der Lage der Karten in der Zielspalte
+    const lage = active.rect.current.translated
+    const karten = [...document.querySelectorAll<HTMLElement>(`[data-spalte="${toDayId}"] [data-szene]`)].map((k) => {
+      const r = k.getBoundingClientRect()
+      return { id: Number(k.dataset.szene), mitte: r.top + r.height / 2 }
+    })
+    const vor = toDayId && lage ? vorInSpalte(karten, scene.scene_id ?? scene.id, lage.top + lage.height / 2) : null
+    await szeneVerschieben(scene, fromDayId || null, toDayId || null, vor)
   }
 
-  /** Eine Szene in einen anderen Tag oder in die Ablage - beim Ziehen und über das Menü (AP D5). */
-  const szeneVerschieben = async (scene: any, fromDayId: number | null, toDayId: number | null) => {
+  /** Eine Szene in einen anderen Tag oder in die Ablage - beim Ziehen und über das Menü (AP D5), dort ans Ende. */
+  const szeneVerschieben = async (scene: any, fromDayId: number | null, toDayId: number | null, vor: number | null = null) => {
     if (toDayId && (shootDays || []).find((d: any) => d.id === toDayId)?.status === 'Sperrtag') {
       toast({ title: tt(T.sperrtagZiel), variant: 'destructive' })
       return
@@ -362,10 +372,11 @@ export function Component() {
     }
 
     moveSceneMutation.mutate({
-      sceneId,
-      fromDayId: fromDayId || null,
-      toDayId: toDayId || null,
-      sortOrder: 0,
+      szenen: [sceneId],
+      zielTag: toDayId || null,
+      vor: vor === null ? null : { art: 'szene', id: vor },
+      // Ein Teil einer geteilten Szene wandert allein (AP E6)
+      ...(fromDayId && teile.has(sceneId) ? { vonTag: fromDayId } : {}),
     })
   }
 
