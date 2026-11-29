@@ -113,6 +113,35 @@ export async function anonymisiere(
   )
   betroffen.verpflegung = verpflegung.changes
 
+  // Abschriften des Namens an anderen Stellen. Gemessen am 29.11.2026: Nach dem
+  // Entfernen trug die Reise weiter den Namen, der Verteiler Name und
+  // Mailadresse. Zeitraum, Nächte und Sperrtag bleiben - ohne Namen und ohne
+  // Freitext. Verträge bleiben unverändert: Sie sind der Beleg der Produktion.
+  betroffen.reisen = (await db.run(
+    `UPDATE trips SET person_name = ?, notes = '' WHERE project_id = ? AND person_type = ? AND person_id = ?`,
+    [ersatzname, projectId, art, personId]
+  )).changes
+  betroffen.zimmer = (await db.run(
+    `UPDATE accommodation_rooms SET person_name = ? WHERE person_type = ? AND person_id = ?
+        AND accommodation_id IN (SELECT id FROM accommodations WHERE project_id = ?)`,
+    [ersatzname, art, personId, projectId]
+  )).changes
+  // Ein Verteiler braucht nur Name und Adresse - ohne beides bleibt nichts übrig
+  betroffen.verteiler = (await db.run(
+    `DELETE FROM email_group_members WHERE project_id = ?
+        AND ((kind = ? AND person_id = ?) OR (email <> '' AND LOWER(email) = LOWER(?)))`,
+    [projectId, art, personId, person.email || '']
+  )).changes
+  if (art === 'cast') {
+    betroffen.casting = (await db.run(
+      `UPDATE casting_proposals SET actor_name = ?, showreel_url = '', note = '' WHERE taken_cast_id = ?`, [ersatzname, personId]
+    )).changes
+    // Der Grund eines Sperrtags ist Freitext; kommt er aus einem Termin, steht dort nichts Eigenes
+    betroffen.sperrtage = (await db.run(
+      `UPDATE cast_blackout_dates SET reason = '' WHERE cast_id = ? AND project_id = ? AND reason <> ''`, [personId, projectId]
+    )).changes
+  }
+
   // Verschickte Mails: Adresse unkenntlich, der Beleg bleibt.
   if (person.email) {
     const mails = await db.run(

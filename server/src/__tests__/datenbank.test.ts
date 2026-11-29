@@ -3049,6 +3049,46 @@ describe('Anonymisierung nach DSGVO', () => {
   })
 })
 
+describe('Anonymisierung: der Name steht nirgends mehr', () => {
+  it('Reise, Unterkunft, Verteiler, Casting und Sperrtage tragen keinen Namen mehr; andere Personen und Verträge bleiben', async () => {
+    const { anonymisiere } = await import('../lib/datenschutz')
+    const { auskunft } = await import('../lib/auskunft')
+    const p = (await db.run("INSERT INTO projects (title, owner_id) VALUES ('Entfernen', ?)", [nutzerId])).id
+    const weg = (await db.run(`INSERT INTO cast (project_id, actor_name, email) VALUES (?, 'Wanda Weg', 'wanda@weg.test')`, [p])).id
+    const bleibt = (await db.run(`INSERT INTO cast (project_id, actor_name, email) VALUES (?, 'Bodo Bleibt', 'bodo@bleibt.test')`, [p])).id
+    for (const [id, name] of [[weg, 'Wanda Weg'], [bleibt, 'Bodo Bleibt']] as const) {
+      await db.run("INSERT INTO trips (project_id, person_type, person_id, person_name, purpose, from_date, to_date, notes) VALUES (?, 'cast', ?, ?, 'Dreh Husum', '2027-05-11', '2027-05-12', ?)", [p, id, name, `${name} holt den Schlüssel`])
+      await db.run("INSERT INTO cast_blackout_dates (project_id, cast_id, start_date, end_date, reason) VALUES (?, ?, '2027-06-01', '2027-06-01', ?)", [p, id, `Hochzeit ${name}`])
+      await db.run("INSERT INTO contracts (project_id, person_type, person_id, title, body, status, confirmed_name) VALUES (?, 'cast', ?, 'Vertrag', ?, 'bestaetigt', ?)", [p, id, `Zwischen Produktion und ${name}`, name])
+    }
+    const haus = (await db.run("INSERT INTO accommodations (project_id, name) VALUES (?, 'Hotel Deich')", [p])).id
+    await db.run("INSERT INTO accommodation_rooms (accommodation_id, person_type, person_id, person_name, nights) VALUES (?, 'cast', ?, 'Wanda Weg', 2), (?, 'cast', ?, 'Bodo Bleibt', 1)", [haus, weg, haus, bleibt])
+    const gruppe = (await db.run("INSERT INTO email_groups (project_id, name) VALUES (?, 'Alle')", [p])).id
+    await db.run("INSERT INTO email_group_members (group_id, project_id, kind, person_id, name, email) VALUES (?, ?, 'cast', ?, 'Wanda Weg', 'wanda@weg.test'), (?, ?, 'extern', NULL, 'Wanda', 'WANDA@weg.test'), (?, ?, 'cast', ?, 'Bodo Bleibt', 'bodo@bleibt.test')", [gruppe, p, weg, gruppe, p, gruppe, p, bleibt])
+    const anfrage = (await db.run("INSERT INTO casting_requests (project_id, subject) VALUES (?, 'Casting')", [p])).id
+    await db.run("INSERT INTO casting_proposals (request_id, actor_name, showreel_url, note, taken_cast_id) VALUES (?, 'Wanda Weg', 'https://weg.test/wanda', 'Wanda kann reiten', ?)", [anfrage, weg])
+
+    const e = (await anonymisiere(p, 'cast', weg, 'Test'))!
+    expect(e.ersatzname).toBe('Darsteller (entfernt)')
+    expect(e.betroffen).toMatchObject({ reisen: 1, zimmer: 1, verteiler: 2, casting: 1, sperrtage: 1 })
+
+    const danach = (await auskunft(p, 'cast', weg))!
+    const ohneVertraege = danach.posten.filter((x) => x.bereich !== 'Verträge')
+    expect(JSON.stringify([danach.name, danach.person, ohneVertraege])).not.toMatch(/wanda/i)
+    expect(Number((await db.get("SELECT COUNT(*) AS n FROM email_group_members WHERE project_id = ?", [p])).n)).toBe(1)
+    // Was bleibt: die Produktionsunterlage ohne Namen, der Vertrag als Beleg
+    expect(await db.get("SELECT purpose, person_name, notes FROM trips WHERE person_id = ? AND project_id = ?", [weg, p])).toEqual({ purpose: 'Dreh Husum', person_name: 'Darsteller (entfernt)', notes: '' })
+    expect((await db.get('SELECT nights, person_name FROM accommodation_rooms WHERE person_id = ?', [weg]))).toEqual({ nights: 2, person_name: 'Darsteller (entfernt)' })
+    expect((await db.get('SELECT start_date, reason FROM cast_blackout_dates WHERE cast_id = ?', [weg]))).toEqual({ start_date: '2027-06-01', reason: '' })
+    expect((await db.get("SELECT confirmed_name FROM contracts WHERE person_id = ? AND project_id = ?", [weg, p])).confirmed_name).toBe('Wanda Weg')
+
+    // Die andere Person ist unberührt
+    const andere = JSON.stringify(await auskunft(p, 'cast', bleibt))
+    for (const t of ['Bodo Bleibt holt den Schlüssel', 'Hochzeit Bodo Bleibt', 'bodo@bleibt.test']) expect(andere).toContain(t)
+    expect((await db.get('SELECT person_name FROM accommodation_rooms WHERE person_id = ?', [bleibt])).person_name).toBe('Bodo Bleibt')
+  })
+})
+
 describe('Einladung annehmen', () => {
   it('stuft niemanden herab, der schon mehr Rechte hat - und hebt an, wenn die Einladung mehr gibt', async () => {
     const projekt = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Einladungsprobe', nutzerId])).id
@@ -5249,6 +5289,21 @@ describe('Datenschutz-Auskunft lesbar (AP D8)', () => {
     expect(Object.fromEntries(bereich(s, 'Stammdaten').zeilen)).toMatchObject({ Funktion: 'Fahrer', Abteilung: 'Produktion', 'Gage je Tag': '987,00\u00a0€', 'Fahrer von': 'Bus' })
     expect(bereich(s, 'Fahrten').zeilen).toEqual([['Drehtag 1', '12.05.2027', 'Fahrer', '06:20', 'Hotel', 'Deich', 'Bus']])
     expect(s.posten.some((x: any) => x.bereich === 'Sperrtage')).toBe(false)
+  })
+
+  it('eine Person ohne Mailadresse: Auskunft ohne fremde Mails und Verteiler', async () => {
+    // Anonymisierte Mails tragen keine Adresse - sie gehören niemandem ohne Mail
+    await db.run("INSERT INTO email_outbox (project_id, subject, html, recipient_email, status) VALUES (?, 'Anonym', '', '', 'gesendet')", [p])
+    for (const [art, id] of [
+      ['cast', (await db.run("INSERT INTO cast (project_id, actor_name) VALUES (?, 'Ohne Mail')", [p])).id],
+      ['crew', (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Ohne Mail', 'Ton')", [p])).id],
+      ['extra', (await db.run("INSERT INTO extras (project_id, name) VALUES (?, 'Ohne Mail')", [p])).id],
+    ] as const) {
+      const r = await hole(`/api/projects/${p}/datenschutz/auskunft?art=${art}&person=${id}`, tokenInhaber)
+      expect(r.status, art).toBe(200)
+      expect(bereich(r.daten, 'E-Mails').eintraege, art).toEqual([])
+      expect(bereich(r.daten, 'Verteiler').eintraege, art).toEqual([])
+    }
   })
 
   it('keine Kennung, kein englischer Feldname, kein Zugangsschlüssel im Dokument', async () => {

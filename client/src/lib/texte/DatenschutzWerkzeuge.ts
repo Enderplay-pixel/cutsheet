@@ -49,9 +49,9 @@ export const datenschutzWerkzeugeT = {
   personenbezugEntfernen: { de: 'Personenbezug entfernen', en: 'Remove personal data', fr: 'Supprimer les données personnelles' },
   dialogTitel:      { de: '{name} entfernen?', en: 'Remove {name}?', fr: 'Supprimer {name} ?' },
   dialogText: {
-    de: 'Name, E-Mail, Telefon, Notizen, Geburtsdatum und Angaben der Erziehungsberechtigten werden geleert, der Name durch die Funktion ersetzt. Das lässt sich nicht rückgängig machen. Dispositionen und Arbeitszeiten bleiben ohne Namen bestehen.',
-    en: 'Name, email, phone, notes, date of birth and guardian details are cleared; the name is replaced by the job title. This cannot be undone. Call sheets and working hours remain, without names.',
-    fr: "Le nom, l'e-mail, le téléphone, les notes, la date de naissance et les coordonnées des représentants légaux sont effacés ; le nom est remplacé par la fonction. Cette action est irréversible. Les feuilles de service et les heures de travail restent, sans nom.",
+    de: 'Name, E-Mail, Telefon, Notizen, Geburtsdatum und Angaben der Erziehungsberechtigten werden geleert, der Name durch die Funktion ersetzt - auch in Reisen, Zimmern und Casting-Vorschlägen; aus Verteilern ist die Person heraus. Das lässt sich nicht rückgängig machen. Dispositionen und Arbeitszeiten bleiben ohne Namen bestehen, Verträge als Beleg mit Namen.',
+    en: 'Name, email, phone, notes, date of birth and guardian details are cleared; the name is replaced by the job title - in trips, rooms and casting proposals too; the person is removed from mailing groups. This cannot be undone. Call sheets and working hours remain without names, contracts remain as records with the name.',
+    fr: "Le nom, l'e-mail, le téléphone, les notes, la date de naissance et les coordonnées des représentants légaux sont effacés ; le nom est remplacé par la fonction - aussi dans les voyages, les chambres et les propositions de casting ; la personne est retirée des listes de diffusion. Cette action est irréversible. Les feuilles de service et les heures de travail restent sans nom, les contrats comme justificatifs avec le nom.",
   },
   wirdEntfernt:     { de: 'Wird entfernt …', en: 'Removing …', fr: 'Suppression …' },
   endgueltig:       { de: 'Endgültig entfernen', en: 'Remove permanently', fr: 'Supprimer définitivement' },

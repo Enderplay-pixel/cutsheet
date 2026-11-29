@@ -89,7 +89,8 @@ router.post('/projects/:projectId/datenschutz/anonymisieren', requireAuth, async
       ...ergebnis,
       hinweis:
         'Der Personenbezug ist entfernt. Dispositionen und Arbeitszeiten bleiben als ' +
-        'Produktionsunterlage bestehen - ohne Namen, Kontakt und Freitexte.',
+        'Produktionsunterlage bestehen - ohne Namen, Kontakt und Freitexte. Reisen und Zimmer ' +
+        'ebenso, aus Verteilern ist die Person heraus. Verträge bleiben als Beleg mit Namen stehen.',
     },
     error: null,
   })

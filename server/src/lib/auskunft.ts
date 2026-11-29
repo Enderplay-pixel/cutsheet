@@ -340,7 +340,7 @@ export async function auskunft(
   dazu('Verteiler', 'Mailverteiler, in denen die Person von Hand eingetragen ist.', await alle(
     `SELECT g.name AS verteiler, m.name, m.email FROM email_group_members m JOIN email_groups g ON g.id = m.group_id
       WHERE m.project_id = ? AND ((m.kind = ? AND m.person_id = ?) OR (m.email <> '' AND LOWER(m.email) = LOWER(?))) ORDER BY g.name`,
-    [projectId, art, personId, person.email || '\u0000']), [
+    [projectId, art, personId, person.email || '']), [
     ['Verteiler', (z) => text(z.verteiler)], ['Name', (z) => text(z.name)], ['E-Mail', (z) => text(z.email)],
   ])
   if (art === 'cast') {
@@ -354,8 +354,8 @@ export async function auskunft(
   }
   dazu('E-Mails', 'Welche Nachrichten aus diesem Projekt an die Person gingen - ohne Inhalt.', await alle(
     `SELECT subject, status, created_at, sent_at, read_at FROM email_outbox
-      WHERE project_id = ? AND LOWER(recipient_email) = LOWER(?)
-      ORDER BY created_at DESC LIMIT 200`, [projectId, person.email || '\u0000']), [
+      WHERE project_id = ? AND recipient_email <> '' AND LOWER(recipient_email) = LOWER(?)
+      ORDER BY created_at DESC LIMIT 200`, [projectId, person.email || '']), [
     ['Betreff', (z) => text(z.subject)], ['Stand', (z) => MAIL_STAND(z.status)], ['Angelegt', (z) => zeitpunkt(z.created_at)],
     ['Verschickt', (z) => zeitpunkt(z.sent_at)], ['Gelesen', (z) => zeitpunkt(z.read_at)],
   ])

@@ -279,9 +279,9 @@ export const werkzeuge: Record<string, Schritt[]> = {
       reiter: 'loeschen',
       titel: { de: 'Daten entfernen', en: 'Remove data', fr: 'Supprimer des données' },
       text: {
-        de: "Entfernt den Bezug zur Person: Name, Kontakt, Notizen, Geburtsdatum und Erziehungsberechtigte werden geleert, der Name durch die Funktion ersetzt. Dispositionen und Arbeitszeiten bleiben ohne Namen als Produktionsunterlage. Der Grund kommt ins Protokoll; rückgängig machen lässt sich das nicht.",
-        en: "Removes the link to the person: name, contact, notes, date of birth and guardians are cleared and the name is replaced by the role. Call sheets and working hours remain without names as production records. The reason goes into the log; this cannot be undone.",
-        fr: "Supprime le lien avec la personne : nom, contact, notes, date de naissance et responsables légaux sont effacés, le nom remplacé par la fonction. Feuilles de service et heures de travail restent sans nom comme documents de production. Le motif va dans le journal ; impossible d'annuler.",
+        de: "Entfernt den Bezug zur Person: Name, Kontakt, Notizen, Geburtsdatum und Erziehungsberechtigte werden geleert, der Name durch die Funktion ersetzt. Das gilt auch für Reisen, Zimmer und Casting-Vorschläge, aus Verteilern ist die Person heraus. Dispositionen und Arbeitszeiten bleiben ohne Namen als Produktionsunterlage, Verträge als Beleg mit Namen. Der Grund kommt ins Protokoll; rückgängig machen lässt sich das nicht.",
+        en: "Removes the link to the person: name, contact, notes, date of birth and guardians are cleared and the name is replaced by the role. The same goes for trips, rooms and casting proposals, and the person is removed from mailing groups. Call sheets and working hours remain without names as production records, contracts as records with the name. The reason goes into the log; this cannot be undone.",
+        fr: "Supprime le lien avec la personne : nom, contact, notes, date de naissance et responsables légaux sont effacés, le nom remplacé par la fonction. Cela vaut aussi pour les voyages, chambres et propositions de casting, et la personne est retirée des listes de diffusion. Feuilles de service et heures de travail restent sans nom comme documents de production, les contrats comme justificatifs avec le nom. Le motif va dans le journal ; impossible d'annuler.",
       },
       wirktAuf: ['audit'],
     },
