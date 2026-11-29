@@ -14,3 +14,14 @@ export function achtelLesen(text: string): number | null | undefined {
   }
   return Number(m[1]) * 8
 }
+
+/**
+ * Die Grenze von "Automatisch einteilen": Seiten in Achteln ("1 7/8" oder
+ * "1,875") oder Minuten. `null`, wenn es keine Zahl über 0 ist - der Dialog
+ * sagt dann, warum es nicht weitergeht.
+ */
+export function grenzeLesen(text: string, nach: 'achtel' | 'minuten'): number | null {
+  const zahl = Number(text.trim().replace(',', '.'))
+  const grenze = nach === 'achtel' ? achtelLesen(text) ?? Math.round(zahl * 8) : Math.round(zahl)
+  return Number.isFinite(grenze) && grenze > 0 ? grenze : null
+}

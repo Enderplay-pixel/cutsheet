@@ -130,6 +130,8 @@ export const staebchenT = {
   nachSeiten: { de: 'höchstens Seiten je Tag', en: 'at most pages per day', fr: 'au maximum pages par jour' },
   nachMinuten: { de: 'höchstens Minuten Drehzeit je Tag', en: 'at most minutes of shooting per day', fr: 'au maximum minutes de tournage par jour' },
   grenze: { de: 'Grenze', en: 'Limit', fr: 'Limite' },
+  grenzeUnlesbar: { de: 'Die Grenze ist eine Seitenzahl über 0, etwa 4 oder 1 7/8.', en: 'The limit is a page count above 0, such as 4 or 1 7/8.', fr: 'La limite est un nombre de pages supérieur à 0, par exemple 4 ou 1 7/8.' },
+  grenzeMinutenUnlesbar: { de: 'Die Grenze ist eine Zahl von Minuten über 0, etwa 480.', en: 'The limit is a number of minutes above 0, such as 480.', fr: 'La limite est un nombre de minutes supérieur à 0, par exemple 480.' },
   grenzeArt: { de: 'Grenze nach', en: 'Limit by', fr: 'Limite selon' },
   start: { de: 'Ab dem', en: 'Starting', fr: 'À partir du' },
   vorschau: { de: 'Vorschau', en: 'Preview', fr: 'Aperçu' },

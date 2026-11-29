@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { folgenDesTags } from '@/lib/loeschen'
 import { rueckfrage } from '@/components/ui/rueckfrage'
-import { achtelLesen } from '@/lib/seiten'
+import { achtelLesen, grenzeLesen } from '@/lib/seiten'
 import { teilenT } from '@/lib/texte/Teilen'
 import { zeitText } from '@/lib/vorstopp'
 import { vorstoppT } from '@/lib/texte/Vorstopp'
@@ -544,12 +544,12 @@ function EinteilenDialog({ offen, pid, ablage, unit, onSchliessen, onFertig }: {
   const [laeuft, setLaeuft] = useState(false)
   useEffect(() => { setErgebnis(null) }, [nach, wert, start, ablage.length])
 
-  const zahl = Number(wert.replace(',', '.'))
   // Seiten werden in Achteln gerechnet: 4 Seiten sind 32 Achtel
-  const hoechstens = nach === 'achtel' ? Math.round(zahl * 8) : Math.round(zahl)
-  const gueltig = Number.isFinite(zahl) && hoechstens > 0 && /^\d{4}-\d{2}-\d{2}$/.test(start) && ablage.length > 0
+  const hoechstens = grenzeLesen(wert, nach)
+  const gueltig = hoechstens !== null && /^\d{4}-\d{2}-\d{2}$/.test(start) && ablage.length > 0
 
   const rufe = async (nurZeigen: boolean) => {
+    if (hoechstens === null) return
     setLaeuft(true)
     try {
       const r = await api.drehplan.einteilen(pid, { nach, hoechstens, start, nurZeigen, szenen: ablage, ...(unit ? { unit_id: unit.id } : {}) })
@@ -580,13 +580,17 @@ function EinteilenDialog({ offen, pid, ablage, unit, onSchliessen, onFertig }: {
           </div>
           <div>
             <Label htmlFor="einteilen-grenze" className="text-sm font-medium block mb-1">{tt(T.grenze)}</Label>
-            <Input id="einteilen-grenze" inputMode="decimal" value={wert} onChange={(e) => setWert(e.target.value)} />
+            <Input id="einteilen-grenze" value={wert} onChange={(e) => setWert(e.target.value)} aria-invalid={hoechstens === null || undefined} />
           </div>
           <div>
             <Label htmlFor="einteilen-start" className="text-sm font-medium block mb-1">{tt(T.start)}</Label>
             <Input id="einteilen-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
           </div>
         </div>
+        {/* Ohne Grund stünden hier nur zwei gesperrte Knöpfe (Abnahme 29.11.2026) */}
+        {hoechstens === null && (
+          <p role="alert" className="text-sm text-destructive">{tt(nach === 'achtel' ? T.grenzeUnlesbar : T.grenzeMinutenUnlesbar)}</p>
+        )}
         {ergebnis && (
           <div role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
             <p className="font-medium">
