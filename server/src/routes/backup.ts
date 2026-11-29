@@ -37,6 +37,7 @@ router.get('/projects/:projectId/backup', requireAuth, requireMember, async (req
     { table: 'location_sets', column: null as unknown as string },
     { table: 'financing_plan_versions', column: 'project_id' },
     { table: 'financing_entries', column: null as unknown as string },
+    { table: 'financing_installments', column: null as unknown as string },
     { table: 'equipment_lists', column: 'project_id' },
     { table: 'equipment_items', column: null as unknown as string },
     { table: 'comments', column: 'project_id' },
@@ -163,6 +164,12 @@ router.get('/projects/:projectId/backup', requireAuth, requireMember, async (req
     : []
   backup['financing_entries'] = finVersionIds.length
     ? await db.all(`SELECT * FROM financing_entries WHERE financing_version_id IN ${inList(finVersionIds)}`)
+    : []
+  // Raten je Geldgeber (AP B2). Gemessen am 29.11.2026: Die Geldgeber kamen
+  // aus der Sicherung zurück, ihre Raten standen gar nicht in der Datei.
+  const geldgeberIds = (backup['financing_entries'] as Array<{ id: number }>).map(r => r.id)
+  backup['financing_installments'] = geldgeberIds.length
+    ? await db.all(`SELECT * FROM financing_installments WHERE entry_id IN ${inList(geldgeberIds)}`)
     : []
   backup['equipment_items'] = equipListIds.length
     ? await db.all(`SELECT * FROM equipment_items WHERE equipment_list_id IN ${inList(equipListIds)}`)

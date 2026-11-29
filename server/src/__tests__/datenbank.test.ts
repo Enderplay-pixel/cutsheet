@@ -165,6 +165,9 @@ beforeAll(async () => {
   // Szenen anlegen, ändern, entfallen lassen (AP A3)
   const { default: szenenRouter } = await import('../routes/scenes')
   app.use('/api', optionalAuth, szenenRouter)
+  // Sicherung vor den Stundenzetteln, wie in index.ts: Die nimmt "import" sonst für ein Projekt
+  const { default: sicherungRouter } = await import('../routes/backup')
+  app.use('/api', optionalAuth, sicherungRouter)
   // Arbeitszeit-Prüfung (AP B3)
   const { default: stundenzettelRouter } = await import('../routes/timesheets')
   const { default: lohnRouter } = await import('../routes/payroll')
@@ -4370,6 +4373,45 @@ describe('Finanzierungsplan mit Status, Lücke und Raten (AP B2)', () => {
     }
     return { firma, p, plan, geldgeber }
   }
+
+  it('eine Sicherung bringt Geldgeber mit allen Angaben und ihren Raten zurück', async () => {
+    const a = await aufbau()
+    const region = (await sende(`/api/projects/${a.p}/regionen`, { name: 'Hamburg' })).daten
+    const regionId = (region.regionen ?? [region])[0].id
+    const [ffa, dfff] = a.geldgeber
+    await sende(`/api/financing-entries/${ffa.id}`, {
+      ...ffa, applied_on: '2026-10-01', granted_on: '2026-11-01', reference: 'AZ 4711',
+      recoupment_rank: 2, recoupment_terms: 'nach Erlösen', region_id: regionId, regional_effect_bp: 15000,
+    }, 'PUT')
+    await sende(`/api/financing-entries/${ffa.id}/raten`, { label: 'Drehbeginn', due_on: '2027-03-01', amount_cents: 6_000_000, received_on: '2027-03-05' })
+    await sende(`/api/financing-entries/${ffa.id}/raten`, { label: 'Rohschnitt', due_on: '2027-06-01', amount_cents: 4_000_000 })
+    await sende(`/api/financing-entries/${dfff.id}/raten`, { label: 'Vertrag', amount_cents: 8_500_000 })
+
+    const sicherung = (await hole(`/api/projects/${a.p}/backup`, tokenInhaber)).daten
+    expect(sicherung.data.financing_installments).toHaveLength(3)
+    const zurueck = await sende('/api/projects/import', { data: sicherung })
+    expect(zurueck.status).toBe(201)
+    expect(zurueck.daten.bericht.ausgelassen.filter((x: any) => x.tabelle.startsWith('financing'))).toEqual([])
+
+    const kopie = zurueck.daten.projectId
+    const plan = (await hole(`/api/projects/${kopie}/financing-versions`, tokenInhaber)).daten[0]
+    const liste = (await hole(`/api/financing-versions/${plan.id}/entries`, tokenInhaber)).daten as any[]
+    expect(liste.map((e) => [e.source, e.amount_cents, e.status])).toEqual(
+      (await hole(`/api/financing-versions/${a.plan.id}/entries`, tokenInhaber)).daten.map((e: any) => [e.source, e.amount_cents, e.status]))
+    const regionKopie = (await db.get('SELECT id FROM regions WHERE project_id = ?', [kopie])).id
+    expect(liste[0]).toMatchObject({
+      applied_on: '2026-10-01', granted_on: '2026-11-01', reference: 'AZ 4711', recoupment_rank: 2,
+      recoupment_terms: 'nach Erlösen', region_id: regionKopie, regional_effect_bp: 15000,
+    })
+    // Jede Rate steht am selben Geldgeber wie vorher, nicht am alten Eintrag
+    expect(liste.slice(0, 3).map((e) => e.raten.map((r: any) => [r.label, r.due_on, r.amount_cents, r.received_on]))).toEqual([
+      [['Drehbeginn', '2027-03-01', 6_000_000, '2027-03-05'], ['Rohschnitt', '2027-06-01', 4_000_000, null]],
+      [['Vertrag', null, 8_500_000, null]],
+      [],
+    ])
+    // Und das Original hat seine noch
+    expect((await db.get('SELECT COUNT(*)::int AS n FROM financing_installments WHERE entry_id IN (?, ?)', [ffa.id, dfff.id])).n).toBe(3)
+  })
 
   it('sieben Geldgeber decken die Kalkulation: Lücke 0, zugesagt, ausgezahlt, nicht zugesagt; kein Konflikt', async () => {
     const a = await aufbau()

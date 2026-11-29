@@ -68,6 +68,21 @@ const FREMDSCHLUESSEL: Record<string, string> = {
 }
 
 /**
+ * Dieselbe Spalte, anderes Ziel: `entry_id` ist in der Fahrdispo ein Eintrag
+ * der Dispo, an einer Rate ein Geldgeber (AP B2). Ohne diese Ausnahme ließe
+ * der Import jede Rate als "nicht auflösbar" aus - oder hängte sie an den
+ * Geldgeber mit der Nummer eines Dispo-Eintrags.
+ */
+const ABWEICHEND: Record<string, Record<string, string>> = {
+  financing_installments: { entry_id: 'financing_entries' },
+}
+
+/** Worauf eine Spalte dieser Tabelle zeigt. */
+function zielVon(tabelle: string, spalte: string): string | undefined {
+  return ABWEICHEND[tabelle]?.[spalte] ?? FREMDSCHLUESSEL[spalte]
+}
+
+/**
  * Spalten, die Adressen auf Dateien der Ablage tragen (lib/dateien.ts):
  * eine Adresse oder eine JSON-Liste davon. Beim Zurückspielen zeigen sie auf
  * die mitkopierten Dateien, sonst auf die des alten Projekts.
@@ -185,7 +200,7 @@ function reihenfolge(tabellen: string[], schema: Map<string, Spalte[]>): string[
     const spalten = schema.get(tabelle) ?? []
     const ziele = new Set<string>()
     for (const s of spalten) {
-      const ziel = FREMDSCHLUESSEL[s.name]
+      const ziel = zielVon(tabelle, s.name)
       if (ziel && ziel !== tabelle && offen.has(ziel)) ziele.add(ziel)
       if (s.name === 'person_id') for (const t of Object.values(PERSONEN)) if (offen.has(t)) ziele.add(t)
       if (s.name === 'entity_id') for (const t of Object.values(ENTITAETEN)) if (offen.has(t)) ziele.add(t)
@@ -322,7 +337,7 @@ export async function importiereInhalt(
           continue
         }
 
-        let ziel = FREMDSCHLUESSEL[name]
+        let ziel = zielVon(tabelle, name)
         if (name === 'person_id') ziel = PERSONEN[String(roh['person_type'] ?? '')]
         if (name === 'entity_id') ziel = ENTITAETEN[String(roh['entity_type'] ?? '')]
 
