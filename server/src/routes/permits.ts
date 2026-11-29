@@ -69,10 +69,11 @@ router.put('/genehmigungen/:id', async (req, res) => {
   if (!vorher) return res.status(404).json({ data: null, error: 'Genehmigung nicht gefunden' })
   const a = await angaben(req.body, vorher, Number(vorher.project_id))
   if ('fehler' in a) return res.status(400).json({ data: null, error: a.fehler })
-  const w = a.werte
-  await db.run(
-    `UPDATE permits SET location_id = ?, title = ?, authority = ?, status = ?, valid_from = ?, valid_until = ?, conditions = ?, file_id = ? WHERE id = ?`,
-    [w.location_id, w.title, w.authority, w.status, w.valid_from, w.valid_until, w.conditions, w.file_id, vorher.id])
+  // Nur schreiben, was mitkam: Zwei Felder kurz nacheinander (Gültig von, Gültig
+  // bis) laufen gleichzeitig, und die ganze Zeile nähme das erste wieder zurück
+  const w = a.werte as Record<string, unknown>
+  const felder = Object.keys(w).filter((k) => req.body?.[k] !== undefined)
+  if (felder.length) await db.run(`UPDATE permits SET ${felder.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...felder.map((k) => w[k]), vorher.id])
   res.json({ data: await db.get(`${MIT_DATEI} WHERE p.id = ?`, [vorher.id]), error: null })
 })
 

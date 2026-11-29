@@ -4902,6 +4902,15 @@ describe('Motiv und Sets, Drehort-Angaben, Genehmigungen (AP C3)', () => {
     // Ungültiges abgelehnt: Status, Ende vor Beginn, Motiv eines anderen Projekts
     expect((await sende(`/api/genehmigungen/${g.id}`, { status: 'erledigt' }, 'PUT')).status).toBe(400)
     expect((await sende(`/api/genehmigungen/${g.id}`, { valid_from: inTagen(9) }, 'PUT')).status).toBe(400)
+    // Von und Bis kurz nacheinander: Beide Anfragen laufen gleichzeitig, keine nimmt die andere zurück (Fund 347)
+    for (let i = 0; i < 5; i++) {
+      const paar = { valid_from: inTagen(1 + i), valid_until: inTagen(20 + i) }
+      await Promise.all(Object.entries(paar).map(([k, v]) => sende(`/api/genehmigungen/${g.id}`, { [k]: v }, 'PUT')))
+      const da = ((await hole(`/api/projects/${p}/genehmigungen`, tokenInhaber)).daten as any[]).find((x) => x.id === g.id)
+      expect([String(da.valid_from).slice(0, 10), String(da.valid_until).slice(0, 10)]).toEqual(Object.values(paar))
+    }
+    await sende(`/api/genehmigungen/${g.id}`, { valid_from: inTagen(5) }, 'PUT')
+    await sende(`/api/genehmigungen/${g.id}`, { valid_until: inTagen(8) }, 'PUT')
     const fremd = await projektMitFirma('Fremd C3')
     const fremdesMotiv = (await sende(`/api/projects/${fremd}/locations`, { name: 'Fremd' })).daten
     expect((await sende(`/api/projects/${p}/genehmigungen`, { location_id: fremdesMotiv.id, title: 'X' })).status).toBe(400)
