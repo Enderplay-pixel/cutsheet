@@ -66,6 +66,10 @@ const STATUS: Record<string, { label: string; klasse: string }> = {
   zurueckgezogen: { label: 'Zurückgezogen', klasse: 'bg-muted text-muted-foreground line-through' },
 }
 
+/** Ohne Mailserver ging nichts zum Kunden - nur der Link gilt (wie am Vertrag). */
+const etikett = (status: string, mailserver: boolean | undefined) =>
+  status === 'versendet' && mailserver === false ? 'Link aktiv, keine Mail' : (STATUS[status]?.label ?? status)
+
 const NOTIZSTAND: Record<string, { label: string; klasse: string }> = {
   offen:     { label: 'offen',     klasse: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
   erledigt:  { label: 'erledigt',  klasse: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
@@ -162,7 +166,7 @@ function Runden({ pid }: { pid: number }) {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className={`text-xs px-2 py-0.5 rounded-full ${STATUS[r.status]?.klasse ?? ''}`}>
-                      {STATUS[r.status]?.label ?? r.status}
+                      {etikett(r.status, mailserver)}
                     </span>
                     <span className="font-medium">{r.fassung || `Fassung ${r.version}`}</span>
                     {r.ueberfaellig && (
@@ -310,6 +314,7 @@ function RundeDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
   const { toast } = useToast()
   const download = useDownload()
   const { darfSchreiben } = useSchreibrecht()
+  const mailserver = useMailserver(pid)
 
   const { data: runde } = useQuery({
     queryKey: ['abnahme', pid, id],
@@ -358,7 +363,7 @@ function RundeDialog({ pid, id, schliessen }: { pid: number; id: number; schlies
           <DialogTitle>
             {runde.fassung || `Fassung ${runde.version}`}
             <span className={`ml-2 text-xs px-2 py-0.5 rounded-full align-middle ${STATUS[runde.status]?.klasse ?? ''}`}>
-              {STATUS[runde.status]?.label ?? runde.status}
+              {etikett(runde.status, mailserver)}
             </span>
           </DialogTitle>
           <DialogDescription>
