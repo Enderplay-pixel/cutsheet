@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
 import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useAutosave, erstAllesSpeichern } from '@/lib/speicherstand'
+import { mitOffenen, ohneGesendete } from '@/lib/offeneFelder'
 import { FahrdispoBlock } from '@/components/dispo/FahrdispoBlock'
 import { fahrT } from '@/lib/texte/Fahrdispo'
 import { vorstopp, zeitText } from '@/lib/vorstopp'
@@ -1032,17 +1033,21 @@ export function Component() {
   })
 
   const [headerForm, setHeaderForm] = useState<any>(null)
+  // Getippt, aber noch nicht bestätigt - die Antwort auf ein anderes Feld darf
+  // es nicht überschreiben (lib/offeneFelder.ts). Je Tag eigenes Offenes.
+  const kopfOffen = useRef<Record<string, any>>({})
+  useEffect(() => { kopfOffen.current = {} }, [selectedDayId])
   useEffect(() => {
     if (callSheet !== undefined) {
       const defCall = project?.settings?.default_call_time ?? 480
-      setHeaderForm(callSheet || {
+      setHeaderForm(mitOffenen(callSheet || {
         general_call: defCall,
         shooting_call: defCall + 30,
         weather_forecast: '',
         sunrise: '',
         sunset: '',
         notes: '',
-      })
+      }, kopfOffen.current))
     }
   }, [callSheet, selectedDayId])
 
@@ -1072,7 +1077,10 @@ export function Component() {
 
   // Verzögert speichern; beim Verlassen und vor dem PDF wird das Offene
   // nachgereicht (lib/speicherstand.ts, AP D1)
-  const kopfAuto = useAutosave((data: any) => saveMutation.mutateAsync(data), 600)
+  const kopfAuto = useAutosave((data: any) => {
+    const gesendet = { ...kopfOffen.current }
+    return saveMutation.mutateAsync(data).then((r) => { kopfOffen.current = ohneGesendete(kopfOffen.current, gesendet); return r })
+  }, 600)
 
   const updateHeader = (key: string, value: any) => aendereKopf({ [key]: value })
   /**
@@ -1081,7 +1089,8 @@ export function Component() {
    * gingen vom selben alten Stand aus, der zweite überschrieb den ersten.
    */
   const aendereKopf = (felder: Record<string, any>) => {
-    const next = { ...headerForm, ...felder }
+    kopfOffen.current = { ...kopfOffen.current, ...felder }
+    const next = { ...headerForm, ...kopfOffen.current }
     setHeaderForm(next)
     const key = Object.keys(felder).length === 1 ? Object.keys(felder)[0] : ''
     const value = key ? felder[key] : undefined
