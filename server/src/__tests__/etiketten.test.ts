@@ -8,6 +8,8 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
+import { rechnungenT } from '../../../client/src/lib/texte/Rechnungen'
+import { angeboteT } from '../../../client/src/lib/texte/Angebote'
 
 const seite = (name: string) => fs.readFileSync(path.join(__dirname, '../../../client/src/pages', name), 'utf-8')
 
@@ -21,5 +23,18 @@ describe('Etiketten ohne Mailserver', () => {
     const t = seite('Abnahme.tsx')
     expect(t.match(/STATUS\[[a-z.]+\]\?\.label/g)).toHaveLength(1)
     expect(t.match(/\{etikett\(/g)).toHaveLength(2)
+  })
+})
+
+describe('Festschreiben ist kein Versand', () => {
+  // CutSheet verschickt Rechnungen und Angebote nicht; festschreiben vergibt die Nummer
+  it('eine festgeschriebene Rechnung heißt "Festgeschrieben"', () => {
+    expect(rechnungenT.versendet).toEqual({ de: 'Festgeschrieben', en: 'Issued', fr: 'Émise' })
+  })
+
+  it('das festgeschriebene Angebot behauptet keinen Versand', () => {
+    for (const text of [angeboteT.festgeschriebenHinweis, angeboteT.kopiertText]) {
+      expect(Object.values(text).join(' ')).not.toMatch(/verschickt|sent|envoyé/)
+    }
   })
 })

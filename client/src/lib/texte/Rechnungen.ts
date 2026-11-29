@@ -5,7 +5,7 @@ type Text = Record<Lang, string>
 export const rechnungenT = {
   // Status - nur die Beschriftung, der Wert geht unverändert an den Server
   entwurf:              { de: 'Entwurf', en: 'Draft', fr: 'Brouillon' },
-  versendet:            { de: 'Versendet', en: 'Sent', fr: 'Envoyée' },
+  versendet:            { de: 'Festgeschrieben', en: 'Issued', fr: 'Émise' },
   bezahlt:              { de: 'Bezahlt', en: 'Paid', fr: 'Payée' },
   storniert:            { de: 'Storniert', en: 'Cancelled', fr: 'Annulée' },
 
