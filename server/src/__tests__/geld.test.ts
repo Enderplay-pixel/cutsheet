@@ -68,6 +68,17 @@ describe('pruefeBudgetzeile', () => {
     // Im freien Schema ist ein Abzug nicht anders zu buchen. Das FFA-Schema
     // (AP B1) hat dafür die Kostenart "Kostenmindernde Erträge".
     expect(pruefeBudgetzeile(2, -10000)).toMatchObject({ ok: true, total_cents: -20000 })
+    expect(pruefeBudgetzeile(2, -10000, 'frei')).toMatchObject({ ok: true, total_cents: -20000 })
+  })
+
+  it('lehnt ihn im FFA-Schema ab und nennt Kostenart 11 (AP B0, Soll 5)', () => {
+    const r = pruefeBudgetzeile(2, -10000, 'ffa')
+    expect(r.ok).toBe(false)
+    if ('fehler' in r) expect(r.fehler).toContain('Kostenart 11 "Kostenmindernde Erträge"')
+    // Auch bei Menge 0: der Preis selbst ist falsch
+    expect(pruefeBudgetzeile(0, -1, 'ffa').ok).toBe(false)
+    expect(pruefeBudgetzeile(2, 10000, 'ffa')).toMatchObject({ ok: true, total_cents: 20000 })
+    expect(pruefeBudgetzeile(2, 0, 'ffa')).toMatchObject({ ok: true, total_cents: 0 })
   })
 
   it('das Kennzeichen "Abzug" trägt jede Zeile mit negativem Preis, sonst keine', () => {

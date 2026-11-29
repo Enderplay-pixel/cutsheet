@@ -3318,6 +3318,41 @@ describe('Geld über der alten Grenze von INTEGER', () => {
     expect(g.total_cents).toBe(50000)
   })
 
+  it('im FFA-Schema gibt es keinen negativen Preis: Anlegen, Ändern und Umstellen lehnen ab (Soll 5)', async () => {
+    const projekt = (await db.run("INSERT INTO projects (title, owner_id) VALUES ('Abzug FFA', ?)", [nutzerId])).id
+    const fassung = (await sende(`/api/projects/${projekt}/budget-versions`, { name: 'FFA', schema: 'ffa' })).daten.id
+    const pfad = `/api/budget-versions/${fassung}/lines`
+    const grund = 'Im FFA-Schema gibt es keinen negativen Preis. Ein Abzug steht mit positivem Betrag in Kostenart 11 "Kostenmindernde Erträge".'
+    for (const cost_group of [5, 11, null]) {
+      const r = await sende(pfad, zeile({ unit_price_cents: -5000, cost_group }))
+      expect([r.status, r.fehler]).toEqual([400, grund])
+    }
+    expect((await db.get('SELECT COUNT(*) AS c FROM budget_lines WHERE budget_version_id = ?', [fassung])).c).toBe(0)
+
+    // Der Weg aus der Meldung geht: positiv in Kostenart 11 mindert
+    const kosten = await sende(pfad, zeile({ unit_price_cents: 50000, cost_group: 5 }))
+    const ertrag = await sende(pfad, zeile({ description: 'Erlös', unit_price_cents: 5000, cost_group: 11 }))
+    expect([kosten.status, ertrag.status]).toEqual([201, 201])
+    const aus = (await hole(`/api/budget-versions/${fassung}/auswertung`, tokenInhaber)).daten
+    expect(aus.rechenwerk.fertigungskosten).toBe(45000)
+
+    const geaendert = await sende(`/api/budget-lines/${kosten.daten.id}`, { ...kosten.daten, unit_price_cents: -100 }, 'PUT')
+    expect([geaendert.status, geaendert.fehler]).toEqual([400, grund])
+    expect((await db.get('SELECT unit_price_cents FROM budget_lines WHERE id = ?', [kosten.daten.id])).unit_price_cents).toBe(50000)
+
+    // Umstellen brächte den negativen Preis durch die Hintertür hinein
+    const frei = (await sende(`/api/projects/${projekt}/budget-versions`, { name: 'Frei', schema: 'frei' })).daten.id
+    const abzug = await sende(`/api/budget-versions/${frei}/lines`, zeile({ description: 'Rabatt', unit_price_cents: -5000 }))
+    expect(abzug.status).toBe(201)
+    const um = await sende(`/api/budget-versions/${frei}/schema`, { schema: 'ffa', zuordnung: { Technik: 5 } })
+    expect(um.status).toBe(400)
+    expect(um.fehler).toContain('Kostenart 11 "Kostenmindernde Erträge"')
+    expect((await db.get('SELECT schema FROM budget_versions WHERE id = ?', [frei])).schema).toBe('frei')
+    expect((await db.get('SELECT cost_group FROM budget_lines WHERE id = ?', [abzug.daten.id])).cost_group).toBeNull()
+    await sende(`/api/budget-lines/${abzug.daten.id}`, { ...abzug.daten, unit_price_cents: 5000 }, 'PUT')
+    expect((await sende(`/api/budget-versions/${frei}/schema`, { schema: 'ffa', zuordnung: {} })).status).toBe(200)
+  })
+
   it('Geldgeber: große Beträge ja, negative nein', async () => {
     const projekt = (await db.run("INSERT INTO projects (title, owner_id) VALUES ('Geldgeber', ?)", [nutzerId])).id
     const plan = (await sende(`/api/projects/${projekt}/financing-versions`, { name: 'Plan' })).daten.id

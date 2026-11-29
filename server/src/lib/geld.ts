@@ -72,6 +72,8 @@ export function istGeldfeld(name: string): boolean {
 
 export const MENGE_FEHLER = 'Die Menge muss eine Zahl ab 0 sein.'
 export const PREIS_FEHLER = 'Der Preis muss ein Betrag in ganzen Cent sein.'
+export const FFA_NEGATIV = 'Im FFA-Schema gibt es keinen negativen Preis. Ein Abzug steht mit positivem Betrag in Kostenart 11 "Kostenmindernde Erträge".'
+export const FFA_UMSTELLEN_NEGATIV = 'Diese Fassung hat Zeilen mit negativem Preis. Im FFA-Schema steht ein Abzug mit positivem Betrag in Kostenart 11 "Kostenmindernde Erträge" - bitte vorher ändern.'
 export const ZEILE_ZU_GROSS = `Der Betrag der Zeile ist zu groß (höchstens ${GELD_MAX_TEXT}).`
 export const GELDGEBER_NEGATIV = 'Der Betrag eines Geldgebers kann nicht negativ sein.'
 export const GELDGEBER_FEHLER = `Der Betrag eines Geldgebers muss in ganzen Cent angegeben sein (höchstens ${GELD_MAX_TEXT}).`
@@ -83,16 +85,19 @@ export type Zeilenpruefung =
 /**
  * Eine Zeile der Kalkulation prüfen und ihre Summe rechnen.
  *
- * Die Menge darf 0 sein (Platzhalterzeile), nie negativ. Der Preis darf
- * negativ sein: Im freien Schema ist ein Abzug nicht anders zu buchen.
+ * Die Menge darf 0 sein (Platzhalterzeile), nie negativ. Der Preis darf im
+ * freien Schema negativ sein: Dort ist ein Abzug nicht anders zu buchen. Das
+ * FFA-Schema hat dafür die Kostenart 11 - gemessen am 29.11.2026 nahm es
+ * -50,00 € in Kostenart 5 trotzdem an.
  */
-export function pruefeBudgetzeile(menge: unknown, preisCent: unknown): Zeilenpruefung {
+export function pruefeBudgetzeile(menge: unknown, preisCent: unknown, schema: 'frei' | 'ffa' = 'frei'): Zeilenpruefung {
   if (typeof menge !== 'number' || !Number.isFinite(menge) || menge < 0) {
     return { ok: false, fehler: MENGE_FEHLER }
   }
   if (typeof preisCent !== 'number' || !Number.isInteger(preisCent)) {
     return { ok: false, fehler: PREIS_FEHLER }
   }
+  if (schema === 'ffa' && preisCent < 0) return { ok: false, fehler: FFA_NEGATIV }
   const summe = Math.round(menge * preisCent)
   if (Math.abs(preisCent) > GELD_MAX_CENT || !Number.isFinite(summe) || Math.abs(summe) > GELD_MAX_CENT) {
     return { ok: false, fehler: ZEILE_ZU_GROSS }

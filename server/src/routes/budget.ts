@@ -7,7 +7,7 @@ import { db, TxClient } from '../db'
 import { requireMember, getUserProjectRole, requireMemberVia, projectIdFromTable } from '../middleware/projectAuth'
 import { massgeblicheKalkulation, massgeblicherFinanzierungsplan, finanzierungsstand, istFinanzStatus, istZugesagt, fassungenVergleichen, VERGLEICH_ART, ausKalkulation, zeilenAusKalkulation, regionaleffekt, anteileFehler } from '../lib/kalkulation'
 import { heuteISO } from '../lib/datum'
-import { pruefeBudgetzeile, pruefeGeldgeberBetrag, GELD_MAX_CENT } from '../lib/geld'
+import { pruefeBudgetzeile, pruefeGeldgeberBetrag, GELD_MAX_CENT, FFA_UMSTELLEN_NEGATIV } from '../lib/geld'
 import { auswertung, istKostenart, SCHEMATA, VORGABE, type Schema } from '../lib/ffaSchema'
 import { rechneReise, verkehrsmittel, type Tagesart } from '../lib/spesen'
 import { wochentageAus } from '../lib/board'
@@ -211,6 +211,12 @@ router.post('/budget-versions/:id/schema', async (req, res) => {
   const zuordnung = req.body?.zuordnung ?? {}
   if (typeof zuordnung !== 'object' || Array.isArray(zuordnung)) return res.status(400).json({ data: null, error: 'Unbekannte Kostenart' })
   for (const v of Object.values(zuordnung)) if (kostenartAus(v) === undefined) return res.status(400).json({ data: null, error: 'Unbekannte Kostenart' })
+  // Ein negativer Preis hat im FFA-Schema keinen Platz (AP B0) - er käme hier
+  // sonst durch die Hintertür hinein, und die Zeile ließe sich nicht mehr ändern
+  if (schema === 'ffa' && version.schema !== 'ffa'
+    && await db.get('SELECT 1 AS x FROM budget_lines WHERE budget_version_id = ? AND unit_price_cents < 0 LIMIT 1', [req.params.id])) {
+    return res.status(400).json({ data: null, error: FFA_UMSTELLEN_NEGATIV })
+  }
   const neu = await db.transaction(async (tx) => {
     if (schema === 'ffa') {
       for (const [kategorie, nr] of Object.entries(zuordnung)) {
@@ -332,7 +338,8 @@ router.get('/budget-versions/:id/lines', requireMemberVia(projectIdFromTable('bu
 router.post('/budget-versions/:id/lines', async (req, res) => {
   const { category = '', account_code = '', description = '', unit = 'Pauschal', quantity = 1, unit_price_cents = 0, notes = '' } = req.body
   // Gemessen am 12.11.2026: Menge -5 wurde gespeichert, Menge "abc" ergab 500.
-  const zeile = pruefeBudgetzeile(quantity, unit_price_cents)
+  const fassung = await db.get('SELECT schema FROM budget_versions WHERE id = ?', [req.params.id]) as any
+  const zeile = pruefeBudgetzeile(quantity, unit_price_cents, fassung?.schema)
   if ('fehler' in zeile) return res.status(400).json({ data: null, error: zeile.fehler })
   const kostenart = kostenartAus(req.body?.cost_group)
   if (kostenart === undefined) return res.status(400).json({ data: null, error: 'Unbekannte Kostenart' })
@@ -371,11 +378,12 @@ router.put('/budget-lines/:id/prognose', async (req, res) => {
 // PUT /api/budget-lines/:id
 router.put('/budget-lines/:id', async (req, res) => {
   // Gemessen am 25.10.2026: Eine Zeile, die es nicht gibt, ergab 200 ohne Daten.
-  if (!(await db.get('SELECT id FROM budget_lines WHERE id = ?', [req.params.id]))) {
+  const fassung = await db.get('SELECT v.schema FROM budget_lines l JOIN budget_versions v ON v.id = l.budget_version_id WHERE l.id = ?', [req.params.id]) as any
+  if (!fassung) {
     return res.status(404).json({ data: null, error: 'Eintrag nicht gefunden' })
   }
   const { category, account_code, description, unit, quantity, unit_price_cents, notes } = req.body
-  const zeile = pruefeBudgetzeile(quantity, unit_price_cents)
+  const zeile = pruefeBudgetzeile(quantity, unit_price_cents, fassung.schema)
   if ('fehler' in zeile) return res.status(400).json({ data: null, error: zeile.fehler })
   // Kostenart und Sozialversicherung (AP B1): ohne Angabe bleibt, was war
   const alt = await db.get('SELECT cost_group, social, spend_from, spend_until, deferred_cents, in_kind_cents, german_spend, internal FROM budget_lines WHERE id = ?', [req.params.id]) as any
