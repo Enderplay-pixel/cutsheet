@@ -1181,8 +1181,8 @@ export const api = {
     oeffentlich: (token: string) => req<any>(`/vertrag/${token}`),
     bestaetigen: (token: string, name: string) =>
       req<any>(`/vertrag/${token}/bestaetigen`, { method: 'POST', body: JSON.stringify({ name }) }),
-    ablehnen: (token: string, grund: string) =>
-      req<any>(`/vertrag/${token}/ablehnen`, { method: 'POST', body: JSON.stringify({ reason: grund }) }),
+    ablehnen: (token: string, name: string, grund: string) =>
+      req<any>(`/vertrag/${token}/ablehnen`, { method: 'POST', body: JSON.stringify({ name, reason: grund }) }),
     oeffentlichPdfUrl: (token: string) => `/api/vertrag/${token}/pdf`,
   },
 

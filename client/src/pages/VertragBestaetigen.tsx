@@ -129,7 +129,7 @@ export function Component() {
   })
 
   const ablehnen = useMutation({
-    mutationFn: () => api.vertraege.ablehnen(token, grund),
+    mutationFn: () => api.vertraege.ablehnen(token, name, grund),
     onSuccess: () => { setErledigt('abgelehnt'); refetch() },
     onError: (f: any) => toast({ title: tt(vertragBestaetigenT.nichtGespeichert), description: f.message, variant: 'destructive' }),
   })
@@ -203,6 +203,10 @@ export function Component() {
               <X className="w-8 h-8 mx-auto text-muted-foreground" />
               <p className="font-medium">{tt(vertragBestaetigenT.nichtZugestimmt)}</p>
               <p className="text-sm text-muted-foreground">
+                {data.abgelehnt_von ? `${data.abgelehnt_von}, ` : ''}
+                {zeitpunkt(data.abgelehnt_am, gebietsschema)}
+              </p>
+              <p className="text-sm text-muted-foreground">
                 {tt(vertragBestaetigenT.benachrichtigt)}
               </p>
             </CardContent>
@@ -249,10 +253,12 @@ export function Component() {
                   <Button
                     variant="destructive"
                     onClick={() => ablehnen.mutate()}
-                    disabled={ablehnen.isPending}
+                    disabled={!name.trim() || ablehnen.isPending}
                   >
                     {tt(vertragBestaetigenT.nichtZustimmen)}
                   </Button>
+                  {/* Sonst stünde ein gesperrter Knopf ohne Grund da: Das Namensfeld liegt weiter oben */}
+                  {!name.trim() && <p className="text-xs text-muted-foreground">{tt(vertragBestaetigenT.nameFehlt)}</p>}
                 </div>
               )}
             </CardContent>

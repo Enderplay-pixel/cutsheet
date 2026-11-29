@@ -287,7 +287,8 @@ export async function auskunft(
       ['Verschickt', (z) => zeitpunkt(z.sent_at)],
       ['Bestätigt', (z) => zeitpunkt(z.confirmed_at)],
       ['Bestätigt als', (z) => text(z.confirmed_name)],
-      ['Abgelehnt', (z) => zeitpunkt(z.declined_at)],
+      // Name und Zeitpunkt in einer Spalte: Die Tabelle ist im PDF schon eng
+      ['Abgelehnt', (z) => [zeitpunkt(z.declined_at), text(z.declined_name)].filter(Boolean).join(' von ')],
       ['Grund der Ablehnung', (z) => text(z.decline_reason)],
       ['Notizen', (z) => text(z.notes)],
       ['Dateien', (z) => text(z.dateien)],

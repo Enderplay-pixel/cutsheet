@@ -105,15 +105,16 @@ function zeitpunkt(wert: unknown): string {
  */
 export function vermerkText(v: {
   status?: string | null; confirmed_at?: unknown; confirmed_name?: string | null
-  declined_at?: unknown; decline_reason?: string | null
+  declined_at?: unknown; declined_name?: string | null; decline_reason?: string | null
 }): string {
   if (v.status === 'bestaetigt' && v.confirmed_at) {
     const von = String(v.confirmed_name || '').trim()
     return `Bestätigt am ${zeitpunkt(v.confirmed_at)}${von ? ` von ${von}` : ''} über den persönlichen Link.`
   }
   if (v.status === 'abgelehnt' && v.declined_at) {
+    const von = String(v.declined_name || '').trim()
     const grund = String(v.decline_reason || '').trim()
-    return `Abgelehnt am ${zeitpunkt(v.declined_at)} über den persönlichen Link.${grund ? ` Grund: ${grund}` : ''}`
+    return `Abgelehnt am ${zeitpunkt(v.declined_at)}${von ? ` von ${von}` : ''} über den persönlichen Link.${grund ? ` Grund: ${grund}` : ''}`
   }
   return ''
 }

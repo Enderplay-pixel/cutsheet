@@ -333,6 +333,7 @@ router.get('/projects/:projectId/vertraege', requireAuth, requireMember, async (
       vertraege: eigene.map((v) => ({
         id: v.id, kind: v.kind, title: v.title, status: v.status,
         sent_at: v.sent_at, confirmed_at: v.confirmed_at, confirmed_name: v.confirmed_name,
+        declined_at: v.declined_at, declined_name: v.declined_name, decline_reason: v.decline_reason,
         fehlt: lesbareLuecken(fehltAus(v)),
         neu_fuellbar: v.status === 'entwurf' && !!v.template_body,
         link: v.token ? `${basis}/vertrag/${v.token}` : null,
@@ -735,6 +736,7 @@ router.get('/vertrag/:token', async (req: Request, res: Response) => {
       bestaetigt_am: vertrag.confirmed_at,
       bestaetigt_von: vertrag.confirmed_name,
       abgelehnt_am: vertrag.declined_at,
+      abgelehnt_von: vertrag.declined_name,
     },
     error: null,
   })
@@ -781,12 +783,18 @@ router.post('/vertrag/:token/ablehnen', async (req: Request, res: Response) => {
   if (vertrag.status === 'bestaetigt') {
     return res.status(400).json({ data: null, error: 'Dieser Vertrag wurde bereits bestätigt' })
   }
+  // Der Vermerk nennt, wer abgelehnt hat (AP A5). Eine Seite, die vor dem
+  // 29.11.2026 geladen wurde, kennt das Feld nicht - ihre Ablehnung zählt ohne.
+  const name = String(req.body?.name ?? '').trim().slice(0, 200)
+  if (req.body?.name !== undefined && !name) {
+    return res.status(400).json({ data: null, error: 'Bitte den Namen eintragen, der ablehnt' })
+  }
   await db.run(
-    "UPDATE contracts SET status = 'abgelehnt', declined_at = NOW(), decline_reason = ?, updated_at = NOW() WHERE id = ?",
-    [String(req.body?.reason || '').slice(0, 500), vertrag.id]
+    "UPDATE contracts SET status = 'abgelehnt', declined_at = NOW(), declined_name = ?, decline_reason = ?, updated_at = NOW() WHERE id = ?",
+    [name, String(req.body?.reason || '').slice(0, 500), vertrag.id]
   )
   logAudit(vertrag.project_id, undefined, 'vertrag abgelehnt', 'contracts', vertrag.id, null,
-    { titel: vertrag.title, grund: String(req.body?.reason || '').slice(0, 200) })
+    { titel: vertrag.title, von: name, grund: String(req.body?.reason || '').slice(0, 200) })
   return res.json({ data: { status: 'abgelehnt' }, error: null })
 })
 

@@ -150,7 +150,13 @@ describe('Vermerk im Vertrag', () => {
     expect(vermerkText({ status: 'bestaetigt', confirmed_at: '2026-11-14T10:30:00Z', confirmed_name: 'Mara Lind' }))
       .toBe('Bestätigt am 14.11.2026 um 11:30 Uhr von Mara Lind über den persönlichen Link.')
   })
-  it('nennt bei einer Ablehnung den Grund', () => {
+  it('nennt bei einer Ablehnung den Namen und den Grund (AP A5, Soll 3)', () => {
+    expect(vermerkText({ status: 'abgelehnt', declined_at: '2026-07-01T08:05:00Z', declined_name: 'Mara Lind', decline_reason: 'Gage zu niedrig' }))
+      .toBe('Abgelehnt am 01.07.2026 um 10:05 Uhr von Mara Lind über den persönlichen Link. Grund: Gage zu niedrig')
+    expect(vermerkText({ status: 'abgelehnt', declined_at: '2026-07-01T08:05:00Z', declined_name: ' Mara Lind ', decline_reason: '' }))
+      .toBe('Abgelehnt am 01.07.2026 um 10:05 Uhr von Mara Lind über den persönlichen Link.')
+  })
+  it('kommt ohne Namen aus, wenn die Ablehnung von vor dem 29.11.2026 ist', () => {
     expect(vermerkText({ status: 'abgelehnt', declined_at: '2026-07-01T08:05:00Z', decline_reason: 'Gage zu niedrig' }))
       .toBe('Abgelehnt am 01.07.2026 um 10:05 Uhr über den persönlichen Link. Grund: Gage zu niedrig')
   })

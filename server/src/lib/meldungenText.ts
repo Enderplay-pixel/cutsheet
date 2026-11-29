@@ -32,6 +32,7 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Beschreibung erforderlich': { en: 'Description required', fr: 'Description requise' },
   'Bitte den Code aus deiner Authenticator-App eingeben': { en: 'Please enter the code from your authenticator app', fr: "Saisis le code de ton application d'authentification" },
   'Bitte den Namen eintragen': { en: 'Please enter the name', fr: 'Merci de saisir le nom' },
+  'Bitte den Namen eintragen, der ablehnt': { en: 'Please enter the name of the person declining', fr: 'Merci de saisir le nom de la personne qui refuse' },
   'Bitte den Namen eintragen, der zustimmt': { en: 'Please enter the name of the person giving consent', fr: 'Merci de saisir le nom de la personne qui donne son consentement' },
   'Bitte die Anmerkung eintragen': { en: 'Please enter the note', fr: 'Merci de saisir la remarque' },
   'Bitte mindestens einen Vorschlag eintragen': { en: 'Please enter at least one suggestion', fr: 'Merci de saisir au moins une proposition' },

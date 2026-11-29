@@ -311,6 +311,11 @@ function Personen({ pid }: { pid: number }) {
                             {v.confirmed_name} · {zeitpunkt(v.confirmed_at)}
                           </span>
                         )}
+                        {v.status === 'abgelehnt' && v.declined_at && (
+                          <span className="text-xs text-muted-foreground" title={v.decline_reason || undefined}>
+                            {[v.declined_name, zeitpunkt(v.declined_at), v.decline_reason && `Grund: ${v.decline_reason}`].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
                         {v.status === 'versendet' && (
                           <span className="text-xs text-muted-foreground flex items-center gap-1">
                             <Clock className="w-3 h-3" />

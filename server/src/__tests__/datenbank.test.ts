@@ -3619,6 +3619,45 @@ describe('Vertrag vor dem Versand prüfen und danach (AP A4, A5)', () => {
     expect(await vertragsBlatt(id)).toContain('von Mara Lind über den persönlichen Link')
   })
 
+  it('eine Ablehnung über den Link trägt Name und Grund: Blatt, Liste, Seite, Auskunft, Protokoll (Soll 3)', async () => {
+    const { projekt, cast } = await projektMitDarstellerin(50000)
+    const id = (await sende(`/api/projects/${projekt}/vertraege`, { person_type: 'cast', person_id: cast, body: VORLAGE })).daten.id
+    await sende(`/api/projects/${projekt}/vertraege/${id}/senden`)
+    const token = (await db.get('SELECT token FROM contracts WHERE id = ?', [id])).token
+    const lehneAb = (koerper: any) => hole(`/api/vertrag/${token}/ablehnen`, '', { method: 'POST', body: JSON.stringify(koerper) })
+    const zeile = async () => db.get('SELECT status, declined_name, decline_reason FROM contracts WHERE id = ?', [id])
+
+    // Ein leerer Name wird abgelehnt, nichts ist gespeichert
+    const leer = await lehneAb({ name: '  ', reason: 'Gage zu niedrig' })
+    expect([leer.status, leer.fehler]).toEqual([400, 'Bitte den Namen eintragen, der ablehnt'])
+    expect(await zeile()).toMatchObject({ status: 'versendet', declined_name: '' })
+
+    expect((await lehneAb({ name: ' Mara Lind ', reason: 'Gage zu niedrig' })).status).toBe(200)
+    expect(await zeile()).toEqual({ status: 'abgelehnt', declined_name: 'Mara Lind', decline_reason: 'Gage zu niedrig' })
+    const { vertragsBlatt } = await import('../routes/vertraege')
+    expect(await vertragsBlatt(id)).toMatch(/Abgelehnt am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} Uhr von Mara Lind über den persönlichen Link\. Grund: Gage zu niedrig/)
+
+    const inListe = (await hole(`/api/projects/${projekt}/vertraege`, tokenInhaber)).daten.personen
+      .flatMap((p: any) => p.vertraege).find((v: any) => v.id === id)
+    expect(inListe).toMatchObject({ status: 'abgelehnt', declined_name: 'Mara Lind', decline_reason: 'Gage zu niedrig' })
+    expect(inListe.declined_at).toBeTruthy()
+    expect((await hole(`/api/vertrag/${token}`, '')).daten).toMatchObject({ status: 'abgelehnt', abgelehnt_von: 'Mara Lind' })
+
+    const auskunft = JSON.stringify((await hole(`/api/projects/${projekt}/datenschutz/auskunft?art=cast&person=${cast}`, tokenInhaber)).daten)
+    expect(auskunft).toMatch(/\d{2}:\d{2} von Mara Lind/)
+    const protokoll = await db.get("SELECT new_value FROM audit_log WHERE project_id = ? AND action = 'vertrag abgelehnt' ORDER BY id DESC LIMIT 1", [projekt])
+    expect(JSON.parse(protokoll.new_value)).toMatchObject({ von: 'Mara Lind', grund: 'Gage zu niedrig' })
+  })
+
+  it('eine Seite von vor der Auslieferung schickt keinen Namen: Die Ablehnung zählt trotzdem', async () => {
+    const { projekt, cast } = await projektMitDarstellerin(50000)
+    const id = (await sende(`/api/projects/${projekt}/vertraege`, { person_type: 'cast', person_id: cast, body: VORLAGE })).daten.id
+    await sende(`/api/projects/${projekt}/vertraege/${id}/senden`)
+    const token = (await db.get('SELECT token FROM contracts WHERE id = ?', [id])).token
+    expect((await hole(`/api/vertrag/${token}/ablehnen`, '', { method: 'POST', body: JSON.stringify({ reason: 'Termin' }) })).status).toBe(200)
+    expect(await db.get('SELECT status, declined_name FROM contracts WHERE id = ?', [id])).toEqual({ status: 'abgelehnt', declined_name: '' })
+  })
+
   it('Abschluss zählt einen Vertrag mit unterschriebenem Exemplar nicht als offen', async () => {
     const { projekt, cast } = await projektMitDarstellerin(50000)
     const id = (await sende(`/api/projects/${projekt}/vertraege`, { person_type: 'cast', person_id: cast, body: VORLAGE })).daten.id

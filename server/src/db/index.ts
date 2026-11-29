@@ -2342,6 +2342,8 @@ export async function initDatabase() {
   // beim Füllen fehlte, steht als JSON-Liste der Platzhalter daneben.
   await db.exec(`ALTER TABLE contracts ADD COLUMN IF NOT EXISTS template_body TEXT NOT NULL DEFAULT ''`)
   await db.exec(`ALTER TABLE contracts ADD COLUMN IF NOT EXISTS missing TEXT NOT NULL DEFAULT '[]'`)
+  // Wer abgelehnt hat, wie `confirmed_name` bei der Zustimmung (AP A5, 29.11.2026)
+  await db.exec(`ALTER TABLE contracts ADD COLUMN IF NOT EXISTS declined_name TEXT NOT NULL DEFAULT ''`)
 
   await db.exec(`CREATE INDEX IF NOT EXISTS contracts_projekt_idx ON contracts (project_id, person_type, person_id)`)
   await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS contracts_token_idx ON contracts (token) WHERE token IS NOT NULL`)
