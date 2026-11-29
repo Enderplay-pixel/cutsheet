@@ -65,6 +65,27 @@ function kurzDatum(iso: string, gs: string, mitJahr = true) {
 }
 
 /**
+ * Auswahl in einer Budgetzeile. Die Liste entsteht erst beim Aufklappen:
+ * Radix legt die Einträge sonst auch geschlossen an, in jeder Zeile. Gemessen
+ * am 29.11.2026 an der Großproduktion (265 Zeilen, gebauter Client): 2,0 bis
+ * 2,4 Sekunden bis zur Kalkulation.
+ */
+function ZeilenAuswahl({ wert, text, name, klasse, disabled, onWert, eintraege }: {
+  wert: string; text: string; name: string; klasse: string; disabled: boolean
+  onWert: (wert: string) => void; eintraege: () => Array<{ wert: string; text: string }>
+}) {
+  const [offen, setOffen] = useState(false)
+  return (
+    <Select value={wert} onValueChange={onWert} disabled={disabled} open={offen} onOpenChange={setOffen}>
+      <SelectTrigger aria-label={name} className={klasse}><SelectValue>{text}</SelectValue></SelectTrigger>
+      {offen && (
+        <SelectContent>{eintraege().map((e) => <SelectItem key={e.wert} value={e.wert} className="text-xs">{e.text}</SelectItem>)}</SelectContent>
+      )}
+    </Select>
+  )
+}
+
+/**
  * Zeitraum einer Budgetzeile (AP E2): über ihn verteilt sich der Betrag im
  * Cashflow. Gespeichert wird mit "Speichern" - ein halber Zeitraum ist kein
  * Zwischenstand, den der Server annimmt.
@@ -342,6 +363,8 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
   // Erzeugte Zeilen tragen "Tag", "Woche" oder "Nacht" - die Auswahl kannte
   // sie nicht und stand leer da
   const einheiten = UNITS.includes(form.unit) || !form.unit ? UNITS : [...UNITS, form.unit]
+  const einheitText = (u: string) => (EINHEIT_TEXT[u] ? tt(EINHEIT_TEXT[u]) : u)
+  const kostenartText = (nr: unknown) => (nr ? `${nr} ${tt(KOSTENART_TEXT[Number(nr)])}` : tt(K.ohneKostenart))
 
   return (
     <Fragment>
@@ -349,7 +372,9 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
       className={`hover:bg-muted/10 group ${fehler ? '' : 'border-b border-border/20'} ${markiert ? 'bg-primary/5' : ''} ${hervor ? 'outline outline-2 outline-primary/60 -outline-offset-2' : ''}`}>
       {darf && (
         <td className="py-1.5 pl-3 w-6">
-          <Checkbox checked={markiert} onCheckedChange={v => onMarkieren(v === true)} aria-label={tt(Z.markieren).replace('{name}', line.description || line.account_code || '')} />
+          {/* Ein schlichtes Kästchen wie in den Listen: Das von Radix misst je Zeile eine Animation (405 ms bei 265 Zeilen) */}
+          <input type="checkbox" checked={markiert} onChange={e => onMarkieren(e.target.checked)} aria-label={tt(Z.markieren).replace('{name}', line.description || line.account_code || '')}
+            className="h-4 w-4 shrink-0 cursor-pointer accent-primary" />
         </td>
       )}
       <td className="py-1.5 pl-4 pr-2 w-8 text-xs text-muted-foreground font-mono">{line.account_code}</td>
@@ -363,10 +388,8 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
         </div>
       </td>
       <td className="py-1.5 px-2 w-24">
-        <Select value={form.unit || 'Pauschal'} onValueChange={v => update('unit', v)} disabled={!darf}>
-          <SelectTrigger aria-label={tt(T.einheit)} className="h-7 text-xs"><SelectValue /></SelectTrigger>
-          <SelectContent>{einheiten.map(u => <SelectItem key={u} value={u} className="text-xs">{EINHEIT_TEXT[u] ? tt(EINHEIT_TEXT[u]) : u}</SelectItem>)}</SelectContent>
-        </Select>
+        <ZeilenAuswahl wert={form.unit || 'Pauschal'} text={einheitText(form.unit || 'Pauschal')} name={tt(T.einheit)} klasse="h-7 text-xs" disabled={!darf}
+          onWert={v => update('unit', v)} eintraege={() => einheiten.map(u => ({ wert: u, text: einheitText(u) }))} />
       </td>
       <td className="py-1.5 px-2 w-16">
         <Input type="number" value={form.quantity ?? ''} onChange={e => update('quantity', zahl(e.target.value))} onBlur={zuruecksetzenWennLeer}
@@ -395,14 +418,10 @@ function BudgetLineRow({ line, onDelete, darf, ffa = false, markiert, onMarkiere
       {ffa && (
         <td className="py-1.5 px-2 w-28">
           <div className="flex items-center gap-1.5">
-            <Select value={form.cost_group ? String(form.cost_group) : '__ohne'} disabled={!darf}
-              onValueChange={v => update('cost_group', v === '__ohne' ? null : Number(v))}>
-              <SelectTrigger aria-label={`${tt(K.kostenart)} ${form.description || ''}`} className="h-7 w-14 text-xs px-2"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__ohne" className="text-xs">{tt(K.ohneKostenart)}</SelectItem>
-                {KOSTENARTEN.map(nr => <SelectItem key={nr} value={String(nr)} className="text-xs">{nr} {tt(KOSTENART_TEXT[nr])}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <ZeilenAuswahl wert={form.cost_group ? String(form.cost_group) : '__ohne'} text={kostenartText(form.cost_group)} disabled={!darf}
+              name={`${tt(K.kostenart)} ${form.description || ''}`} klasse="h-7 w-14 text-xs px-2"
+              onWert={v => update('cost_group', v === '__ohne' ? null : Number(v))}
+              eintraege={() => [{ wert: '__ohne', text: tt(K.ohneKostenart) }, ...KOSTENARTEN.map(nr => ({ wert: String(nr), text: kostenartText(nr) }))]} />
             {Number(form.cost_group) === 3 && (
               <label className="inline-flex items-center gap-1 text-[10px] text-muted-foreground" title={tt(K.svLang)}>
                 <Checkbox checked={form.social === true} disabled={!darf} onCheckedChange={v => update('social', v === true)}
