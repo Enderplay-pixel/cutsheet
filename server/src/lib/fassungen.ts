@@ -10,6 +10,7 @@
  * Szenennummern. Bis zum 14.11.2026 konnte ein Projekt ein Drehbuch nur
  * einmal einlesen oder alles anhängen (Testbericht SALZWIND, Priorität 5).
  */
+import { leseUeberschrift } from './szenenUeberschrift'
 
 /** Eine Szene, wie sie in der Datei oder im Projekt steht: Nummer, Überschrift, Textzeilen. */
 export type SzenenText = { nummer: string; kopf: string; zeilen: string[] }
@@ -35,9 +36,16 @@ export async function drehbuchGesperrt(z: Lesen, projectId: number | string): Pr
 const glatt = (s: string) => String(s ?? '').replace(/\s+/g, ' ').trim()
 const nummerSchluessel = (n: string) => glatt(n).toUpperCase()
 
-/** Die Überschrift ohne Nummer, Großschreibung und Leerzeichen - "INT. KÜCHE - TAG". */
+/**
+ * Die Überschrift ohne Nummer, Großschreibung und Leerzeichen - und ohne ihre
+ * Schreibweise: "INT./EXT." und "INT/EXT.", "NIGHT" und "NACHT" sind dasselbe.
+ * Die eigene Überschrift schreibt der Server bei jeder Änderung der Szene in
+ * seiner Form (lib/szenenUeberschrift.ts), die Datei behält ihre.
+ */
 export function kopfSchluessel(kopf: string): string {
-  return glatt(String(kopf ?? '').replace(/\s#[^#\s]+#\s*$/, '').replace(/[–—]/g, '-')).toUpperCase()
+  const text = glatt(String(kopf ?? '').replace(/\s#[^#\s]+#\s*$/, '').replace(/[–—]/g, '-'))
+  const felder = leseUeberschrift(text)
+  return (felder ? [felder.int_ext, felder.title, felder.day_night].join('|') : text).toUpperCase()
 }
 
 /** Gleich heißt: dieselbe Überschrift und dieselben Zeilen, nachdem Leerzeichen geglättet sind. */

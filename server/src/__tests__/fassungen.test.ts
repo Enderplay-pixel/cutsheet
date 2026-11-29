@@ -63,6 +63,27 @@ describe('ordneZu: alte und neue Szenen einander zuordnen', () => {
     expect(z.unveraendert.length).toBe(1)
   })
 
+  /**
+   * Abnahme SALZWIND, 29.11.2026: Szene 5 hieß in der Datei "INT./EXT. LKW -
+   * NACHT". Nach einer Änderung in der Szenenübersicht schrieb der Server
+   * ihre Überschrift neu ("INT/EXT. …"), und die zweite Fassung hielt sie für
+   * neu und die alte für gestrichen - aus dem Drehplan wäre sie gefallen.
+   */
+  it('dieselbe Überschrift in anderer Schreibweise ist dieselbe Szene', () => {
+    for (const [unsere, datei] of [
+      ['INT/EXT. LKW - NACHT', 'INT./EXT. LKW - NACHT'], ['INT/EXT. LKW - NACHT', 'I/E LKW - NACHT'], ['INT/EXT. LKW - NACHT', 'EXT./INT. LKW - NIGHT'],
+      ['INT. KÜCHE - TAG', 'INNEN KÜCHE - TAG'], ['EXT. HOF - TAG', 'EXT HOF - DAY'], ['INT. KÜCHE - TAG', 'INT. Küche – TAG'],
+    ]) {
+      const ohneNummern = ordneZu([da(5, '5', unsere, 'Fahrt.')], [szene('', datei, 'Fahrt.'), szene('', 'EXT. KOOGWEG - TAG', 'Neu.')])
+      expect([ohneNummern.unveraendert.length, ohneNummern.neu.length, ohneNummern.fehlt.length], datei).toEqual([1, 1, 0])
+      expect(ordneZu([da(5, '5', unsere, 'Fahrt.')], [szene('5', datei, 'Fahrt.')]).unveraendert.length, datei).toBe(1)
+    }
+    // Ein anderer Ort oder eine andere Tageszeit bleibt eine andere Überschrift
+    for (const datei of ['INT. LKW - NACHT', 'INT./EXT. LKW - TAG', 'INT./EXT. BUS - NACHT']) {
+      expect(ordneZu([da(5, '5', 'INT/EXT. LKW - NACHT', 'Fahrt.')], [szene('', datei, 'Fahrt.')]).neu.length, datei).toBe(1)
+    }
+  })
+
   it('eine entfallene Szene kommt zurück, wenn die Datei sie wieder hat, und fehlt sonst nicht', () => {
     const mitEntfallen = [...vorhanden, { ...da(7, '7', 'INT. BAD - TAG', 'Weg.'), omitted: true }]
     const zurueck = ordneZu(mitEntfallen, [szene('7', 'INT. BAD - TAG', 'Weg.')])
