@@ -14,7 +14,8 @@ export const casting: Record<string, Schritt[]> = {
     },
     {
       // Mehrfachauswahl und Aktionsleiste (AP D3)
-      ziel: 'auswahl',
+      ziel: 'auswahl|reiter-darsteller',
+      reiter: 'darsteller',
       titel: { de: 'Mehrere auf einmal', en: 'Several at once', fr: 'Plusieurs à la fois' },
       text: {
         de: 'Im Reiter Darsteller wählst du mit den Kästchen mehrere Personen, oben alle. Die Leiste unten setzt für alle dieselbe Agentur oder löscht sie - "Rückgängig" in der Meldung holt sie zurück.',
@@ -92,9 +93,9 @@ export const casting: Record<string, Schritt[]> = {
       ziel: 'neu',
       titel: { de: 'Einen Sperrtag eintragen', en: 'Add a blocked day', fr: 'Ajouter un jour bloqué' },
       text: {
-        de: 'Darsteller wählen, von wann bis wann, und warum - etwa eine Premiere oder ein anderer Dreh. Ohne Ende gilt der Sperrtag nur für den ersten Tag.',
-        en: 'Choose the actor, from when to when, and why - a premiere or another shoot, for instance. Without an end date the block only covers the first day.',
-        fr: "Choisis l'acteur, de quand à quand, et pourquoi - une première ou un autre tournage, par exemple. Sans date de fin, le blocage ne vaut que pour le premier jour.",
+        de: 'Darsteller wählen, von wann bis wann, und warum - etwa eine Premiere oder ein anderer Dreh. Für einen einzelnen Tag ist Von gleich Bis.',
+        en: 'Choose the actor, from when to when, and why - a premiere or another shoot, for instance. For a single day, from equals to.',
+        fr: "Choisis l'acteur, de quand à quand, et pourquoi - une première ou un autre tournage, par exemple. Pour un seul jour, début et fin sont identiques.",
       },
       wirktAuf: ['besetzung'],
     },
@@ -195,9 +196,9 @@ export const casting: Record<string, Schritt[]> = {
       ziel: 'aktionen',
       titel: { de: 'Jemanden dazunehmen', en: 'Add someone', fr: "Ajouter quelqu'un" },
       text: {
-        de: 'Abteilung wählen, "Hinzufügen" - und in der Zeile Name, Funktion, Mail, Telefon und Tagesgage eintragen. CSV und PDF geben die Liste für alle aus, die sie am Set brauchen.',
-        en: 'Choose the department, "Add" - then enter name, role, email, phone and day rate in the row. CSV and PDF export the list for everyone who needs it on set.',
-        fr: "Choisis le département, « Ajouter » - puis saisis nom, fonction, e-mail, téléphone et tarif journalier dans la ligne. CSV et PDF exportent la liste pour tous ceux qui en ont besoin sur le plateau.",
+        de: '"Mitglied hinzufügen" in der Abteilung legt dort eine Zeile an, der Cursor steht gleich im Namen; oben legst du eine neue Abteilung an. In der Zeile Name, Funktion, Mail, Telefon und Tagesgage eintragen. CSV und PDF geben die Liste für alle aus, die sie am Set brauchen.',
+        en: '"Add member" in the department adds a row there with the cursor in the name; at the top you add a new department. Enter name, role, email, phone and day rate in the row. CSV and PDF export the list for everyone who needs it on set.',
+        fr: "« Ajouter membre » dans le département y crée une ligne, le curseur dans le nom ; en haut, tu ajoutes un département. Saisis nom, fonction, e-mail, téléphone et tarif journalier dans la ligne. CSV et PDF exportent la liste pour tous ceux qui en ont besoin sur le plateau.",
       },
     },
     {
@@ -213,9 +214,9 @@ export const casting: Record<string, Schritt[]> = {
       ziel: 'titel',
       titel: { de: 'Der Stab steht überall mit drin', en: 'The crew is part of everything', fr: "L'équipe est partout" },
       text: {
-        de: 'Jede neue Tagesdispo ruft den ganzen Stab. Tagesgage mal Drehtage holt "Kosten übernehmen" ins Budget, der Lohnexport der Timesheets rechnet damit, die Kontakte stehen in der Kontaktliste. Leute aus dem Adressbuch der Firma holst du auf der Firmenseite über "ins Projekt" hierher.',
-        en: 'Every new call sheet calls the whole crew. "Import costs" brings day rate times shoot days into the budget, the timesheet payroll export uses it, and the contacts appear in the contact list. People from the company address book can be added here from the company page.',
-        fr: "Chaque nouvelle feuille de service convoque toute l'équipe. « Importer les coûts » amène tarif journalier fois jours dans le budget, l'export de paie des feuilles de temps l'utilise, et les contacts figurent dans la liste de contacts. Les personnes du carnet d'adresses de la société s'ajoutent ici depuis la page de la société.",
+        de: 'Jede neue Tagesdispo ruft den Stab ihrer Unit - ohne weitere Units also alle. Tagesgage mal Drehtage holt "Kosten übernehmen" ins Budget, der Lohnexport der Timesheets rechnet damit, die Kontakte stehen in der Kontaktliste. Leute aus dem Adressbuch der Firma holst du auf der Firmenseite über "ins Projekt" hierher.',
+        en: 'Every new call sheet calls the crew of its unit - everyone if there is only one. "Import costs" brings day rate times shoot days into the budget, the timesheet payroll export uses it, and the contacts appear in the contact list. People from the company address book can be added here from the company page.',
+        fr: "Chaque nouvelle feuille de service convoque l'équipe de son unité - tout le monde s'il n'y en a qu'une. « Importer les coûts » amène tarif journalier fois jours dans le budget, l'export de paie des feuilles de temps l'utilise, et les contacts figurent dans la liste de contacts. Les personnes du carnet d'adresses de la société s'ajoutent ici depuis la page de la société.",
       },
       wirktAuf: ['tagesdispo', 'budget', 'timesheets', 'kontakte'],
     },

@@ -105,9 +105,9 @@ export const planung: Record<string, Schritt[]> = {
       ziel: 'status',
       titel: { de: 'Der Stand eines Tages', en: 'A day’s status', fr: "L'état d'un jour" },
       text: {
-        de: "Geplant, Bestätigt, Abgedreht, Ausgefallen oder Sperrtag. Abgedrehte Tage zählt die Hauptseite im Fortschritt. An ausgefallenen Tagen und Sperrtagen wird niemand gebraucht - Sperrtage der Besetzung lösen dort keinen Konflikt aus, und zwei solche Tage am selben Datum auch nicht.",
-        en: "Planned, confirmed, shot, cancelled or blocked. The main page counts shot days in its progress. Nobody is needed on cancelled and blocked days - cast blocked days cause no conflict there, and neither do two such days on the same date.",
-        fr: "Prévu, confirmé, tourné, annulé ou bloqué. La page principale compte les jours tournés dans l'avancement. Personne n'est requis les jours annulés ou bloqués - les indisponibilités des acteurs n'y créent pas de conflit, deux tels jours à la même date non plus.",
+        de: "Geplant, Bestätigt, Abgedreht, Ausgefallen, Reserve, Sperrtag, Drehfrei oder Reisetag. Abgedrehte Tage zählt die Hauptseite im Fortschritt. An allen Tagen, an denen nicht gedreht wird, wird niemand gebraucht - Sperrtage der Besetzung lösen dort keinen Konflikt aus, und zwei solche Tage am selben Datum auch nicht.",
+        en: "Planned, confirmed, shot, cancelled, reserve, blocked, day off or travel day. The main page counts shot days in its progress. Nobody is needed on days without shooting - cast blocked days cause no conflict there, and neither do two such days on the same date.",
+        fr: "Prévu, confirmé, tourné, annulé, réserve, bloqué, jour libre ou voyage. La page principale compte les jours tournés dans l'avancement. Personne n'est requis les jours sans tournage - les indisponibilités des acteurs n'y créent pas de conflit, deux tels jours à la même date non plus.",
       },
       wirktAuf: ['', 'konfliktradar'],
     },
@@ -115,9 +115,9 @@ export const planung: Record<string, Schritt[]> = {
       ziel: 'aktionen',
       titel: { de: 'Neue Tage, Fassungen, Vorschläge', en: 'New days, versions, suggestions', fr: 'Nouveaux jours, versions, suggestions' },
       text: {
-        de: "\"Drehtag\" legt einen Tag an oder gleich einen ganzen Zeitraum - nur an den Arbeitstagen des Projekts, Wochenenden auf Wunsch. \"Version speichern\" sichert den Plan, bevor du ihn umwirfst; unter \"Versionen\" holst du einen alten Stand zurück. Die KI-Optimierung schlägt eine Reihenfolge nach Motiv, Verfügbarkeit der Besetzung und Tageszeit vor - der alte Plan wird vorher von selbst als Version gesichert. Das PDF geht ans Team.",
-        en: "\"Shoot day\" adds one day or a whole range at once - only on the project working days, weekends if you want. \"Save version\" backs up the plan before you overhaul it; under \"Versions\" you restore an old state. The AI optimisation suggests an order by location, cast availability and time of day - the old plan is saved as a version first. The PDF goes to the team.",
-        fr: "« Jour de tournage » ajoute un jour ou toute une période - seulement aux jours ouvrés du projet, week-ends si tu veux. « Enregistrer la version » sauvegarde le plan avant de le bouleverser ; sous « Versions », tu restaures un ancien état. L'optimisation IA propose un ordre selon le décor, la disponibilité des acteurs et le moment de la journée - l'ancien plan est d'abord sauvegardé comme version. Le PDF part à l'équipe.",
+        de: "\"Drehtag\" legt einen Tag an oder gleich einen ganzen Zeitraum - nur an den Arbeitstagen des Projekts, Wochenenden auf Wunsch. \"Version speichern\" sichert den Plan, bevor du ihn umwirfst; unter \"Versionen\" holst du einen alten Stand zurück. Ist auf dem Server eine KI eingerichtet, schlägt die KI-Optimierung eine Reihenfolge nach Motiv, Verfügbarkeit der Besetzung und Tageszeit vor - der alte Plan wird vorher von selbst als Version gesichert. Das PDF geht ans Team.",
+        en: "\"Shoot day\" adds one day or a whole range at once - only on the project working days, weekends if you want. \"Save version\" backs up the plan before you overhaul it; under \"Versions\" you restore an old state. If an AI is set up on the server, the AI optimisation suggests an order by location, cast availability and time of day - the old plan is saved as a version first. The PDF goes to the team.",
+        fr: "« Jour de tournage » ajoute un jour ou toute une période - seulement aux jours ouvrés du projet, week-ends si tu veux. « Enregistrer la version » sauvegarde le plan avant de le bouleverser ; sous « Versions », tu restaures un ancien état. Si une IA est configurée sur le serveur, l'optimisation IA propose un ordre selon le décor, la disponibilité des acteurs et le moment de la journée - l'ancien plan est d'abord sauvegardé comme version. Le PDF part à l'équipe.",
       },
     },
     {
@@ -270,18 +270,18 @@ export const planung: Record<string, Schritt[]> = {
       ziel: 'aktionen',
       titel: { de: 'Eine Liste anlegen', en: 'Create a list', fr: 'Créer une liste' },
       text: {
-        de: "Name und Abteilung - Kamera, Licht, Ton, Grip und so weiter -, dann \"Liste anlegen\". Das PDF fasst alle Listen für den Verleih oder das Packen zusammen.",
-        en: "Name and department - camera, lighting, sound, grip and so on - then \"Create list\". The PDF combines all lists for the rental house or packing.",
-        fr: "Nom et département - image, lumière, son, machinerie, etc. - puis « Créer la liste ». Le PDF réunit toutes les listes pour le loueur ou le chargement.",
+        de: "Name und Abteilung - Kamera, Licht, Ton, Grip und so weiter -, dann \"Erstellen\". Das PDF fasst alle Listen für den Verleih oder das Packen zusammen.",
+        en: "Name and department - camera, lighting, sound, grip and so on - then \"Create\". The PDF combines all lists for the rental house or packing.",
+        fr: "Nom et département - image, lumière, son, machinerie, etc. - puis « Créer ». Le PDF réunit toutes les listes pour le loueur ou le chargement.",
       },
     },
     {
       ziel: 'liste|aktionen',
       titel: { de: 'Positionen', en: 'Items', fr: 'Éléments' },
       text: {
-        de: "Je Position Bezeichnung, Menge, Miettage, Preis pro Tag und Verleiher; die Summe rechnet sich selbst. Neue Positionen bekommen als Miettage die Zahl der Drehtage vorgeschlagen.",
-        en: "For each item the name, quantity, rental days, price per day and rental house; the total calculates itself. New items get the number of shoot days suggested as rental days.",
-        fr: "Pour chaque élément : désignation, quantité, jours de location, prix par jour et loueur ; le total se calcule seul. Les nouveaux éléments reçoivent le nombre de jours de tournage comme jours de location proposés.",
+        de: "Je Position Bezeichnung, Menge, Miettage, Preis je Tag, Woche oder pauschal und Verleiher; die Summe rechnet sich selbst. Neue Positionen bekommen als Miettage die Zahl der Drehtage vorgeschlagen.",
+        en: "For each item the name, quantity, rental days, price per day, week or flat and rental house; the total calculates itself. New items get the number of shoot days suggested as rental days.",
+        fr: "Pour chaque élément : désignation, quantité, jours de location, prix par jour, semaine ou forfait et loueur ; le total se calcule seul. Les nouveaux éléments reçoivent le nombre de jours de tournage comme jours de location proposés.",
       },
     },
     {

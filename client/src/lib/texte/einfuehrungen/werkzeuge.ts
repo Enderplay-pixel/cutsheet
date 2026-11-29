@@ -345,9 +345,9 @@ export const werkzeuge: Record<string, Schritt[]> = {
       ziel: 'liste',
       titel: { de: 'Zurückholen', en: 'Restore', fr: 'Restaurer' },
       text: {
-        de: "Szenen, Rollen, Darsteller, Stab, Komparsen, Motive, Drehtage, Einstellungen, Equipment, Aufgaben, Fahrzeuge und Budgetposten - jeweils mit Zeitpunkt und wer gelöscht hat. Zurückholen darf, wer auch löschen darf; Verbindungen wie die Figuren einer Szene kommen mit.",
-        en: "Scenes, roles, actors, crew, extras, locations, shoot days, shots, equipment, tasks, vehicles and budget lines - each with the time and who deleted it. Anyone allowed to delete may restore; links such as a scene’s characters come back too.",
-        fr: "Scènes, rôles, acteurs, équipe, figurants, décors, jours, plans, matériel, tâches, véhicules et lignes de budget - chacun avec la date et qui l'a supprimé. Qui peut supprimer peut restaurer ; les liens comme les personnages d'une scène reviennent aussi.",
+        de: "Alles, was im Projekt gelöscht wird - von der Szene über Termine, Belege und Verträge bis zur Datei der Ablage -, jeweils mit Zeitpunkt und wer gelöscht hat. Zurückholen darf, wer auch löschen darf; Verbindungen wie die Figuren einer Szene kommen mit.",
+        en: "Everything deleted in the project - from scenes to appointments, receipts, contracts and files -, each with the time and who deleted it. Anyone allowed to delete may restore; links such as a scene’s characters come back too.",
+        fr: "Tout ce qui est supprimé dans le projet - des scènes aux rendez-vous, justificatifs, contrats et fichiers -, chaque élément avec la date et qui l'a supprimé. Qui peut supprimer peut restaurer ; les liens comme les personnages d'une scène reviennent aussi.",
       },
     },
   ],

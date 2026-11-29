@@ -159,6 +159,8 @@ export function Component() {
   // Drehtage und Szenen ab Abteilungsleitung, Versionen und KI ab Produktion -
   // so prüft es der Server (middleware/projectAuth.ts)
   const { canEdit, canEditBudget: darfVersionen } = useProjectPerms()
+  // Ohne Schlüssel auf dem Server kein Knopf (AP D9, F7)
+  const { data: ki } = useQuery({ queryKey: ['ki-verfuegbar', pid], queryFn: () => api.aiScheduling.verfuegbar(pid), staleTime: Infinity })
   const [addDayOpen, setAddDayOpen] = useState(false)
   const [activeDrag, setActiveDrag] = useState<any>(null)
   const [showVersions, setShowVersions] = useState(false)
@@ -407,9 +409,11 @@ export function Component() {
                   <Download className="w-4 h-4 mr-2" />PDF
                 </Button>
               {darfVersionen && <>
-                <Button variant="outline" size="sm" onClick={() => setShowAiOptimize(true)}>
-                  <Sparkles className="w-4 h-4 mr-2" />{tt(T.kiOptimierung)}
-                </Button>
+                {ki?.verfuegbar && (
+                  <Button variant="outline" size="sm" onClick={() => setShowAiOptimize(true)}>
+                    <Sparkles className="w-4 h-4 mr-2" />{tt(T.kiOptimierung)}
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => { snapshotMutation.mutate(); setShowVersions(true) }}>
                   <Save className="w-4 h-4 mr-2" />{tt(T.versionSpeichern)}
                 </Button>

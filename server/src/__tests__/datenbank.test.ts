@@ -179,6 +179,8 @@ beforeAll(async () => {
   app.use('/api', optionalAuth, datenschutzRouter)
   const { default: umweltRouter } = await import('../routes/umweltdaten')
   app.use('/api', optionalAuth, umweltRouter)
+  const { default: kiRouter } = await import('../routes/aiScheduling')
+  app.use('/api', optionalAuth, kiRouter)
   const { default: tagesberichtRouter } = await import('../routes/dailyreports')
   app.use('/api', optionalAuth, tagesberichtRouter)
   const { default: kalkulationRouter } = await import('../routes/budget')
@@ -5421,6 +5423,64 @@ describe('Ökologische Standards: Daten und Nachweise (AP E9)', () => {
     const leer = (await db.run("INSERT INTO projects (title, owner_id) VALUES ('Umwelt leer', ?)", [nutzerId])).id
     const d = (await hole(`/api/projects/${leer}/umweltdaten`, tokenInhaber)).daten
     expect(d.abschnitte.map((a: any) => [a.bereich, a.zeilen.length])).toEqual([['produktion', 4], ['reisen', 0], ['naechte', 0], ['fahrzeuge', 0], ['verpflegung', 0], ['strom', 0]])
+  })
+})
+
+describe('Abschluss (AP D9)', () => {
+  it('die Großproduktion zeigt die neuen Flächen: Units, Gruppen, Genehmigungen, zweite Fassung, FFA-Kalkulation', async () => {
+    const { seedGrossproduktion } = await import('../db/grossproduktion')
+    const { projectId: p } = await seedGrossproduktion(nutzerId, { ohneTeam: true })
+    const d = async (pfad: string) => (await hole(`/api/projects/${p}/${pfad}`, tokenInhaber)).daten as any
+    expect((await d('units')).map((u: any) => u.name)).toEqual(['Hauptteam', '2nd Unit'])
+    const gruppen = (await d('extras')).filter((e: any) => e.is_group)
+    expect(gruppen.length).toBeGreaterThanOrEqual(3)
+    expect(gruppen.some((g: any) => g.minors_included)).toBe(true)
+    expect(gruppen.every((g: any) => g.fee_per_day > 0)).toBe(true)
+    // Abgerufen mit Anzahl, kleiner als die Gruppe
+    const abrufe = await db.all("SELECT e.headcount, x.headcount AS koepfe FROM call_sheet_entries e JOIN extras x ON x.id = e.person_id WHERE e.person_type = 'extra' AND x.project_id = ? AND x.is_group", [p])
+    expect(abrufe.length).toBeGreaterThan(0)
+    expect(abrufe.every((a: any) => a.headcount >= 1 && a.headcount <= a.koepfe)).toBe(true)
+
+    const motive = await db.all('SELECT id FROM locations WHERE project_id = ? AND permit_required', [p])
+    expect(motive.length).toBeGreaterThanOrEqual(3)
+    expect(new Set((await db.all('SELECT status FROM permits WHERE project_id = ?', [p])).map((x: any) => x.status))).toEqual(new Set(['liegt vor', 'beantragt', 'offen']))
+
+    const fassungen = await db.all('SELECT number, color FROM script_revisions WHERE project_id = ? ORDER BY number', [p])
+    expect(fassungen).toEqual([{ number: 0, color: 'weiss' }, { number: 1, color: 'blau' }])
+    const geaendert = await db.all("SELECT s.scene_number FROM script_revision_scenes s JOIN script_revisions r ON r.id = s.revision_id WHERE r.project_id = ? AND r.number = 1 AND s.change = 'geaendert'", [p])
+    expect(geaendert).toHaveLength(3)
+    expect((await db.get('SELECT COUNT(*) AS n FROM screenplay_blocks WHERE project_id = ? AND revision_id IS NOT NULL', [p])).n).toBe(3)
+
+    const aktiv = (await d('budget-versions')).find((v: any) => v.status === 'Aktiv')
+    expect(aktiv.schema).toBe('ffa')
+    const zeilen = (await hole(`/api/budget-versions/${aktiv.id}/lines`, tokenInhaber)).daten as any[]
+    expect(zeilen.every((z) => z.cost_group >= 1 && z.cost_group <= 11)).toBe(true)
+    const { auswertung } = await import('../lib/ffaSchema')
+    const version = await db.get('SELECT * FROM budget_versions WHERE id = ?', [aktiv.id])
+    expect(auswertung(zeilen, version).rechenwerk.herstellungskosten).toBe(Number(version.total_cents))
+    // Was das Rechenwerk rechnet, steht nicht noch einmal als Zeile da
+    expect(zeilen.some((z) => /Handlungskosten|Überschreitungsreserve|Sozialabgaben/.test(z.description))).toBe(false)
+
+    // Kein Ausfall im Konfliktradar, auch nicht bei dieser Größe
+    const radar = await d('conflicts')
+    expect(radar.filter((k: any) => k.category === 'Prüfung')).toEqual([])
+    expect(radar.some((k: any) => /Genehmigung/.test(k.message))).toBe(true)
+  }, 120_000)
+
+  it('KI verfügbar: sagt ja oder nein und verrät den Schlüssel nicht; nur Mitgliedern', async () => {
+    const vorher = process.env.ANTHROPIC_API_KEY
+    try {
+      delete process.env.ANTHROPIC_API_KEY
+      const pfad = `/api/projects/${projektId}/ki`
+      expect((await hole(pfad, tokenInhaber)).daten).toEqual({ verfuegbar: false })
+      process.env.ANTHROPIC_API_KEY = 'nur-fuer-den-test'
+      expect((await hole(pfad, tokenInhaber)).daten).toEqual({ verfuegbar: true })
+      expect((await fetch(`${basis}${pfad}`)).status).toBe(401)
+      expect((await hole(pfad, tokenFremd)).status).toBe(403)
+    } finally {
+      if (vorher === undefined) delete process.env.ANTHROPIC_API_KEY
+      else process.env.ANTHROPIC_API_KEY = vorher
+    }
   })
 })
 

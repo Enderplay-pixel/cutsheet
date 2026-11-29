@@ -17,6 +17,7 @@
 import { db, TxClient } from './index'
 import { heuteISO } from '../lib/datum'
 import { hashPasswort } from '../lib/passwort'
+import { auswertung } from '../lib/ffaSchema'
 
 export const GROSSPRODUKTION_TITEL = 'Nordlicht (Großproduktion)'
 
@@ -308,6 +309,16 @@ export async function seedGrossproduktion(
     const locIds = await insertMany(tx, 'locations', ['project_id', 'name', 'address', 'city', 'zip', 'country', 'contact_name', 'contact_phone', 'contact_email', 'rental_fee', 'parking_info', 'power_available', 'notes'],
       MOTIVE.map(m => { const k = person(); return [pid, m.name, m.addr, m.city, m.zip, 'Deutschland', k, tel(), mail(k, 'motiv-kontakt.test'), m.miete, m.parken, m.strom, m.note] }))
     zahlen.motive = locIds.length
+    // Drehgenehmigungen (AP C3): eine liegt vor, eine ist beantragt, eine offen -
+    // der Konfliktradar soll die fehlenden melden
+    const genehmigungen: Array<[number, string, string, string]> = [
+      [0, 'Sondernutzung Hafengelände', 'Hamburg Port Authority (fiktiv)', 'liegt vor'],
+      [1, 'Nachtsperrung Uferstraße', 'Straßenverkehrsbehörde (fiktiv)', 'beantragt'],
+      [2, 'Dreh im Nationalpark Wattenmeer', 'Nationalparkverwaltung (fiktiv)', 'offen'],
+    ].map((g) => g as [number, string, string, string])
+    await tx.run('UPDATE locations SET permit_required = true WHERE id = ANY(?::int[])', [genehmigungen.map(([i]) => locIds[i])])
+    await insertMany(tx, 'permits', ['project_id', 'location_id', 'title', 'authority', 'status', 'valid_from', 'valid_until', 'conditions'],
+      genehmigungen.map(([i, titel, amt, status]) => [pid, locIds[i], titel, amt, status, status === 'liegt vor' ? daten[0] : null, status === 'liegt vor' ? daten[daten.length - 1] : null, status === 'liegt vor' ? 'Ansprechperson vor Ort, kein Feuer' : '']))
 
     // Rollen und Besetzung
     const charIds = await insertMany(tx, 'characters', ['project_id', 'name', 'description', 'age_range', 'gender', 'sort_order'],
@@ -338,6 +349,15 @@ export async function seedGrossproduktion(
     // Komparserie
     const komparsen = Array.from({ length: 240 }, () => { const n = person(); return [pid, n, tel(), mail(n, 'komparsen.test'), pick(['Standard', 'Standard', 'Standard', 'Kleindarsteller', 'Spezial (eigenes Kfz)', 'Spezial (Uniform)']), pick(['Hafenarbeiter', 'Marktbesucher', 'Kneipengast', 'Polizeibeamter', 'Passant', 'Trauergast', 'Fährgast', 'Werftarbeiter'])] })
     zahlen.komparsen = (await insertMany(tx, 'extras', ['project_id', 'name', 'phone', 'email', 'tariff_group', 'notes'], komparsen)).length
+
+    // Gruppen mit Kopfzahl und Satz (AP C1), abgerufen an zwei Tagen (siehe Dispo)
+    const gruppen: Array<[string, number, number, boolean, string]> = [
+      ['Hafenarbeiter Schicht', 60, 12500, false, 'Schwarze Arbeitskleidung, eigene Sicherheitsschuhe'],
+      ['Trauergäste', 40, 12500, false, 'Dunkle Garderobe, kein Schmuck'],
+      ['Schulklasse Hafenrundfahrt', 24, 9500, true, 'Mit Begleitung, Bewilligung je Kind'],
+    ]
+    const gruppenIds = await insertMany(tx, 'extras', ['project_id', 'name', 'phone', 'email', 'tariff_group', 'notes', 'is_group', 'headcount', 'fee_per_day', 'minors_included'],
+      gruppen.map(([n, koepfe, satz, minder, notiz]) => [pid, n, '', '', 'Standard', notiz, true, koepfe, satz, minder]))
 
     // Szenen: 160, nach Motiv gebündelt, mit A-Szenen dazwischen
     const szenenZeilen: any[][] = []
@@ -421,7 +441,29 @@ export async function seedGrossproduktion(
         bloecke.push([sceneIds[i], pid, so++, 'dialogue', pick(['Du warst in der Nacht am Terminal. Lüg mich nicht an.', 'Das hier ist größer als wir beide.', 'Ich will nur wissen, wo er ist.', 'Mein Vater hat nie jemanden verschwinden lassen.', 'Die Flut kommt in einer Stunde.', 'Sag ihr nichts. Noch nicht.', 'Wer hat die Frachtpapiere unterschrieben?'])])
       }
     })
-    zahlen.drehbuchBloecke = (await insertMany(tx, 'screenplay_blocks', ['scene_id', 'project_id', 'sort_order', 'block_type', 'content'], bloecke)).length
+    const blockIds = await insertMany(tx, 'screenplay_blocks', ['scene_id', 'project_id', 'sort_order', 'block_type', 'content'], bloecke)
+    zahlen.drehbuchBloecke = blockIds.length
+
+    // Zwei Fassungen (AP A3): Weiß vor dem Sperren, Blau mit drei geänderten
+    // Szenen. Die geänderten Zeilen tragen die Fassung, so stehen ihre Sternchen.
+    const [weiss, blau] = await insertMany(tx, 'script_revisions', ['project_id', 'number', 'color', 'note', 'created_by'],
+      [[pid, 0, 'weiss', 'Erstfassung', ownerId], [pid, 1, 'blau', 'Hafenblock gestrafft', ownerId]])
+    const geaenderteSzenen = new Set([20, 47, 90])
+    const neuerText = 'Der Wind dreht. Im Schuppen geht das Licht aus, niemand rührt sich.'
+    const alterText = new Map(sceneIds.map((id) => [id, bloecke.filter((b) => b[0] === id && b[3] !== 'scene_heading').map((b) => String(b[4]))]))
+    const kopfVon = new Map(sceneIds.map((id) => [id, String(bloecke.find((b) => b[0] === id && b[3] === 'scene_heading')?.[4] ?? '')]))
+    for (const i of geaenderteSzenen) {
+      const k = bloecke.findIndex((b) => b[0] === sceneIds[i] && b[3] === 'action')
+      await tx.run('UPDATE screenplay_blocks SET content = ?, revision_id = ? WHERE id = ?', [neuerText, blau, blockIds[k]])
+    }
+    const fassung = (rev: number, neu: boolean) => sceneIds.map((id, i) => {
+      const zeilen = alterText.get(id)!
+      const geaendert = neu && geaenderteSzenen.has(i)
+      return [pid, rev, id, szenenMeta[i].nummer, kopfVon.get(id), (geaendert ? [neuerText, ...zeilen.slice(1)] : zeilen).join('\n'), geaendert ? 'geaendert' : 'unveraendert']
+    })
+    await insertMany(tx, 'script_revision_scenes', ['project_id', 'revision_id', 'scene_id', 'scene_number', 'heading', 'body', 'change'],
+      [...fassung(weiss, false), ...fassung(blau, true)])
+    await tx.run("UPDATE project_settings SET script_locked_at = NOW() - INTERVAL '60 days' WHERE project_id = ?", [pid])
 
     // Dispos für alle Drehtage: Cast der Szenen + gesamter Stab mit Department-Staffelung
     const dispoZeilen: any[][] = []
@@ -454,6 +496,11 @@ export async function seedGrossproduktion(
         dispoZeilen.push([callSheetIds[d], 'crew', crewIds[k], (gc + (deptOffset[row[2] as string] ?? 0) + 1440) % 1440, '', '', so++, ''])
       })
     })
+    // Gruppen: an Tag 4 ganz, an Tag 8 nur ein Teil
+    for (const [d, g, koepfe] of [[3, 0, 60], [7, 0, 18], [7, 1, 40], [10, 2, 24]] as const) {
+      await tx.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time, pickup_location, notes, sort_order, headcount) VALUES (?, 'extra', ?, ?, 'Basecamp', '', 900, ?)",
+        [callSheetIds[d], gruppenIds[g], generalCall[d], koepfe])
+    }
     zahlen.dispoEintraege = (await insertMany(tx, 'call_sheet_entries', ['call_sheet_id', 'person_type', 'person_id', 'call_time', 'pickup_location', 'notes', 'sort_order', 'cast_status'], dispoZeilen)).length
     // Abgedrehte Tage: alle eingecheckt und bestätigt
     const abgedrehteSheets = abgedrehtTage.map(d => callSheetIds[d])
@@ -505,11 +552,21 @@ export async function seedGrossproduktion(
 
     // Kalkulation, Finanzierung, Belege
     await tx.run("INSERT INTO budget_versions (project_id, name, status, total_cents, created_at) VALUES (?, ?, ?, ?, NOW() - INTERVAL '120 days')", [pid, 'Kalkulation Förderantrag v1', 'Archiviert', 598000000])
-    const bv = await tx.run('INSERT INTO budget_versions (project_id, name, status) VALUES (?, ?, ?)', [pid, 'Kalkulation Drehfassung v3', 'Aktiv'])
+    // Aktive Fassung im FFA-Schema (AP B1, D9). Sozialabgaben, Handlungskosten
+    // und Reserve rechnet das Rechenwerk - als Zeile stünden sie doppelt.
+    const bv = await tx.run("INSERT INTO budget_versions (project_id, name, status, schema, social_percent_bp) VALUES (?, ?, ?, 'ffa', 2100)", [pid, 'Kalkulation Drehfassung v3', 'Aktiv'])
     const alleZeilen = [...KALKULATION, ...stabKalkulation(), ...RESTKALKULATION]
-    let summe = 0
-    const lineIds = await insertMany(tx, 'budget_lines', ['budget_version_id', 'category', 'account_code', 'description', 'unit', 'quantity', 'unit_price_cents', 'total_cents', 'notes', 'sort_order'],
-      alleZeilen.map(([cat, konto, bez, einheit, menge, preis], i) => { const t = Math.round(menge * preis); summe += t; return [bv.id, cat, konto, bez, einheit, menge, preis, t, '', i] }))
+      .filter(([cat, , bez]) => !/^(8000|9000) - /.test(cat) && !/^Sozialabgaben/.test(bez))
+    const kostenart = (cat: string, bez: string): number =>
+      /^1000/.test(cat) ? (/Drehbuch|rechte/i.test(bez) ? 2 : 1) : /^[23]000/.test(cat) ? 3 : /^4000/.test(cat) ? (/Studio|Atelier/i.test(bez) ? 4 : 5)
+        : /^5000/.test(cat) ? 6 : /^6000/.test(cat) ? (/Material|Speicher|Daten/i.test(bez) ? 7 : 8) : /versicherung/i.test(bez) ? 9 : 10
+    const kalkZeilen = alleZeilen.map(([cat, , bez, , menge, preis]) => {
+      const cost_group = kostenart(cat, bez)
+      return { cost_group, social: cost_group === 3 && /^2000/.test(cat), total_cents: Math.round(menge * preis) }
+    })
+    const lineIds = await insertMany(tx, 'budget_lines', ['budget_version_id', 'category', 'account_code', 'description', 'unit', 'quantity', 'unit_price_cents', 'total_cents', 'notes', 'sort_order', 'cost_group', 'social'],
+      alleZeilen.map(([cat, konto, bez, einheit, menge, preis], i) => [bv.id, cat, konto, bez, einheit, menge, preis, kalkZeilen[i].total_cents, '', i, kalkZeilen[i].cost_group, kalkZeilen[i].social]))
+    const summe = auswertung(kalkZeilen, (await tx.get('SELECT * FROM budget_versions WHERE id = ?', [bv.id])) as any).rechenwerk.herstellungskosten
     await tx.run('UPDATE budget_versions SET total_cents = ? WHERE id = ?', [summe, bv.id])
     zahlen.kalkulationsZeilen = lineIds.length
     zahlen.budgetEuro = Math.round(summe / 100)

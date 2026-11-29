@@ -2,10 +2,19 @@ import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { besetzungNachziehen } from '../lib/dispo'
 import Anthropic from '@anthropic-ai/sdk'
-import { getUserProjectRole, ROLE_RANK } from '../middleware/projectAuth'
+import { getUserProjectRole, ROLE_RANK, requireMember } from '../middleware/projectAuth'
 import { ladeDrehtageMitSzenen } from './drehplan'
 
 const router = Router()
+
+/**
+ * Ob ein Schlüssel für die KI gesetzt ist - nur ja oder nein (AP D9, F7).
+ * Ohne ihn blendet die Oberfläche den Knopf aus, statt nach dem Klick einen
+ * Fehler zu zeigen.
+ */
+router.get('/projects/:projectId/ki', requireMember, (_req: Request, res: Response) => {
+  return res.json({ data: { verfuegbar: !!process.env.ANTHROPIC_API_KEY }, error: null })
+})
 
 // POST /api/projects/:pid/drehplan/ai-optimize
 router.post('/projects/:pid/drehplan/ai-optimize', async (req: Request, res: Response) => {

@@ -145,8 +145,10 @@ Ruhezeit, Dämmerungslicht, fehlende Verträge), Zeitanalyse, DOOD-Bericht
 
 Motive mit Fotos, Setplan und Grundrissen (zeichenbar, mit Hintergrundbild),
 Drehgenehmigungen je Motiv, Equipment-Listen mit Kalender und
-Doppelbuchungsprüfung, Fahrzeuge, Catering mit Vorlieben und
-Unverträglichkeiten.
+Doppelbuchungsprüfung, Fahrzeuge mit Fahrer aus dem Stab, Catering mit
+Vorlieben und Unverträglichkeiten. Umweltdaten stellen die Tätigkeitsdaten
+für den CO2-Rechner der ökologischen Standards zusammen, jede Zahl mit ihrer
+Quelle - gerechnet wird kein Ausstoß.
 
 ### Reise und Unterkunft
 
@@ -154,7 +156,10 @@ Unterkünfte mit Zimmerbelegung, Reisen je Person. Die Verpflegungspauschalen
 rechnet CutSheet selbst (§ 9 Abs. 4a EStG): 14 € über acht Stunden, 28 € am
 vollen Tag, 14 € an An- und Abreisetagen. Gestellte Mahlzeiten kürzen - immer
 gerechnet vom vollen Tagessatz. Ist beim Hotel Frühstück inklusive, wird die
-Kürzung automatisch eingetragen; sie wird sonst am häufigsten vergessen.
+Kürzung automatisch eingetragen; sie wird sonst am häufigsten vergessen. Steht
+die Person an einem Reisetag auf einer Dispo mit Mittagszeit, ist "Mittag
+gestellt" gesetzt. Der Zeitraum ist mit dem ersten und letzten Arbeitstag
+vorbelegt, das Verkehrsmittel entscheidet, ob es eine Kilometerpauschale gibt.
 
 ### Am Set
 
@@ -309,6 +314,15 @@ auf Inhalte fremder Projekte:
 | Gewerksleitung | das eigene Gewerk |
 | Nur lesen | ansehen |
 
+"Keine Gagen" heißt unterhalb des Produzenten: Gagen-, Satz- und
+Honorarfelder kommen leer an und lassen sich nicht setzen; Kalkulation,
+Finanzierung, Kostenstand, Cashflow, Belege, Regionen, Lohnexport,
+Förderantrag, Projektsicherung sowie Verträge und Vorlagen antworten mit 403
+(`server/src/lib/gagenschutz.ts`). Der Konfliktradar lässt dort Finanzierung,
+fehlende Verträge und unvollständige Kalkulation weg, die
+Datenschutz-Auskunft gibt nur die Produktion. Der Jugendschutz steht allen
+offen.
+
 Durchgesetzt wird das zentral: eine Prüfung für alle Leserouten unter
 `/api/projects/:id`, eine für alle Schreibzugriffe. Nicht in jedem Router
 einzeln - das hatte früher daran gehangen, dass zwanzig andere Router zufällig
@@ -427,18 +441,18 @@ Florian treffen kann, in `docs/ENTSCHEIDUNGEN-FLORIAN.md`.
 
 ## Zahlen
 
-Gemessen am 19. Oktober 2026, Commit `5773ab6`:
+Gemessen am 29. November 2026 nach AP E9 (`7ed2b20`):
 
 | | |
 |---|---|
-| Datenbanktabellen | 103 |
-| API-Routen | 494 in 78 Dateien |
-| Seiten in der Oberfläche | 87 |
-| Hilfsbibliotheken auf dem Server | 38 |
-| Automatische Tests | 1011 in 47 Dateien |
-| Zeilen Serverquelltext | rund 42.000 (mit Tests) |
-| Zeilen Oberfläche | rund 39.500 |
-| Commits | 164 |
+| Datenbanktabellen | 118 |
+| API-Routen | 570 in 83 Dateien |
+| Seiten in der Oberfläche | 89 |
+| Hilfsbibliotheken auf dem Server | 79 |
+| Automatische Tests | 1487 in 72 Dateien |
+| Zeilen Serverquelltext | rund 61.700 (mit Tests) |
+| Zeilen Oberfläche | rund 59.200 |
+| Commits | 465 |
 
 ### Gemessene Antwortzeiten
 

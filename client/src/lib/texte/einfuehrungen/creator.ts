@@ -564,9 +564,9 @@ export const creator: Record<string, Schritt[]> = {
       ziel: 'aktionen',
       titel: { de: 'Jemanden dazunehmen', en: 'Add someone', fr: "Ajouter quelqu'un" },
       text: {
-        de: "Abteilung wählen, \"Hinzufügen\" - und in der Zeile Name, Funktion, Mail, Telefon und Tagesgage eintragen. CSV und PDF geben die Liste aus.",
-        en: "Choose the department, \"Add\" - then enter name, role, email, phone and day rate in the row. CSV and PDF export the list.",
-        fr: "Choisis le département, « Ajouter » - puis saisis nom, fonction, e-mail, téléphone et tarif journalier. CSV et PDF exportent la liste.",
+        de: "\"Mitglied hinzufügen\" in der Abteilung legt dort eine Zeile an; oben legst du eine neue Abteilung an. In der Zeile Name, Funktion, Mail, Telefon und Tagesgage eintragen. CSV und PDF geben die Liste aus.",
+        en: "\"Add member\" in the department adds a row there; at the top you add a new department. Enter name, role, email, phone and day rate in the row. CSV and PDF export the list.",
+        fr: "« Ajouter membre » dans le département y crée une ligne ; en haut, tu ajoutes un département. Saisis nom, fonction, e-mail, téléphone et tarif journalier. CSV et PDF exportent la liste.",
       },
     },
     {

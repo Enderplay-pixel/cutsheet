@@ -666,6 +666,7 @@ export const api = {
   // ─── AI Scheduling (B4) ────────────────────────────────────────────────────
   aiScheduling: {
     optimize: (projectId: number) => req<any>(`/projects/${projectId}/drehplan/ai-optimize`, { method: 'POST' }),
+    verfuegbar: (projectId: number) => req<{ verfuegbar: boolean }>(`/projects/${projectId}/ki`),
   },
 
   // ─── Email (C1) ────────────────────────────────────────────────────────────
