@@ -9,7 +9,8 @@ import { Download, Users, Package, AlertCircle, Info } from 'lucide-react'
 import { useT, useGebietsschema } from '@/lib/useT'
 import { scenesT, type Lang } from '@/lib/i18n'
 import { doodT as T } from '@/lib/texte/DOOD'
-import { csvHerunterladen, betragCsv } from '@/lib/csv'
+import { csvHerunterladen } from '@/lib/csv'
+import { summenSpalten, summenWerte, tagText } from '@/lib/doodSummen'
 import { parseISO } from 'date-fns'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 
@@ -35,6 +36,8 @@ interface Zeile {
   actor_name: string
   character_name: string
   days: Array<{ code: string; frei: boolean }>
+  start: string | null
+  ende: string | null
   total_work_days: number
   total_worked_days: number
   total_hold_days: number
@@ -140,17 +143,12 @@ function csv(bericht: Bericht, pid: number, tt: Tt, gebietsschema: string, mitKo
     )
     return
   }
-  const header = [tt(T.name), tt(T.figur), ...spalten, tt(T.arbeitstage), tt(T.gearbeitet), tt(T.haltetage), tt(T.reisetage), ...(mitKosten ? [tt(T.kosten)] : [])]
+  const header = [tt(T.name), tt(T.figur), ...spalten, ...summenSpalten(mitKosten).map(s => tt(T[s]))]
   const zeilen = bericht.cast.map(c => [
     c.actor_name || tt(T.nichtBesetzt),
     c.character_name,
     ...c.days.map(d => d.code),
-    String(c.total_work_days),
-    String(c.total_worked_days),
-    String(c.total_hold_days),
-    String(c.total_travel_days),
-    // Wie alle CSV-Ausfuhren (Fund 180): Zahl mit Komma, ohne Währungszeichen.
-    ...(mitKosten ? [betragCsv(c.total_cost_cents ?? 0)] : []),
+    ...summenWerte(c, mitKosten, gebietsschema),
   ])
   csvHerunterladen(tt(T.dateiname).replace('{n}', String(pid)), header, zeilen)
 }
@@ -366,6 +364,8 @@ export function Component() {
               <thead>
                 <tr className="border-b border-border/40 bg-muted/30 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                   <th className="px-5 py-3 text-left">{tt(T.darsteller)}</th>
+                  <th className="px-4 py-3 text-left" title={tt(T.zeitraumHilfe)}>{tt(T.beginn)}</th>
+                  <th className="px-4 py-3 text-left" title={tt(T.zeitraumHilfe)}>{tt(T.ende)}</th>
                   <th className="px-4 py-3 text-center">{tt(T.arbeitstage)}</th>
                   <th className="px-4 py-3 text-center" title={tt(T.gearbeitetHilfe)}>{tt(T.gearbeitet)}</th>
                   <th className="px-4 py-3 text-center">{tt(T.haltetage)}</th>
@@ -380,6 +380,8 @@ export function Component() {
                       <div className="text-sm font-medium">{c.actor_name || tt(T.nichtBesetzt)}</div>
                       {c.character_name && <div className="text-[10px] text-muted-foreground/50">{c.character_name}</div>}
                     </td>
+                    <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">{tagText(c.start, gebietsschema) || '-'}</td>
+                    <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">{tagText(c.ende, gebietsschema) || '-'}</td>
                     <td className="px-4 py-3 text-center"><Zahl wert={c.total_work_days} farbe={GRUEN_ZAHL} /></td>
                     <td className="px-4 py-3 text-center"><Zahl wert={c.total_worked_days} farbe={GRUEN_ZAHL} /></td>
                     <td className="px-4 py-3 text-center"><Zahl wert={c.total_hold_days} farbe={BERNSTEIN_ZAHL} /></td>
@@ -390,7 +392,7 @@ export function Component() {
               </tbody>
               <tfoot>
                 <tr className="border-t border-border/40 bg-muted/20">
-                  <td className="px-5 py-3 text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground/50">{tt(T.gesamt)}</td>
+                  <td colSpan={3} className="px-5 py-3 text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground/50">{tt(T.gesamt)}</td>
                   <td className="px-4 py-3 text-center"><Zahl wert={summe(c => c.total_work_days)} farbe={GRUEN_ZAHL} /></td>
                   <td className="px-4 py-3 text-center"><Zahl wert={summe(c => c.total_worked_days)} farbe={GRUEN_ZAHL} /></td>
                   <td className="px-4 py-3 text-center"><Zahl wert={summe(c => c.total_hold_days)} farbe={BERNSTEIN_ZAHL} /></td>

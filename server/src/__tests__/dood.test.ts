@@ -8,6 +8,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { berechneDood, elementeDood, type DoodTag, type DoodRegeln } from '../lib/dood'
+import { summenSpalten, summenWerte } from '../../../client/src/lib/doodSummen'
 
 /** Aufeinanderfolgende Kalendertage ab `start`; `drehtage` nennt je Index die Drehtag-Kennung. */
 function kalender(start: string, anzahl: number, drehtage: Record<number, number>): DoodTag[] {
@@ -179,5 +180,31 @@ describe('elementeDood', () => {
       ['Hund', ',,SWF,,', 1],
       ['Möwe', ',,,,', 0],
     ])
+  })
+})
+
+/**
+ * Summen je Person mit Start- und Enddatum (AP A1, Soll). Gemessen am
+ * 29.11.2026: Der Server rechnete beides, Seite und CSV zeigten es nicht. Die
+ * Tabelle und die CSV nehmen ihre Spalten aus dieser einen Stelle im Client.
+ */
+describe('Summen je Person', () => {
+  const zeile = {
+    start: '2027-03-02', ende: '2027-03-26', total_work_days: 9, total_worked_days: 11,
+    total_hold_days: 4, total_travel_days: 2, total_cost_cents: 540_000,
+  }
+
+  it('Beginn und Ende stehen vor den Zahlen, für die Regie ohne Kosten', () => {
+    expect(summenSpalten(true)).toEqual(['beginn', 'ende', 'arbeitstage', 'gearbeitet', 'haltetage', 'reisetage', 'kosten'])
+    expect(summenSpalten(false)).toEqual(['beginn', 'ende', 'arbeitstage', 'gearbeitet', 'haltetage', 'reisetage'])
+  })
+
+  it('die CSV trägt dieselben Spalten: Datum lesbar, Betrag als deutsche Zahl', () => {
+    expect(summenWerte(zeile, true, 'de-DE')).toEqual(['02.03.2027', '26.03.2027', '9', '11', '4', '2', '5400,00'])
+    expect(summenWerte(zeile, false, 'de-DE')).toEqual(['02.03.2027', '26.03.2027', '9', '11', '4', '2'])
+  })
+
+  it('ohne einen belegten Tag mit Datum bleibt beides leer', () => {
+    expect(summenWerte({ ...zeile, start: null, ende: null, total_cost_cents: null }, true, 'de-DE')).toEqual(['', '', '9', '11', '4', '2', '0,00'])
   })
 })
