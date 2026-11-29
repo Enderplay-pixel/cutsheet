@@ -55,6 +55,9 @@ export const cateringListeT = {
   feldVon:        { de: '{feld} von {name}', en: '{feld} of {name}', fr: '{feld} de {name}' },
   bitteDrehtag:   { de: 'Bitte einen Drehtag auswählen.', en: 'Please select a shoot day.', fr: 'Choisis un jour de tournage.' },
   diaetSumme:     { de: 'Ernährungsübersicht', en: 'Dietary overview', fr: 'Aperçu des régimes' },
+  dateinameVorl:  { de: 'catering-drehtag-{n}-vorläufig.csv', en: 'catering-shoot-day-{n}-provisional.csv', fr: 'catering-jour-{n}-provisoire.csv' },
+  vorlaeufig:     { de: 'Vorläufig, ohne Dispo.', en: 'Provisional, no call sheet yet.', fr: 'Provisoire, sans feuille de service.' },
+  vorlaeufigHilfe:{ de: 'Besetzung der Szenen dieses Tags und der Stab. Komparsen stehen hier, sobald sie dem Tag zugeordnet sind.', en: 'Cast of this day’s scenes and the crew. Extras appear once they are assigned to the day.', fr: 'Distribution des scènes du jour et équipe. Les figurants apparaissent dès qu’ils sont affectés au jour.' },
   keinePersonenTag:{ de: 'Keine Personen für diesen Drehtag.', en: 'No people for this shoot day.', fr: 'Aucune personne pour ce jour de tournage.' },
   anzahlPersonen: { de: '{n} Personen', en: '{n} people', fr: '{n} personnes' },
 } satisfies Record<string, Text>

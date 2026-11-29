@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -236,6 +236,19 @@ function ReiseAnlegen({ pid, schliessen, angelegt }: {
     accommodation_id: '',
   })
 
+  // Von und Bis: erster und letzter Arbeitstag der Person (AP D6), bis jemand
+  // selbst ein Datum einträgt
+  const [vonHand, setVonHand] = useState(false)
+  const { data: vorschlag } = useQuery({
+    queryKey: ['reise-zeitraum', pid, werte.person_type, werte.person_id],
+    queryFn: () => api.reisen.zeitraum(pid, werte.person_type, werte.person_id),
+    enabled: !!werte.person_id,
+    staleTime: 0,
+  })
+  useEffect(() => {
+    if (vorschlag && !vonHand) setWerte((w) => ({ ...w, from_date: vorschlag.von, to_date: vorschlag.bis }))
+  }, [vorschlag, vonHand])
+
   const { data: stab } = useQuery({ queryKey: ['crew', pid], queryFn: () => api.crew.list(pid) })
   const { data: besetzung } = useQuery({ queryKey: ['cast', pid], queryFn: () => api.cast.list(pid) })
   const { data: haeuser } = useQuery({
@@ -312,7 +325,7 @@ function ReiseAnlegen({ pid, schliessen, angelegt }: {
               id="reise-von"
               type="date"
               value={werte.from_date}
-              onChange={(e) => setWerte({ ...werte, from_date: e.target.value })}
+              onChange={(e) => { setVonHand(true); setWerte({ ...werte, from_date: e.target.value }) }}
             />
           </div>
           <div>
@@ -321,9 +334,14 @@ function ReiseAnlegen({ pid, schliessen, angelegt }: {
               id="reise-bis"
               type="date"
               value={werte.to_date}
-              onChange={(e) => setWerte({ ...werte, to_date: e.target.value })}
+              onChange={(e) => { setVonHand(true); setWerte({ ...werte, to_date: e.target.value }) }}
             />
           </div>
+          {vorschlag && werte.from_date === vorschlag.von && werte.to_date === vorschlag.bis && (
+            <p className="sm:col-span-2 -mt-1.5 text-xs text-muted-foreground">
+              Erster und letzter Arbeitstag der Person laut Drehplan und Dispo - frei änderbar.
+            </p>
+          )}
           <div>
             <Label htmlFor="reise-km">Kilometer</Label>
             <Input

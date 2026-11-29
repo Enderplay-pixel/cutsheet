@@ -243,20 +243,23 @@ export function Component() {
   })
 
   // Catering list for selected day
-  const { data: cateringList, isLoading: loadingList } = useQuery<CateringListEntry[]>({
+  const { data: tagesliste, isLoading: loadingList } = useQuery<{ liste: CateringListEntry[]; vorlaeufig: boolean }>({
     queryKey: ['catering-list', selectedDayId],
     queryFn: async () => {
-      if (!selectedDayId) return []
+      if (!selectedDayId) return { liste: [], vorlaeufig: false }
       const res = await fetch(`/api/shoot-days/${selectedDayId}/catering-list`, { headers })
       if (!res.ok) throw new Error('Fehler')
       // Der Server liefert { entries: [...] } mit person_name - die Tabelle
       // erwartet eine Liste mit name
       const data = (await res.json()).data
       const entries: any[] = Array.isArray(data) ? data : (data?.entries ?? [])
-      return entries.map(e => ({ ...e, name: e.gruppe ? tt(KP.gruppeZeile).replace('{n}', String(e.anzahl)).replace('{name}', e.person_name ?? '') : (e.name ?? e.person_name ?? '') }))
+      return { vorlaeufig: data?.vorlaeufig === true, liste: entries.map(e => ({ ...e, name: e.gruppe ? tt(KP.gruppeZeile).replace('{n}', String(e.anzahl)).replace('{name}', e.person_name ?? '') : (e.name ?? e.person_name ?? '') })) }
     },
     enabled: !!selectedDayId,
   })
+  const cateringList = tagesliste?.liste
+  // Ohne Dispo aus dem Drehplan zusammengestellt (AP D6)
+  const vorlaeufig = !!tagesliste?.vorlaeufig && (cateringList ?? []).length > 0
 
   const allPersons: Person[] = [
     // Darsteller führen ihren Namen als actor_name
@@ -292,7 +295,7 @@ export function Component() {
   const csvAusfuhr = () => {
     const tag = (shootDays ?? []).find(d => d.id === selectedDayId)
     csvHerunterladen(
-      tt(cateringListeT.dateiname).replace('{n}', String(tag?.day_number ?? selectedDayId)),
+      tt(vorlaeufig ? cateringListeT.dateinameVorl : cateringListeT.dateiname).replace('{n}', String(tag?.day_number ?? selectedDayId)),
       [cateringListeT.name, cateringListeT.typ, cateringListeT.diaet, cateringListeT.allergien, cateringListeT.notizen].map(tt),
       (cateringList ?? []).map(e => [
         e.name, typName(e.person_type),
@@ -430,6 +433,11 @@ export function Component() {
 
           {selectedDayId && !loadingList && (
             <>
+              {vorlaeufig && (
+                <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                  <strong>{tt(cateringListeT.vorlaeufig)}</strong> {tt(cateringListeT.vorlaeufigHilfe)}
+                </p>
+              )}
               {/* Dietary summary chips banner */}
               {Object.keys(dietarySummary).length > 0 && (
                 <div className="rounded-xl border border-border/60 bg-card p-4">

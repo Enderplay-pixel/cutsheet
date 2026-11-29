@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { requireMemberVia, projectIdFromTable } from '../middleware/projectAuth'
 import { personAngaben, istPersonenart, PERSONEN_TABELLE } from '../lib/person'
+import { drehtageBesetzung, drehtageStab } from '../lib/drehtage'
 
 const router = Router()
 
@@ -95,6 +96,15 @@ router.get('/shoot-days/:dayId/catering-list', async (req: Request, res: Respons
       'SELECT person_type, person_id, MAX(headcount) AS headcount FROM call_sheet_entries WHERE call_sheet_id = ? GROUP BY person_type, person_id',
       [sheet.id]
     ) as any[]
+  } else {
+    // Ohne Dispo (AP D6): Besetzung der Szenen und Stab der Unit, wie
+    // Kalkulation und DOOD zählen (lib/drehtage.ts). Komparsen stehen immer
+    // in einer Dispo - wer einen Tag hat, hat auch seine Dispo.
+    const tag = Number(day.id)
+    const [besetzung, stab] = [await drehtageBesetzung(db, day.project_id), await drehtageStab(db, day.project_id)]
+    for (const [art, tage] of [['cast', besetzung], ['crew', stab]] as const) {
+      for (const [id, s] of tage) if (s.has(tag)) callEntries.push({ person_type: art, person_id: id, headcount: 1 })
+    }
   }
 
   // For each person, look up catering preference and name
@@ -130,7 +140,7 @@ router.get('/shoot-days/:dayId/catering-list', async (req: Request, res: Respons
     summary[key] = (summary[key] || 0) + entry.anzahl
   }
 
-  return res.json({ data: { entries, summary }, error: null })
+  return res.json({ data: { entries, summary, vorlaeufig: !sheet }, error: null })
 })
 
 export default router

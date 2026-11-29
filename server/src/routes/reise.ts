@@ -14,6 +14,7 @@ import { requireAuth } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
 import { schreibeCsv, cents } from '../lib/tabelle'
 import { reisetage } from '../lib/reisetage'
+import { drehtageBesetzung, drehtageStab } from '../lib/drehtage'
 import {
   rechneReise, tagesarten, fahrtkosten, tagessatz,
   PAUSCHALE_8H_CENTS, PAUSCHALE_24H_CENTS, PAUSCHALE_ANREISE_CENTS,
@@ -308,6 +309,22 @@ router.get('/projects/:projectId/reisen/export.csv', requireAuth, requireMember,
   res.setHeader('Content-Type', 'text/csv; charset=utf-8')
   res.setHeader('Content-Disposition', `attachment; filename="reisekosten-${projectId}.csv"`)
   return res.send(csv)
+})
+
+/**
+ * Erster und letzter Arbeitstag einer Person laut lib/drehtage.ts - als
+ * Vorschlag für den Zeitraum einer Reise (AP D6). Steht vor `/reisen/:id`.
+ */
+router.get('/projects/:projectId/reisen/zeitraum', requireAuth, requireMember, async (req: Request, res: Response) => {
+  const projectId = Number(req.params.projectId)
+  const personId = Number(req.query.person_id)
+  const je = req.query.person_type === 'cast' ? await drehtageBesetzung(db, projectId) : await drehtageStab(db, projectId)
+  const tage = [...(je.get(personId) ?? [])]
+  const z = tage.length === 0 ? null : (await db.get(
+    "SELECT MIN(LEFT(date, 10)) AS von, MAX(LEFT(date, 10)) AS bis FROM shoot_days WHERE project_id = ? AND id = ANY(?::int[]) AND date <> ''",
+    [projectId, tage]
+  )) as any
+  return res.json({ data: z?.von ? { von: z.von, bis: z.bis } : null, error: null })
 })
 
 router.get('/projects/:projectId/reisen/:id', requireAuth, requireMember, async (req: Request, res: Response) => {

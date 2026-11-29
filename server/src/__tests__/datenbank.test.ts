@@ -5095,6 +5095,50 @@ describe('Verknüpfungen statt Freitext (AP D6)', () => {
     expect((await db.get('SELECT COUNT(*) AS n FROM trip_days d JOIN trips t ON t.id = d.trip_id WHERE t.id = ? AND d.lunch_manual', [ohne.id])).n).toBe(0)
   })
 
+  it('Verpflegungsliste ohne Dispo: Besetzung der Szenen und Stab, vorläufig; mit Dispo wie bisher', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Catering D6', nutzerId])).id
+    const rolle = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])).id
+    await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Unbeteiligt')", [p])
+    const darstellerin = (await db.run("INSERT INTO cast (project_id, character_id, actor_name) VALUES (?, ?, 'Mara Lind')", [p, rolle])).id
+    const licht = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Olaf', 'Licht')", [p])).id
+    const szene = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '1', 'Deich')", [p])).id
+    await db.run('INSERT INTO scene_characters (scene_id, character_id) VALUES (?, ?)', [szene, rolle])
+    const t1 = (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-03-02')", [p])).id
+    await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [t1, szene])
+    await db.run("INSERT INTO catering_preferences (project_id, person_type, person_id, dietary) VALUES (?, 'cast', ?, 'vegan')", [p, darstellerin])
+
+    const ohne = (await hole(`/api/shoot-days/${t1}/catering-list`, tokenInhaber)).daten
+    expect(ohne.vorlaeufig).toBe(true)
+    expect(ohne.entries.map((e: any) => [e.person_type, e.person_id]).sort()).toEqual([['cast', darstellerin], ['crew', licht]].sort())
+    expect(ohne.summary).toEqual({ vegan: 1, keine: 1 })
+
+    const dispo = (await db.run('INSERT INTO call_sheets (shoot_day_id) VALUES (?)', [t1])).id
+    await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time) VALUES (?, 'crew', ?, 480)", [dispo, licht])
+    const mit = (await hole(`/api/shoot-days/${t1}/catering-list`, tokenInhaber)).daten
+    expect(mit.vorlaeufig).toBe(false)
+    expect(mit.entries.map((e: any) => e.person_id)).toEqual([licht])
+
+    // Ein ausgefallener Tag ohne Dispo hat niemanden
+    const t2 = (await db.run("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 2, '2027-03-03', 'Ausgefallen')", [p])).id
+    expect((await hole(`/api/shoot-days/${t2}/catering-list`, tokenInhaber)).daten.entries).toEqual([])
+  })
+
+  it('Zeitraum einer Reise: erster und letzter Arbeitstag der Person, ohne Arbeitstag nichts', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Zeitraum D6', nutzerId])).id
+    const rolle = (await db.run("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])).id
+    const mara = (await db.run("INSERT INTO cast (project_id, character_id, actor_name) VALUES (?, ?, 'Mara')", [p, rolle])).id
+    const ohne = (await db.run("INSERT INTO cast (project_id, actor_name) VALUES (?, 'Ohne Rolle')", [p])).id
+    const szene = (await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '1', 'Deich')", [p])).id
+    await db.run('INSERT INTO scene_characters (scene_id, character_id) VALUES (?, ?)', [szene, rolle])
+    for (const [nr, datum, mitSzene] of [[1, '2027-04-01', false], [2, '2027-04-03', true], [3, '2027-04-07', true], [4, '2027-04-09', false]] as const) {
+      const t = (await db.run('INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, ?, ?)', [p, nr, datum])).id
+      if (mitSzene) await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [t, szene])
+    }
+    expect((await hole(`/api/projects/${p}/reisen/zeitraum?person_type=cast&person_id=${mara}`, tokenInhaber)).daten).toEqual({ von: '2027-04-03', bis: '2027-04-07' })
+    expect((await hole(`/api/projects/${p}/reisen/zeitraum?person_type=cast&person_id=${ohne}`, tokenInhaber)).daten).toBeNull()
+    expect((await hole(`/api/projects/${p}/reisen/zeitraum?person_type=cast&person_id=${mara}`, tokenFremd)).status).toBe(403)
+  })
+
   it('Agentur aus dem Adressbuch: umbenannt zieht sie in Besetzung, Komparserie, Kontaktliste und Vertrag mit', async () => {
     const firma = (await sende('/api/companies', { name: 'D6 Film' })).daten
     const andere = (await sende('/api/companies', { name: 'D6 Andere' })).daten

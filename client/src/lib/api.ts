@@ -1065,6 +1065,8 @@ export const api = {
   reisen: {
     liste: (projektId: number) => req<any>(`/projects/${projektId}/reisen`),
     lesen: (projektId: number, id: number) => req<any>(`/projects/${projektId}/reisen/${id}`),
+    zeitraum: (projektId: number, art: string, personId: string) =>
+      req<{ von: string; bis: string } | null>(`/projects/${projektId}/reisen/zeitraum?person_type=${art}&person_id=${personId}`),
     anlegen: (projektId: number, daten: any) =>
       req<any>(`/projects/${projektId}/reisen`, { method: 'POST', body: JSON.stringify(daten) }),
     speichern: (projektId: number, id: number, daten: any) =>
