@@ -3017,6 +3017,23 @@ describe('Drehtage je Person - eine Zählung für Kalkulation, DOOD und Besetzun
     expect(vorschau.status).toBe(200)
     expect(vorschau.daten.text).toBe('2 Tage, 01.12.2026 bis 02.12.2026, 1.200,00\u00a0€, Nordlicht Filmproduktion GmbH')
     expect(vorschau.daten.fehlt).toEqual([])
+
+    // Drehorte aus denselben Tagen: Vorher nur aus Dispos - ohne Dispo standen
+    // die ersten acht Motive des ganzen Projekts im Vertrag (Fund 351)
+    const ort = async (name: string) => (await db.run('INSERT INTO locations (project_id, name) VALUES (?, ?)', [projekt, name])).id
+    const [deich, stall, archiv] = [await ort('Deich'), await ort('Stall'), await ort('Archiv')]
+    await db.run('UPDATE scenes SET location_id = ? WHERE id = ?', [deich, szene])
+    const fremdeSzene = (await db.run("INSERT INTO scenes (project_id, scene_number, location_id) VALUES (?, '2', ?)", [projekt, stall])).id
+    await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id, sort_order) VALUES (?, ?, 1)', [t1, fremdeSzene])
+    const orte = async (person_type: string, person_id: number) => (await hole(`/api/projects/${projekt}/vertraege/vorschau`, tokenInhaber, {
+      method: 'POST', body: JSON.stringify({ person_type, person_id, body: '{{drehorte}}' }),
+    })).daten.text
+    expect(archiv).toBeGreaterThan(0)
+    expect(await orte('cast', darstellerin)).toBe('Deich')
+    expect(await orte('crew', stab)).toBe('Deich, Stall')
+    // Ganz ohne Drehtage bleibt es beim Projekt
+    const ohne = (await db.run('INSERT INTO "cast" (project_id, actor_name) VALUES (?, ?)', [projekt, 'Ohne Tage'])).id
+    expect(await orte('cast', ohne)).toBe('Archiv, Deich, Stall')
   })
 })
 

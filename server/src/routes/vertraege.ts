@@ -189,28 +189,28 @@ async function werteFuer(projectId: number, art: string, personId: number) {
     [projectId, tagIds]
   )) as any[]
 
-  // Drehorte wie die Drehtage: aus den Dispositionen dieser Person - die
-  // Motive ihrer Szenen und der Drehort ihrer Tage. Vorher standen die ersten
-  // acht Motive des Projekts im Vertrag, auch die, an denen sie nie dreht.
-  // Ohne Dispo noch das ganze Projekt, wie bisher: Ein Vertrag entsteht oft
-  // vor dem Drehplan.
+  // Drehorte wie die Drehtage, aus denselben Tagen: die Motive der Szenen
+  // dieser Tage - bei der Besetzung nur der Szenen mit der eigenen Figur -
+  // und der Drehort ihrer Dispos. Bis zum 29.11.2026 kamen sie nur aus Dispos:
+  // Gemessen in SALZWIND stand bei der Kamera der 2. Unit, ein Tag im Stall
+  // ohne Dispo, eine Liste der ersten acht Motive des Projekts.
+  // Ohne Drehtage das ganze Projekt: Ein Vertrag entsteht oft vor dem Drehplan.
   const eigeneMotive = (await db.all(
-    `SELECT l.name FROM call_sheet_entries cse
-       JOIN call_sheets cs ON cse.call_sheet_id = cs.id
-       JOIN shoot_day_scenes sds ON sds.shoot_day_id = cs.shoot_day_id
+    `SELECT l.name FROM shoot_day_scenes sds
        JOIN scenes s ON s.id = sds.scene_id
        JOIN locations l ON l.id = s.location_id
-      WHERE cse.person_type = ? AND cse.person_id = ? AND l.project_id = ?
+      WHERE sds.shoot_day_id = ANY(?::int[]) AND l.project_id = ?
+        ${art === 'cast' ? 'AND EXISTS (SELECT 1 FROM scene_characters sc JOIN "cast" ca ON ca.character_id = sc.character_id WHERE sc.scene_id = s.id AND ca.id = ?)' : ''}
      UNION
      SELECT l.name FROM call_sheet_entries cse
        JOIN call_sheets cs ON cse.call_sheet_id = cs.id
        JOIN locations l ON l.id = cs.location_id
       WHERE cse.person_type = ? AND cse.person_id = ? AND l.project_id = ?
-     ORDER BY name ASC LIMIT 8`,
-    [art, personId, projectId, art, personId, projectId]
+     ORDER BY name ASC`,
+    [tagIds, projectId, ...(art === 'cast' ? [personId] : []), art, personId, projectId]
   )) as any[]
   const motive = eigeneMotive.length > 0 ? eigeneMotive : (await db.all(
-    'SELECT name FROM locations WHERE project_id = ? ORDER BY name ASC LIMIT 8', [projectId]
+    'SELECT name FROM locations WHERE project_id = ? ORDER BY name ASC', [projectId]
   )) as any[]
 
   // Haltetage wie im DOOD (lib/dood.ts). Nur die Besetzung hält; für Stab

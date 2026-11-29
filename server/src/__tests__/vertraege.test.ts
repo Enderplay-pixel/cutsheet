@@ -37,6 +37,14 @@ describe('Platzhalter', () => {
     expect(fuelleVorlage(text, { name: 'Mila' })).toBe('Hallo Mila, Gage .')
   })
 
+  it('ein einziger Drehtag steht in der Einzahl und mit "am"', () => {
+    const satz = 'Die Mitwirkung erfolgt an {{drehtage}} Drehtagen im Zeitraum {{drehzeitraum}}.'
+    expect(fuelleVorlage(satz, { drehtage: '1', drehzeitraum: '04.03.2027' })).toBe('Die Mitwirkung erfolgt an 1 Drehtag am 04.03.2027.')
+    expect(fuelleVorlage('{{drehtage}} Drehtage im Zeitraum {{drehzeitraum}}', { drehtage: '1', drehzeitraum: '04.03.2027' })).toBe('1 Drehtag am 04.03.2027')
+    expect(fuelleVorlage(satz, { drehtage: '2', drehzeitraum: '04.03.2027 bis 05.03.2027' }))
+      .toBe('Die Mitwirkung erfolgt an 2 Drehtagen im Zeitraum 04.03.2027 bis 05.03.2027.')
+  })
+
   it('nennt die Platzhalter ohne Wert', () => {
     const text = '{{name}} spielt {{rolle}} für {{gage}}.'
     expect(fehlendeWerte(text, { name: 'Mila', rolle: '', gage: '450,00 €' }))

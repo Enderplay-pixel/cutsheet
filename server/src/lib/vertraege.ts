@@ -50,7 +50,7 @@ export const VERTRAGS_PLATZHALTER = [
   { schluessel: 'gage', beschreibung: 'Gage je Drehtag', beispiel: '450,00 €' },
   { schluessel: 'gage_gesamt', beschreibung: 'Gage mal Drehtage', beispiel: '2.700,00 €' },
   { schluessel: 'haltetage', beschreibung: 'Anzahl der Haltetage laut DOOD (nur Besetzung)', beispiel: '2' },
-  { schluessel: 'drehorte', beschreibung: 'Motive der eigenen Drehtage (ohne Dispo: alle Motive)', beispiel: 'Hafen, Café Morgenrot' },
+  { schluessel: 'drehorte', beschreibung: 'Motive der eigenen Drehtage (ohne Drehtage: alle Motive)', beispiel: 'Hafen, Café Morgenrot' },
   { schluessel: 'geburtsdatum', beschreibung: 'Geburtsdatum der Person', beispiel: '10.03.2020' },
   { schluessel: 'erziehungsberechtigt', beschreibung: 'Name der erziehungsberechtigten Person', beispiel: 'Anna Müller' },
   { schluessel: 'agentur', beschreibung: 'Agentur der Person', beispiel: 'Agentur Nord' },
@@ -133,7 +133,11 @@ export function vertragAlsText(text: string): string {
 }
 
 export function fuelleVorlage(text: string, werte: Record<string, string>): string {
-  return String(text).replace(PLATZHALTER_MUSTER, (_t, schluessel: string) => werte[schluessel] ?? '')
+  // Ein einziger Drehtag: "an 1 Drehtag am 04.03.2027", nicht "an 1 Drehtagen im Zeitraum 04.03.2027"
+  const einer = (t: string) => t
+    .replace(/\{\{\s*drehtage\s*\}\} Drehtagen?\b/g, '{{drehtage}} Drehtag')
+    .replace(/\bim Zeitraum (?=\{\{\s*drehzeitraum\s*\}\})/g, 'am ')
+  return (werte.drehtage === '1' ? einer(String(text)) : String(text)).replace(PLATZHALTER_MUSTER, (_t, schluessel: string) => werte[schluessel] ?? '')
 }
 
 const HINWEIS = 'Dieser Text ist eine Vorlage und keine Rechtsberatung. Vor dem ersten '
