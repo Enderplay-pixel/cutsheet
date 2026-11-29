@@ -53,6 +53,8 @@ function CrewRow({ member, onDelete, auswahl }: { member: any; onDelete: () => v
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['crew', pid] })
       queryClient.invalidateQueries({ queryKey: ['units', pid] })
+      // Fahrer aus dem Stab stehen mit Name und Telefon am Fahrzeug (AP D6)
+      queryClient.invalidateQueries({ queryKey: ['vehicles', pid] })
     },
   })
   const debouncedUpdate = useAutosave((data: any) => mutation.mutateAsync(data), 500).spaeter
@@ -268,7 +270,10 @@ export function Component() {
   })
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.crew.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['crew', pid] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['crew', pid] })
+      queryClient.invalidateQueries({ queryKey: ['vehicles', pid] })
+    },
   })
 
   const grouped = (crew || []).reduce((acc: Record<string, any[]>, m: any) => {
@@ -306,6 +311,8 @@ export function Component() {
     onSuccess: (r: any, { aktion }) => {
       queryClient.invalidateQueries({ queryKey: ['crew', pid] })
       queryClient.invalidateQueries({ queryKey: ['units', pid] })
+      // Fahrer aus dem Stab stehen mit Name und Telefon am Fahrzeug (AP D6)
+      queryClient.invalidateQueries({ queryKey: ['vehicles', pid] })
       if (aktion === 'loeschen') meldeMassenLoeschung({ projektId: pid, papierkorb: r.papierkorb ?? [], tt, qc: queryClient, titel: tt(massT.geloescht).replace('{n}', menge(r.geloescht, [tt(massT.person), tt(massT.stab)])) })
       else toast({ title: tt(massT.geaendert).replace('{n}', menge(r.geaendert, [tt(massT.person), tt(massT.stab)])) })
       auswahl.keine()

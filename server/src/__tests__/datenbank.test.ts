@@ -5030,6 +5030,25 @@ describe('Verknüpfungen statt Freitext (AP D6)', () => {
     expect((await hole('/api/projects', tokenFremd, { method: 'POST', body: JSON.stringify({ title: 'Fremd', company_id: firma.id }) })).status).toBe(403)
   })
 
+  it('Fahrer aus dem Stab: Name und Telefon folgen der Person, Fremdfahrer bleiben Text', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Fahrer D6', nutzerId])).id
+    const anderes = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Fahrer D6 b', nutzerId])).id
+    const lars = (await db.run("INSERT INTO crew (project_id, name, role, phone) VALUES (?, 'Lars Weber', 'Fahrer', '0178 1')", [p])).id
+    const fremd = (await db.run("INSERT INTO crew (project_id, name, role) VALUES (?, 'Fremd', 'Fahrer')", [anderes])).id
+    const bus = (await sende(`/api/projects/${p}/vehicles`, { name: 'Bus', driver_crew_id: lars })).daten
+    expect(bus).toMatchObject({ driver_crew_id: lars, driver_name: 'Lars Weber', driver_phone: '0178 1' })
+    expect((await sende(`/api/projects/${p}/vehicles`, { name: 'Bus', driver_crew_id: fremd })).status).toBe(404)
+    await db.run("UPDATE crew SET phone = '0178 2' WHERE id = ?", [lars])
+    expect((await hole(`/api/projects/${p}/vehicles`, tokenInhaber)).daten[0].driver_phone).toBe('0178 2')
+    // Alte Seite schickt die Zeile ohne driver_crew_id zurück: bleibt verknüpft
+    expect((await sende(`/api/projects/${p}/vehicles/${bus.id}`, { name: 'Bus 2', driver_name: 'Lars Weber', driver_phone: '0178 2' }, 'PUT')).daten).toMatchObject({ name: 'Bus 2', driver_crew_id: lars })
+    expect((await sende(`/api/projects/${p}/vehicles/${bus.id}`, { driver_crew_id: null, driver_name: 'Taxi Krause', driver_phone: '030 1' }, 'PUT')).daten).toMatchObject({ driver_crew_id: null, driver_name: 'Taxi Krause', driver_phone: '030 1' })
+    await sende(`/api/projects/${p}/vehicles/${bus.id}`, { driver_crew_id: lars }, 'PUT')
+    // Ohne die Person auch kein Fahrer
+    await db.run('DELETE FROM crew WHERE id = ?', [lars])
+    expect((await hole(`/api/projects/${p}/vehicles`, tokenInhaber)).daten[0]).toMatchObject({ driver_crew_id: null, driver_name: '', driver_phone: '' })
+  })
+
   it('Agentur aus dem Adressbuch: umbenannt zieht sie in Besetzung, Komparserie, Kontaktliste und Vertrag mit', async () => {
     const firma = (await sende('/api/companies', { name: 'D6 Film' })).daten
     const andere = (await sende('/api/companies', { name: 'D6 Andere' })).daten

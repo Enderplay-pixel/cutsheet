@@ -676,6 +676,8 @@ export const vehicleT = {
   phName:         { en: 'Vehicle name',         de: 'Fahrzeugname',            fr: 'Nom du véhicule'         },
   phType:         { en: 'Van, car, truck…',     de: 'Van, PKW, LKW…',          fr: 'Van, voiture, camion…'   },
   phDriver:       { en: 'Driver name',          de: 'Fahrername',              fr: 'Nom du conducteur'       },
+  keinFahrer:     { en: 'No driver',            de: 'Kein Fahrer',             fr: 'Aucun conducteur'        },
+  fremdfahrer:    { en: 'Outside driver',       de: 'Fremdfahrer',             fr: 'Conducteur externe'      },
   deleted:        { en: 'Vehicle deleted',      de: 'Fahrzeug gelöscht',       fr: 'Véhicule supprimé'       },
   updated:        { en: 'Vehicle updated',      de: 'Fahrzeug aktualisiert',   fr: 'Véhicule mis à jour'     },
   added:          { en: 'Vehicle added',        de: 'Fahrzeug hinzugefügt',    fr: 'Véhicule ajouté'         },

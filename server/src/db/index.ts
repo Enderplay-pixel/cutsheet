@@ -2091,6 +2091,8 @@ export async function initDatabase() {
   await db.exec(`CREATE INDEX IF NOT EXISTS project_files_frist_idx ON project_files (valid_until) WHERE valid_until IS NOT NULL`)
   // Agentur der Komparsen aus dem Adressbuch der Firma (AP D6); die Besetzung hat die Spalte schon
   await db.exec(`ALTER TABLE extras ADD COLUMN IF NOT EXISTS agency_id INTEGER`)
+  // Fahrer eines Fahrzeugs aus dem Stab (AP D6); der Text bleibt für Fremdfahrer
+  await db.exec(`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS driver_crew_id INTEGER REFERENCES crew(id) ON DELETE SET NULL`)
   // Kurzbeschreibung je Szene (AP D4): eine Zeile "worum geht es" für Strip, Dispo und Listen
   await db.exec(`ALTER TABLE scenes ADD COLUMN IF NOT EXISTS summary TEXT NOT NULL DEFAULT ''`)
   // Papierkorb für Dateien (AP D2): gelöscht heißt erst markiert, nach 30 Tagen weg

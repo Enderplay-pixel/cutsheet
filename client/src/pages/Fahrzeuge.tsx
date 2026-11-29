@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { Plus, Trash2, Pencil, Check, X, Car } from 'lucide-react'
 import { useProjectPerms } from '@/contexts/ProjectRoleContext'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useT } from '@/lib/useT'
 import { vehicleT, uiT } from '@/lib/i18n'
 
@@ -16,13 +17,15 @@ interface Vehicle {
   license_plate: string
   type: string
   capacity: number | string
+  /** Fahrer aus dem Stab (AP D6) - Name und Telefon kommen dann von dort */
+  driver_crew_id: number | null
   driver_name: string
   driver_phone: string
   notes: string
 }
 
 const EMPTY: Omit<Vehicle, 'id'> = {
-  name: '', license_plate: '', type: 'PKW', capacity: 4, driver_name: '', driver_phone: '', notes: ''
+  name: '', license_plate: '', type: 'PKW', capacity: 4, driver_crew_id: null, driver_name: '', driver_phone: '', notes: ''
 }
 
 function VehicleRow({ vehicle, pid, onEdit }: { vehicle: Vehicle; pid: number; onEdit: (v: Vehicle) => void }) {
@@ -68,6 +71,10 @@ function VehicleFormRow({ initial, pid, onDone }: { initial?: Vehicle; pid: numb
   const tt = useT()
   const [form, setForm] = useState<Omit<Vehicle, 'id'>>(initial ? { ...initial } : { ...EMPTY })
   const set = (key: string, value: string | number) => setForm(f => ({ ...f, [key]: value }))
+  const { data: crew = [] } = useQuery({ queryKey: ['crew', pid], queryFn: () => api.crew.list(pid) })
+  // Fremdfahrer: nicht im Stab, Name und Telefon als Text
+  const [fremd, setFremd] = useState(!!initial && !initial.driver_crew_id && !!initial.driver_name)
+  const person = (crew as any[]).find(p => p.id === form.driver_crew_id)
 
   const saveMutation = useMutation({
     mutationFn: () => initial ? api.vehicles.update(pid, initial.id, form) : api.vehicles.create(pid, form),
@@ -84,11 +91,29 @@ function VehicleFormRow({ initial, pid, onDone }: { initial?: Vehicle; pid: numb
   return (
     <tr className="border-b border-primary/20 bg-primary/5">
       <td className={c}><Input aria-label={tt(vehicleT.phName)} className={i} placeholder={tt(vehicleT.phName)} value={form.name} onChange={e => set('name', e.target.value)} /></td>
-      <td className={c}><Input aria-label="B-AB 1234" className={i} placeholder="B-AB 1234" /* texte-ok: Beispielkennzeichen */ value={form.license_plate} onChange={e => set('license_plate', e.target.value)} /></td>
+      <td className={c}><Input aria-label={tt(vehicleT.labelPlate)} className={i} placeholder="B-AB 1234" /* texte-ok: Beispielkennzeichen */ value={form.license_plate} onChange={e => set('license_plate', e.target.value)} /></td>
       <td className={c}><Input aria-label={tt(vehicleT.phType)} className={i} placeholder={tt(vehicleT.phType)} value={form.type} onChange={e => set('type', e.target.value)} /></td>
-      <td className={c}><Input aria-label="7" className={i} type="number" min={1} placeholder="7" value={String(form.capacity)} onChange={e => set('capacity', Number(e.target.value))} /></td>
-      <td className={c}><Input aria-label={tt(vehicleT.phDriver)} className={i} placeholder={tt(vehicleT.phDriver)} value={form.driver_name} onChange={e => set('driver_name', e.target.value)} /></td>
-      <td className={c}><Input aria-label="+49 151…" className={i} placeholder="+49 151…" value={form.driver_phone} onChange={e => set('driver_phone', e.target.value)} /></td>
+      <td className={c}><Input aria-label={tt(vehicleT.labelSeats)} className={i} type="number" min={1} placeholder="7" value={String(form.capacity)} onChange={e => set('capacity', Number(e.target.value))} /></td>
+      <td className={c}>
+        <Select value={fremd ? '__fremd__' : form.driver_crew_id ? String(form.driver_crew_id) : '__kein__'}
+          onValueChange={v => {
+            setFremd(v === '__fremd__')
+            setForm(f => ({ ...f, driver_crew_id: /^[0-9]+$/.test(v) ? Number(v) : null, driver_name: '', driver_phone: '' }))
+          }}>
+          <SelectTrigger aria-label={tt(vehicleT.labelDriver)} className={`${i} min-w-[9rem]`}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__kein__">{tt(vehicleT.keinFahrer)}</SelectItem>
+            {(crew as any[]).map(p => <SelectItem key={p.id} value={String(p.id)}>{p.name || '-'}{p.role ? ` (${p.role})` : ''}</SelectItem>)}
+            <SelectItem value="__fremd__">{tt(vehicleT.fremdfahrer)}</SelectItem>
+          </SelectContent>
+        </Select>
+        {fremd && <Input aria-label={tt(vehicleT.phDriver)} className={`${i} mt-1`} placeholder={tt(vehicleT.phDriver)} value={form.driver_name} onChange={e => set('driver_name', e.target.value)} />}
+      </td>
+      <td className={c}>
+        {fremd
+          ? <Input aria-label={tt(uiT.phone)} className={i} placeholder="+49 151…" value={form.driver_phone} onChange={e => set('driver_phone', e.target.value)} />
+          : <span className="text-sm text-muted-foreground leading-7">{person?.phone || '-'}</span>}
+      </td>
       <td className="py-1.5 px-3">
         <div className="flex items-center gap-1 justify-end">
           <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !form.name.trim()} className="w-7 h-7 flex items-center justify-center rounded hover:bg-muted text-green-500 disabled:opacity-40" title={tt(uiT.save)}>
