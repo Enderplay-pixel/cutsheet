@@ -20,6 +20,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Calendar, Download } from 'luc
 import { cn } from '@/lib/utils'
 import { isCreatorProject } from '@/lib/projectKind'
 import { useT, useGebietsschema } from '@/lib/useT'
+import { tagNummer } from '@/lib/units'
 import type { Lang } from '@/lib/i18n'
 import { terminkalenderT as T, terminTypT } from '@/lib/texte/Terminkalender'
 
@@ -328,7 +329,7 @@ export function Component() {
 
                       {shootDay && (
                         <div className="text-[10px] bg-amber-500/20 text-amber-400 rounded px-0.5 mb-0.5 truncate">
-                          {tt(T.drehtagKurz).replace('{n}', String(shootDay.day_number))}
+                          {tt(T.drehtagKurz).replace('{n}', tagNummer(shootDay))}
                         </div>
                       )}
 
@@ -361,7 +362,7 @@ export function Component() {
               <CardContent className="space-y-2">
                 {selectedShootDay && (
                   <div className="p-2 bg-amber-500/10 border border-amber-500/30 rounded text-sm">
-                    <p className="font-medium text-amber-400">{tt(T.drehtagNr).replace('{n}', String(selectedShootDay.day_number))}</p>
+                    <p className="font-medium text-amber-400">{tt(T.drehtagNr).replace('{n}', tagNummer(selectedShootDay))}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{selectedShootDay.notes || tt(T.keinVermerk)}</p>
                   </div>
                 )}

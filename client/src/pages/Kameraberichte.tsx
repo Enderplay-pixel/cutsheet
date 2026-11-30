@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Plus, Trash2, Download, Camera, Check, Pencil, X, Film, CircleDot, VolumeX, Clapperboard } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useT, useGebietsschema } from '@/lib/useT'
+import { unitKuerzel } from '@/lib/units'
 import { kameraberichteT as T } from '@/lib/texte/Kameraberichte'
 import { csvHerunterladen } from '@/lib/csv'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
@@ -487,6 +488,7 @@ export function Component() {
               <SelectContent>
                 {(shootDays || []).map((d: any) => (
                   <SelectItem key={d.id} value={String(d.id)}>
+                    {unitKuerzel(d) ? `${unitKuerzel(d)} · ` : ''}
                     {d.date
                       ? new Date(d.date + 'T00:00:00').toLocaleDateString(gebietsschema, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
                       : tt(T.tagNr).replace('{n}', String(d.day_number))}

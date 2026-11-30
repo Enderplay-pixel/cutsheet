@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/use-toast'
 import { Download, UtensilsCrossed, Users } from 'lucide-react'
 import { useT, useGebietsschema } from '@/lib/useT'
+import { tagNummer } from '@/lib/units'
 import type { Lang } from '@/lib/i18n'
 import { cateringListeT } from '@/lib/texte/CateringListe'
 import { parseISO } from 'date-fns'
@@ -405,7 +406,7 @@ export function Component() {
                 <SelectContent>
                   {(shootDays ?? []).map(d => (
                     <SelectItem key={d.id} value={String(d.id)}>
-                      {tt(cateringListeT.dtOption).replace('{n}', String(d.day_number)).replace('{datum}', formatDate(d.date, gebietsschema))}
+                      {tt(cateringListeT.dtOption).replace('{n}', tagNummer(d)).replace('{datum}', formatDate(d.date, gebietsschema))}
                     </SelectItem>
                   ))}
                 </SelectContent>

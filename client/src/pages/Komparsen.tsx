@@ -15,6 +15,7 @@ import { cn, formatCurrency, betragInCent } from '@/lib/utils'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useT } from '@/lib/useT'
+import { tagNummer } from '@/lib/units'
 import { AgenturAuswahl, type Agenturwert } from '@/components/AgenturAuswahl'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { komparsenT as k } from '@/lib/texte/Komparsen'
@@ -62,7 +63,7 @@ const EMPTY_EXTRA = {
 
 function tagText(tag: Drehtag, tt: ReturnType<typeof useT>) {
   const datum = tag.date ? ` · ${tag.date.slice(8, 10)}.${tag.date.slice(5, 7)}.` : ''
-  return `${tt(k.tagKurz).replace('{n}', String(tag.day_number))}${datum}`
+  return `${tt(k.tagKurz).replace('{n}', tagNummer(tag))}${datum}`
 }
 
 function ExtraRow({ extra, pid, tage, onEdit, auswahl }: {

@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ClipboardList } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useT } from '@/lib/useT'
+import { tagNummer } from '@/lib/units'
 import { fahrT } from '@/lib/texte/Fahrdispo'
 import { formatDate, formatTime, eighthsToString } from '@/lib/utils'
 import { zeitText } from '@/lib/vorstopp'
@@ -45,7 +46,7 @@ export function Component() {
                 <tr key={t.id} className="border-b border-border/20 last:border-0 hover:bg-muted/10">
                   <td className="py-2.5 pl-4 pr-2 whitespace-nowrap">
                     <Link to={`/projects/${pid}/tagesdispo/${t.id}`} className="font-semibold hover:text-primary">
-                      {tt(fahrT.spalteTag)} {t.day_number}
+                      {tt(fahrT.spalteTag)} {tagNummer(t)}
                     </Link>
                     <span className="ml-2 text-xs text-muted-foreground">{t.date ? formatDate(t.date) : ''}</span>
                   </td>

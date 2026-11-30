@@ -8,6 +8,7 @@ import { db } from '../db'
 import { requireMember } from '../middleware/projectAuth'
 import { fahrtenAusAbholungen, verschiebeZeiten, fahrtHinweise, szenenZeitplan, EINTRAG_ZEITEN, KOPF_ZEITEN, uhr } from '../lib/fahrdispo'
 import { TEIL_SPALTEN } from '../lib/board'
+import { effektiveUnit } from '../lib/units'
 import { vorstoppSumme } from '../lib/vorstopp'
 import { personAngaben } from '../lib/person'
 
@@ -209,8 +210,10 @@ router.get('/projects/:projectId/dispos', async (req, res) => {
     `SELECT sd.id, sd.day_number, sd.date, sd.status, cs.id AS dispo_id, cs.general_call, cs.shooting_call, cs.planned_wrap,
             (SELECT COUNT(*)::int FROM call_sheet_entries e WHERE e.call_sheet_id = cs.id) AS personen,
             (SELECT COUNT(*)::int FROM call_sheet_entries e WHERE e.call_sheet_id = cs.id AND e.sent_at IS NOT NULL) AS verschickt,
-            (SELECT COUNT(*)::int FROM call_sheet_entries e WHERE e.call_sheet_id = cs.id AND e.confirmed_at IS NOT NULL) AS bestaetigt
+            (SELECT COUNT(*)::int FROM call_sheet_entries e WHERE e.call_sheet_id = cs.id AND e.confirmed_at IS NOT NULL) AS bestaetigt,
+            u.name AS unit_name, u.short AS unit_short, COALESCE(u.is_main, true) AS unit_is_main
        FROM shoot_days sd LEFT JOIN call_sheets cs ON cs.shoot_day_id = sd.id
+       LEFT JOIN units u ON u.id = ${effektiveUnit('sd')}
       WHERE sd.project_id = ? ORDER BY (sd.date = '') ASC, sd.date ASC, sd.day_number ASC`, [req.params.projectId]) as any[]
   const szenen = tage.length
     ? await db.all(

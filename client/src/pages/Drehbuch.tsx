@@ -26,6 +26,7 @@ import { cn, eighthsToString, szenenArt, formatDate } from '@/lib/utils'
 import { Plus, Trash2, Upload, Download, FileText, MapPin, Users, ChevronDown, ChevronUp, Tag, Search, Film, Umbrella } from 'lucide-react'
 import { useProjectPerms } from '@/contexts/ProjectRoleContext'
 import { useT } from '@/lib/useT'
+import { tagNummer } from '@/lib/units'
 import { scenesT, uiT } from '@/lib/i18n'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { fassungT } from '@/lib/texte/Fassungen'
@@ -651,7 +652,7 @@ export function Component() {
     { schluessel: 'day_night', label: tt(massT.tageszeit), eingabe: { art: 'auswahl', optionen: DAY_NIGHT_OPTIONS.map((o) => ({ wert: o, label: scenesT.tageszeit[o] ? tt(scenesT.tageszeit[o]) : o })) } },
     { schluessel: 'location_id', label: tt(massT.motiv), eingabe: { art: 'auswahl', optionen: [{ wert: 'ohne', label: tt(massT.ohneMotiv) }, ...(locations || []).map((l: any) => ({ wert: String(l.id), label: l.name }))] } },
     { schluessel: 'shot_status', label: tt(massT.status), eingabe: { art: 'auswahl', optionen: [{ wert: 'offen', label: tt(massT.offen) }, { wert: 'abgedreht', label: tt(massT.abgedreht) }] } },
-    { schluessel: 'drehtag', label: tt(massT.drehtag), eingabe: { art: 'auswahl', optionen: [{ wert: 'ohne', label: tt(massT.ausDemPlan) }, ...(drehtage || []).map((d: any) => ({ wert: String(d.id), label: `${tt(massT.tagN).replace('{n}', String(d.day_number))}${d.date ? ` · ${formatDate(d.date)}` : ''}` }))] } },
+    { schluessel: 'drehtag', label: tt(massT.drehtag), eingabe: { art: 'auswahl', optionen: [{ wert: 'ohne', label: tt(massT.ausDemPlan) }, ...(drehtage || []).map((d: any) => ({ wert: String(d.id), label: `${tt(massT.tagN).replace('{n}', tagNummer(d))}${d.date ? ` · ${formatDate(d.date)}` : ''}` }))] } },
     { schluessel: 'cover_set', label: tt(massT.coverSet), eingabe: { art: 'auswahl', optionen: [{ wert: 'ja', label: tt(massT.ja) }, { wert: 'nein', label: tt(massT.nein) }] } },
     { schluessel: 'story_day', label: tt(massT.erzaehltag), eingabe: { art: 'text', max: 12 } },
     { schluessel: 'figur_dazu', label: tt(massT.figurHinzu), eingabe: { art: 'auswahl', optionen: figurOptionen } },

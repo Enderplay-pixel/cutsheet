@@ -17,6 +17,7 @@ import { formatDate, cn, dauer } from '@/lib/utils'
 import { ChevronLeft, ChevronRight, FileText, Clock, Camera, AlertTriangle, Save, Download } from 'lucide-react'
 import { TimeInput } from '@/components/ui/time-input'
 import { useT } from '@/lib/useT'
+import { tagNummer } from '@/lib/units'
 import { tagesberichtT } from '@/lib/texte/Tagesbericht'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 
@@ -197,7 +198,7 @@ export function Component() {
             <SelectContent>
               {allDays.map((d: any, i: number) => (
                 <SelectItem key={d.id} value={String(i)} className="text-xs">
-                  {tt(tagesberichtT.tagOption).replace('{n}', String(d.day_number)).replace('{datum}', formatDate(d.date))}
+                  {tt(tagesberichtT.tagOption).replace('{n}', tagNummer(d)).replace('{datum}', formatDate(d.date))}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -211,7 +212,7 @@ export function Component() {
         <div>
           <h1 className="font-display text-[28px] sm:text-[34px]">{tt(tagesberichtT.titel)}</h1>
           {selectedDay && (
-            <p className="text-sm text-muted-foreground">{tt(tagesberichtT.drehtagUnter).replace('{n}', String(selectedDay.day_number)).replace('{datum}', formatDate(selectedDay.date))}</p>
+            <p className="text-sm text-muted-foreground">{tt(tagesberichtT.drehtagUnter).replace('{n}', tagNummer(selectedDay)).replace('{datum}', formatDate(selectedDay.date))}</p>
           )}
         </div>
       </div>

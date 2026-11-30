@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { CheckCircle2, Circle, Clock, Users } from 'lucide-react'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { useT, useGebietsschema } from '@/lib/useT'
+import { tagNummer } from '@/lib/units'
 import { checkinBoardT as ct } from '@/lib/texte/CheckinBoard'
 import { parseISO } from 'date-fns'
 
@@ -218,7 +219,7 @@ export function Component() {
               <SelectContent>
                 {(shootDays ?? []).map(d => (
                   <SelectItem key={d.id} value={String(d.id)}>
-                    {tt(ct.drehtagKurz).replace('{n}', String(d.day_number))} - {formatDateShort(d.date, gs)}
+                    {tt(ct.drehtagKurz).replace('{n}', tagNummer(d))} - {formatDateShort(d.date, gs)}
                   </SelectItem>
                 ))}
               </SelectContent>

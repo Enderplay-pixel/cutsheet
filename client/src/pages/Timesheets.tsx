@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
 import { api } from '@/lib/api'
+import { tagNummer } from '@/lib/units'
 import { Plus, Download, AlertTriangle, Clock, Users, FileText, CalendarDays, Euro, User } from 'lucide-react'
 import { parseISO, addDays, format } from 'date-fns'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
@@ -798,7 +799,7 @@ export function Component() {
               <SelectContent>
                 {(shootDays ?? []).map(d => (
                   <SelectItem key={d.id} value={String(d.id)}>
-                    DT {d.day_number} - {formatDate(d.date)}
+                    DT {tagNummer(d)} - {formatDate(d.date)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -938,7 +939,7 @@ export function Component() {
           ) : (
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-muted-foreground/40 mb-3">
-                Einträge{selectedDay ? ` - DT ${selectedDay.day_number} · ${formatDate(selectedDay.date)}` : ''}
+                Einträge{selectedDay ? ` - DT ${tagNummer(selectedDay)} · ${formatDate(selectedDay.date)}` : ''}
               </p>
               {/* Sammelfreigabe (AP E8): alle Zettel des Tags, auf Wunsch einer Abteilung */}
               {darfSchreiben && (kannPruefen || kannFreigeben) && (
