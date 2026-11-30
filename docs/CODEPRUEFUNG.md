@@ -77,9 +77,11 @@ Aus Florians `CLAUDE.md` und der Erfahrung dieser Sitzung:
 > lokal durch: 211 von 213 Zeilen, zwei hängen an Florian. 1575 Tests grün.
 > Es wartet, was an Florian hängt: Aufgaben mit Benachrichtigung (F8),
 > Checkliste und Green Consultant der ökologischen Standards (F10), Impressum
-> und Datenschutzerklärung (F1), Mailserver (F2). Auf der Live-Seite läuft der
-> Test nach Auslieferung 4 (v1.7 alpha vorbereitet, nicht freigegeben). Auffälligkeiten außerhalb der Pakete stehen
-> in der Opus-Anleitung unter "Beobachtungen".
+> und Datenschutzerklärung (F1), Mailserver (F2). v1.7 alpha ist online
+> (`d869a37`, siehe Deploy-Prüfung); der Abnahmetest auf der Live-Seite fehlt,
+> dafür muss sich Florian dort anmelden. Fund 361 ist lokal (`e1aee85`), nicht
+> gepusht. Auffälligkeiten außerhalb der Pakete stehen in der Opus-Anleitung
+> unter "Beobachtungen".
 >
 > **Behoben am 13.11.2026 (AP B0, Funde 291 bis 293):** Alle Geldspalten
 > sind BIGINT (`server/src/lib/geld.ts`, Migration in `db/index.ts`), BIGINT
@@ -201,6 +203,23 @@ Je Datei:
 5. Nach jeder Gruppe: Tests, Typprüfung, Commit.
 
 ## Deploy-Prüfung
+
+**Deploy v1.7 alpha am 30.11.2026.** Auslieferung 4 des Kino-Ausbaus (AP D1 bis
+D10, E9, A1 Stufe 2, die sechs Regeln des Abgleichs, lokale Abnahme; Funde 320
+bis 360). Push `e0898f8..d869a37` um 01:27 (Florian: "Ja, pushen"), 57 Commits,
+`sw.js` live mit Last-Modified 00:38 UTC, also 01:38. Vorher auf genau diesem
+Stand: Typprüfung in Client und Server, 1573 Servertests grün, `npm run build`
+fehlerfrei. Geprüft ohne Anmeldung um 01:40: Titel `CutSheet v1.7 alpha -
+Filmproduktion`; `/api/health` 200 mit `db: true`; in den 178 live
+ausgelieferten Dateien "v1.7 alpha" und kein "v1.6 alpha", dazu "Nicht
+gespeichert - {grund}" (D1), "Liegt 30 Tage im Papierkorb." (D2), "Alle
+sichtbaren auswählen" (D3), "Keine Agentur" (D6), "Gesperrt, nicht genehmigt
+oder nicht erlaubt" (D7), "als PDF zum Weitergeben" (D8), "Tätigkeitsdaten für
+den CO2-Rechner" (E9), "Festgeschrieben und damit unveränderlich", "Link aktiv,
+keine Mail", "Stundenzettel", "Mahlzeit verspätet", "Erste Klappe"; kein
+"Mahlzeit-Penalty", kein "Turnaround" (Fund 360). `/api/projects` ohne
+Anmeldung 401. **Nicht gemessen:** alles hinter der Anmeldung und das
+Render-Protokoll des Starts. **Offen:** der Abnahmetest live.
 
 **Deploy v1.6 alpha am 26.11.2026.** Auslieferung 3 des Kino-Ausbaus (AP C3,
 C4, C1, C2, C5, E5, E6, E7; Funde 310 bis 319). Versions-Commit `e0898f8`
