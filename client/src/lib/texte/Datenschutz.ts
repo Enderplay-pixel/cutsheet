@@ -51,7 +51,7 @@ export const datenschutzT = {
   },
   lokalTitel: { de: 'Lokale Speicherung', en: 'Local storage', fr: 'Stockage local' },
   lokalText: {
-    de: 'CutSheet speichert technisch notwendige Daten im localStorage deines Browsers (Login-Token, UI-Einstellungen). Es werden keine Werbe-Cookies gesetzt.',
+    de: 'CutSheet speichert technisch notwendige Daten im localStorage deines Browsers (Anmelde-Token, Einstellungen der Oberfläche). Es werden keine Werbe-Cookies gesetzt.',
     en: 'CutSheet stores technically necessary data in your browser\'s localStorage (login token, UI settings). No advertising cookies are set.',
     fr: "CutSheet enregistre les données techniquement nécessaires dans le localStorage de ton navigateur (jeton de connexion, paramètres de l'interface). Aucun cookie publicitaire n'est déposé.",
   },

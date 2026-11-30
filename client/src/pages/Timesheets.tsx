@@ -281,7 +281,7 @@ function TimesheetRow({ ts, darf: schreibrecht, mitGeld, fahrzeitZaehlt, titel }
           onChange={e => setWrapVal(e.target.value)}
           onBlur={saveWrap}
           disabled={!darf}
-          aria-label={`Wrap ${ts.person_name}`}
+          aria-label={`Ende ${ts.person_name}`}
           placeholder="18:00"
           className="h-8 text-xs font-mono w-full min-w-[4.5rem] bg-muted/30 border-border/40 focus:bg-background"
         />
@@ -331,7 +331,7 @@ function TimesheetRow({ ts, darf: schreibrecht, mitGeld, fahrzeitZaehlt, titel }
           checked={!!mealPenalty}
           onCheckedChange={v => saveMeal(Boolean(v))}
           disabled={!darf}
-          aria-label={`Mahlzeit-Penalty ${ts.person_name}`}
+          aria-label={`Mahlzeit verspätet ${ts.person_name}`}
           className="data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500"
         />
       </td>
@@ -451,7 +451,7 @@ function AddTimesheetDialog({
     <Dialog open={open} onOpenChange={v => !v && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Timesheet hinzufügen</DialogTitle>
+          <DialogTitle>Stundenzettel hinzufügen</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1">
@@ -485,8 +485,8 @@ function AddTimesheetDialog({
               <Input value={callVal} onChange={e => setCallVal(e.target.value)} placeholder="08:00" aria-label="Call" aria-invalid={callMin === undefined} className="font-mono" />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">Wrap (HH:MM)</label>
-              <Input value={wrapVal} onChange={e => setWrapVal(e.target.value)} placeholder="18:00" aria-label="Wrap" aria-invalid={wrapMin === undefined} className="font-mono" />
+              <label className="text-sm font-medium">Ende (HH:MM)</label>
+              <Input value={wrapVal} onChange={e => setWrapVal(e.target.value)} placeholder="18:00" aria-label="Ende" aria-invalid={wrapMin === undefined} className="font-mono" />
             </div>
           </div>
           {zeitFalsch && <p className="text-xs text-destructive">Uhrzeit bitte als HH:MM eingeben, z. B. 08:30.</p>}
@@ -606,7 +606,7 @@ export function Component() {
     onError: (e: any) => toast({ variant: 'destructive', title: 'Nichts geändert', description: e?.message }),
   })
 
-  // Ruhezeit aus den Stammdaten (Turnaround-Mindestzeit), wie im Konfliktradar
+  // Ruhezeit aus den Stammdaten (Mindest-Ruhezeit), wie im Konfliktradar
   const { data: projekt } = useQuery({ queryKey: ['project', pid], queryFn: () => api.projects.get(pid) })
   const mindestRuhe = ((projekt as any)?.settings?.turnaround_hours ?? 11) * 60
   const fahrzeitZaehlt = (projekt as any)?.settings?.travel_counts === true
@@ -652,14 +652,14 @@ export function Component() {
     if (morgen) {
       const ruhe = ruhezeit(ts.wrap_time, ts.call_time, morgen.call_time!)
       return ruhe < mindestRuhe
-        ? [`${ts.person_name}: ${(ruhe / 60).toFixed(1).replace('.', ',')} h zwischen Wrap ${minutesToHHMM(ts.wrap_time)} und Call ${minutesToHHMM(morgen.call_time)} am Folgetag`]
+        ? [`${ts.person_name}: ${(ruhe / 60).toFixed(1).replace('.', ',')} h zwischen Ende ${minutesToHHMM(ts.wrap_time)} und Call ${minutesToHHMM(morgen.call_time)} am Folgetag`]
         : []
     }
     // Ohne Call am Folgetag: spät heißt, die Ruhezeit reicht in den Vormittag
     const nachMitternacht = ts.call_time != null && ts.wrap_time < ts.call_time
     const fruehesterCall = (ts.wrap_time + mindestRuhe) % 1440
     return nachMitternacht || ts.wrap_time >= 22 * 60
-      ? [`${ts.person_name}: Wrap ${minutesToHHMM(ts.wrap_time)}, frühester Call am Folgetag ${minutesToHHMM(fruehesterCall)}`]
+      ? [`${ts.person_name}: Ende ${minutesToHHMM(ts.wrap_time)}, frühester Call am Folgetag ${minutesToHHMM(fruehesterCall)}`]
       : []
   })
 
@@ -668,8 +668,8 @@ export function Component() {
       {/* Page hero */}
       <div className="mb-8 pb-7 border-b border-border/40 flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-[28px] sm:text-[34px]">Timesheets</h1>
-          <p className="text-sm text-muted-foreground/60 mt-1.5">Call- & Wrap-Zeiten, Überstunden und Mahlzeit-Penalties</p>
+          <h1 className="font-display text-[28px] sm:text-[34px]">Stundenzettel</h1>
+          <p className="text-sm text-muted-foreground/60 mt-1.5">Call und Ende, Überstunden und verspätete Mahlzeiten</p>
         </div>
         <div data-einfuehrung="aktionen" className="flex flex-wrap gap-2 shrink-0 justify-end">
           {/* Über useDownload mit Token: der frühere direkte Link lief ohne
@@ -754,12 +754,12 @@ export function Component() {
                         <tr className="bg-muted/30 border-b border-border/40">
                           <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Drehtag</th>
                           <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Call</th>
-                          <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Wrap</th>
+                          <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Ende</th>
                           <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Pause (Min.)</th>
                           <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Fahrt (Min.)</th>
                           <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Überstunden</th>
                           {siehtGagen && <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Zuschlag €</th>}
-                          <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Mahlzeit-Penalty</th>
+                          <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Mahlzeit verspätet</th>
                           <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Notizen</th>
                           <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Stand</th>
                           <th className="px-4 py-3 w-20" />
@@ -917,7 +917,7 @@ export function Component() {
                 <AlertTriangle className="h-4 w-4 text-red-500" />
               </div>
               <div className="text-sm pt-0.5">
-                <span className="font-semibold text-red-600 dark:text-red-400">Turnaround-Warnung (Minimum {mindestRuhe / 60} h):</span>
+                <span className="font-semibold text-red-600 dark:text-red-400">Ruhezeit unterschritten (mindestens {mindestRuhe / 60} h):</span>
                 <ul className="text-muted-foreground mt-1 space-y-0.5">
                   {ruheWarnungen.map(w => <li key={w}>{w}</li>)}
                 </ul>
@@ -929,7 +929,7 @@ export function Component() {
           {sheets.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground/40">
               <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">Keine Timesheets für diesen Drehtag</p>
+              <p className="text-sm">Keine Stundenzettel für diesen Drehtag</p>
               {darfSchreiben && (
                 <Button size="sm" className="mt-4 active:scale-[0.97]" onClick={() => setShowAdd(true)}>
                   <Plus className="mr-2 h-4 w-4" />
@@ -983,12 +983,12 @@ export function Component() {
                         <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Name</th>
                         <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Typ</th>
                         <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Call</th>
-                        <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Wrap</th>
+                        <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Ende</th>
                         <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Pause (Min.)</th>
                         <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Fahrt (Min.)</th>
                         <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Überstunden</th>
                         {siehtGagen && <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Zuschlag €</th>}
-                        <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Mahlzeit-Penalty</th>
+                        <th className="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Mahlzeit verspätet</th>
                         <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Notizen</th>
                         <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Stand</th>
                         <th className="px-4 py-3 w-20" />

@@ -617,7 +617,7 @@ export const creator: Record<string, Schritt[]> = {
       ziel: 'monat',
       titel: { de: 'Alles mit Datum', en: 'Everything with a date', fr: 'Tout ce qui a une date' },
       text: {
-        de: "Drehtermine und alle anderen Termine des Kanals, farbig nach Art. Ein Klick auf einen Tag zeigt daneben, was dort ansteht, und legt einen Termin an: Drehtag, Casting, Besichtigung, Probe, Meeting, Reise und mehr.",
+        de: "Drehtermine und alle anderen Termine des Kanals, farbig nach Art. Ein Klick auf einen Tag zeigt daneben, was dort ansteht, und legt einen Termin an: Drehtag, Casting, Besichtigung, Probe, Besprechung, Reise und mehr.",
         en: "Shoot dates and all other appointments of the channel, coloured by kind. Clicking a day shows next to it what is on and adds an appointment: shoot day, casting, recce, rehearsal, meeting, travel and more.",
         fr: "Dates de tournage et autres rendez-vous de la chaîne, colorés par type. Un clic sur un jour montre à côté ce qui est prévu et ajoute un rendez-vous : jour de tournage, casting, repérage, répétition, réunion, déplacement, etc.",
       },

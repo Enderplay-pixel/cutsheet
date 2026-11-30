@@ -9,7 +9,7 @@ export const terminTypT = {
   Locationscout: { de: 'Locationscout', en: 'Location scout', fr: 'Repérage' },
   Probe:         { de: 'Probe', en: 'Rehearsal', fr: 'Répétition' },
   Kostümprobe:   { de: 'Kostümprobe', en: 'Costume fitting', fr: 'Essayage costume' },
-  Meeting:       { de: 'Meeting', en: 'Meeting', fr: 'Réunion' },
+  Meeting:       { de: 'Besprechung', en: 'Meeting', fr: 'Réunion' },
   Sperrtag:      { de: 'Sperrtag', en: 'Blocked day', fr: 'Jour bloqué' },
   Reise:         { de: 'Reise', en: 'Travel', fr: 'Voyage' },
   Meilenstein:   { de: 'Meilenstein', en: 'Milestone', fr: 'Jalon' },

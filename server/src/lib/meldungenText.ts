@@ -286,7 +286,7 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Szene und Drehtag gehören zu verschiedenen Projekten.': { en: 'Scene and shoot day belong to different projects.', fr: 'La scène et le jour de tournage appartiennent à des projets différents.' },
   'Take nicht gefunden': { en: 'Take not found', fr: 'Prise introuvable' },
   'Text erforderlich': { en: 'Text required', fr: 'Texte requis' },
-  'Timesheet nicht gefunden': { en: 'Timesheet not found', fr: 'Feuille de temps introuvable' },
+  'Stundenzettel nicht gefunden': { en: 'Timesheet not found', fr: 'Feuille de temps introuvable' },
   'Titel erforderlich': { en: 'Title required', fr: 'Titre requis' },
   'Token abgelaufen': { en: 'Token expired', fr: 'Jeton expiré' },
   'Token ungültig oder abgelaufen': { en: 'Token invalid or expired', fr: 'Jeton invalide ou expiré' },

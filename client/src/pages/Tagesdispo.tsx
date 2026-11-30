@@ -1272,7 +1272,7 @@ export function Component() {
         {selectedDayId && (
           <Button variant="outline" size="sm" className="gap-1.5" title={tt(D.sidesTitel)}
             onClick={() => download(api.scriptSides.pdf(selectedDayId), 'script-sides.pdf')}>
-            <FileText className="w-3.5 h-3.5" />Script Sides
+            <FileText className="w-3.5 h-3.5" />{tt(D.drehbuchseiten)}
           </Button>
         )}
 

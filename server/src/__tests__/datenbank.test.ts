@@ -5436,7 +5436,7 @@ describe('Konfliktradar erweitern (AP D7)', () => {
     await aufDispo(d1, 'crew', ida, 480)
     await aufDispo(d2, 'crew', ida, 360)
     const alle = await radar(p)
-    const ruhe = alle.find((k) => k.category === 'Turnaround')
+    const ruhe = alle.find((k) => k.category === 'Ruhezeit')
     expect(`${ruhe.message} ${ruhe.detail}`).toMatch(/§ 5 ArbZG/)
     expect(ruhe.link).toBe(`tagesdispo/${t2}`)
     const az = alle.find((k) => k.category === 'Arbeitszeit' && /§ 3 ArbZG/.test(k.message))

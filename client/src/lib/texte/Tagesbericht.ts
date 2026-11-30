@@ -13,7 +13,7 @@ export const tagesberichtT = {
   drehtagUnter:      { de: 'Drehtag {n} · {datum}', en: 'Shoot day {n} · {datum}', fr: 'Jour de tournage {n} · {datum}' },
   zeiten:            { de: 'Zeiten', en: 'Times', fr: 'Horaires' },
   callTime:          { de: 'Call Time', en: 'Call time', fr: 'Heure de convocation' },
-  firstShot:         { de: 'First Shot', en: 'First shot', fr: 'Premier plan' },
+  firstShot:         { de: 'Erste Klappe', en: 'First shot', fr: 'Premier plan' },
   mittagspause:      { de: 'Mittagspause', en: 'Lunch break', fr: 'Pause déjeuner' },
   mittagVon:         { de: 'Mittagspause von', en: 'Lunch break from', fr: 'Pause déjeuner de' },
   mittagBis:         { de: 'Mittagspause bis', en: 'Lunch break until', fr: 'Pause déjeuner à' },

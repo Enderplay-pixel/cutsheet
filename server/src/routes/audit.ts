@@ -63,7 +63,7 @@ const ENTITAET: Record<string, string> = {
   equipment: 'Equipment', 'equipment-lists': 'Equipment-Liste', 'equipment-items': 'Equipment-Position', items: 'Position',
   vehicles: 'Fahrzeug', extras: 'Komparse', tasks: 'Aufgabe', comments: 'Kommentar', 'sticky-notes': 'Notiz',
   vfx: 'VFX-Shot', 'vfx-shots': 'VFX-Shot', 'music-cues': 'Musik-Cue', insurances: 'Versicherung',
-  continuity: 'Continuity', 'post-phases': 'Postphase', postplan: 'Postphase', timesheets: 'Timesheet',
+  continuity: 'Continuity', 'post-phases': 'Postphase', postplan: 'Postphase', timesheets: 'Stundenzettel',
   'camera-reports': 'Kamerabericht', takes: 'Take', floorplans: 'Set-Plan', 'floorplan-items': 'Set-Plan-Element',
   moodboard: 'Moodboard', events: 'Termin', 'blackout-dates': 'Sperrtag', invites: 'Einladung', members: 'Mitglied',
   settings: 'Einstellungen', blocks: 'Drehbuchblock', screenplay: 'Drehbuch', drehplan: 'Drehplan',

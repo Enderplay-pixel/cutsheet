@@ -213,7 +213,7 @@ export const uebersicht: Record<string, Schritt[]> = {
       ziel: 'grundeinstellungen',
       titel: { de: 'Grundeinstellungen für den Dreh', en: 'Basic settings for the shoot', fr: 'Réglages de base du tournage' },
       text: {
-        de: 'Standard-Calltime und Drehschluss übernimmt jede neue Tagesdispo und jeder neue Tagesbericht; mit dem Drehschluss rechnet auch der Jugendschutz, wenn die Dispo keine eigene Zeit hat. Die Mindestruhezeit prüfen Konfliktradar und Timesheets. Währung und Akzentfarbe gelten in den PDFs. Ändern dürfen das nur Admins des Projekts.',
+        de: 'Standard-Calltime und Drehschluss übernimmt jede neue Tagesdispo und jeder neue Tagesbericht; mit dem Drehschluss rechnet auch der Jugendschutz, wenn die Dispo keine eigene Zeit hat. Die Mindestruhezeit prüfen Konfliktradar und Stundenzettel. Währung und Akzentfarbe gelten in den PDFs. Ändern dürfen das nur Admins des Projekts.',
         en: 'Every new call sheet and daily report takes over the default call and wrap time; youth protection also uses the wrap time when the call sheet has no time of its own. The conflict radar and timesheets check the minimum rest period. Currency and accent colour apply in the PDFs. Only project admins can change these.',
         fr: "Chaque nouvelle feuille de service et chaque nouveau rapport reprennent l'heure d'appel et de fin par défaut ; la protection des mineurs utilise aussi l'heure de fin si la feuille n'a pas d'heure propre. Le radar des conflits et les feuilles de temps vérifient le repos minimal. Devise et couleur d'accent valent pour les PDF. Seuls les admins du projet peuvent les modifier.",
       },

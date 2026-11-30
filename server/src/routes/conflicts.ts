@@ -284,7 +284,7 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
   })
 
   // 10. Turnaround violations - cast called back before minimum rest
-  await pruefung('Turnaround', conflicts, async () => {
+  await pruefung('Ruhezeit', conflicts, async () => {
     const einstellung = await arbeitszeitEinstellung(db, pid)
     const turnaroundMins = einstellung.ruhezeit
 
@@ -361,10 +361,10 @@ router.get('/projects/:projectId/conflicts', async (req, res) => {
       const kuerzeste = verletzungen.reduce((a, v) => (v.stunden < a.stunden ? v : a))
       const liste = verletzungen.slice(0, 3).map(v => `${datumText(v.von)} → ${datumText(v.bis)}: ${v.stunden}h`).join('; ')
       conflicts.push({
-        severity: 'warning', category: 'Turnaround',
+        severity: 'warning', category: 'Ruhezeit',
         message: verletzungen.length === 1
-          ? `Turnaround-Verletzung: ${namen.get(key) || 'Unbekannt'}`
-          : `Turnaround-Verletzung: ${namen.get(key) || 'Unbekannt'} (${verletzungen.length}×)`,
+          ? `Ruhezeit unterschritten: ${namen.get(key) || 'Unbekannt'}`
+          : `Ruhezeit unterschritten: ${namen.get(key) || 'Unbekannt'} (${verletzungen.length}×)`,
         detail: `${liste}${verletzungen.length > 3 ? ` und ${verletzungen.length - 3} weitere` : ''}. Kürzeste Ruhezeit ${kuerzeste.stunden}h (Minimum: ${turnaroundMins / 60}h, ${kuerzeste.quelle})`,
         link: `tagesdispo/${kuerzeste.tag}`
       })

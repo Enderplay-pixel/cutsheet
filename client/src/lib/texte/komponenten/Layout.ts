@@ -41,7 +41,7 @@ export const topBarExtraTitelT: Record<string, Text> = {
   sperrtage:            { de: 'Sperrtage', en: 'Blocked days', fr: 'Jours bloqués' },
   checkin:              { de: 'Check-in Board', en: 'Check-in board', fr: 'Tableau de présence' },
   catering:             { de: 'Catering', en: 'Catering', fr: 'Restauration' },
-  timesheets:           { de: 'Timesheets', en: 'Timesheets', fr: "Feuilles d'heures" },
+  timesheets:           { de: 'Stundenzettel', en: 'Timesheets', fr: "Feuilles d'heures" },
   continuity:           { de: 'Continuity', en: 'Continuity', fr: 'Continuité' },
   kameraberichte:       { de: 'Kameraberichte', en: 'Camera reports', fr: 'Rapports caméra' },
   vfx:                  { de: 'VFX-Tracking', en: 'VFX tracking', fr: 'Suivi VFX' },

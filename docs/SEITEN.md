@@ -153,7 +153,7 @@ Firma, ausdrücklich **nicht** auf Inhalte fremder Projekte.
 | **Tagesbericht** | `/projects/:id/tagesbericht` | Was wirklich gedreht wurde: Szenen, Seiten, Zeiten, Pausen, Vorkommnisse, gedrehte Filmzeit gegen den Vorstopp, aufgelaufen mit Rest des Films. Als PDF. | Abends nach Drehschluss. |
 | **Kameraberichte** | `/projects/:id/kameraberichte` | Takes je Einstellung mit Bewertung, Karten und Speicherplatz. | Am Set durch die Kamera-Assistenz. |
 | **Continuity** | `/projects/:id/continuity` | Anschlüsse: Kostüm, Maske, Requisite je Szene, mit Foto und Erzähltag der Szene. | Am Set durch die Script/Continuity. |
-| **Timesheets** | `/projects/:id/timesheets` | Arbeitszeiten je Drehtag oder je Person mit Pause, Fahrzeit, Überstunden und Befunden nach der Arbeitszeit-Regel (mit Fundstelle); Freigabe in Stufen (erfasst, geprüft, freigegeben, abgerechnet) mit Sammelfreigabe; Zuschlag in Euro und Lohnexport (nur freigegebene Zettel, mit den Befunden je Person) nur für die Produktion. | Täglich erfassen, am Monatsende exportieren. |
+| **Stundenzettel** | `/projects/:id/timesheets` | Arbeitszeiten je Drehtag oder je Person mit Pause, Fahrzeit, Überstunden und Befunden nach der Arbeitszeit-Regel (mit Fundstelle); Freigabe in Stufen (erfasst, geprüft, freigegeben, abgerechnet) mit Sammelfreigabe; Zuschlag in Euro und Lohnexport (nur freigegebene Zettel, mit den Befunden je Person) nur für die Produktion. | Täglich erfassen, am Monatsende exportieren. |
 
 ---
 

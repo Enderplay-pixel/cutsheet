@@ -8,7 +8,7 @@ export const shotlistT = {
   brennweiteAria:  { de: 'Brennweite in Millimetern', en: 'Focal length in millimetres', fr: 'Focale en millimètres' },
   sek:             { de: 'Sek', en: 'Sec', fr: 's' },
   dauerAria:       { de: 'Dauer in Sekunden', en: 'Duration in seconds', fr: 'Durée en secondes' },
-  besterTakeTitel: { de: 'Bester Take (Circle Take)', en: 'Best take (circle take)', fr: 'Meilleure prise (prise cerclée)' },
+  besterTakeTitel: { de: 'Bester Take (Kopierer)', en: 'Best take (circle take)', fr: 'Meilleure prise (prise cerclée)' },
   take:            { de: 'Take', en: 'Take', fr: 'Prise' },
   besterTake:      { de: 'Bester Take', en: 'Best take', fr: 'Meilleure prise' },
   alsOffen:        { de: 'Als offen markieren', en: 'Mark as open', fr: 'Marquer comme à faire' },

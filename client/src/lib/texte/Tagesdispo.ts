@@ -6,6 +6,7 @@ type Text = Record<Lang, string>
 export const tagesdispoT = {
   statusBestaetigt: { de: 'Bestätigt', en: 'Confirmed', fr: 'Confirmé' },
   statusGesehen:    { de: 'Gesehen', en: 'Seen', fr: 'Vu' },
+  drehbuchseiten:   { de: 'Drehbuchseiten', en: 'Script sides', fr: 'Extraits du scénario' },
   statusVersendet:  { de: 'Versendet', en: 'Sent', fr: 'Envoyé' },
   eingeplantEine:   { de: 'Dispo für 1 Person eingeplant', en: 'Call sheet scheduled for 1 person', fr: 'Feuille de service programmée pour 1 personne' },
   eingeplantMehr:   { de: 'Dispo für {n} Personen eingeplant', en: 'Call sheet scheduled for {n} people', fr: 'Feuille de service programmée pour {n} personnes' },

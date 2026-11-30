@@ -237,7 +237,7 @@ router.post('/projects/:pid/timesheets/stand', async (req: Request, res: Respons
       freigabe ? [status, (req as any).user?.id ?? null, zuSetzen] : [status, zuSetzen])
     // Im Protokoll lesbar: "5 Stundenzettel freigegeben (DT 1, Kamera)"
     const wo = [drehtagNummer !== null ? `DT ${drehtagNummer}` : '', abteilung].filter(Boolean).join(', ')
-    logAudit(projectId, (req as any).user, `${zuSetzen.length} Stundenzettel ${STAND_NAME[status]}${wo ? ` (${wo})` : ''}`, 'Timesheet', undefined,
+    logAudit(projectId, (req as any).user, `${zuSetzen.length} Stundenzettel ${STAND_NAME[status]}${wo ? ` (${wo})` : ''}`, 'Stundenzettel', undefined,
       undefined, { Stand: STAND_NAME[status], Anzahl: zuSetzen.length, ...(tag !== null ? { Drehtag: drehtagNummer ?? tag } : {}), ...(abteilung ? { Abteilung: abteilung } : {}) })
   }
   return res.json({ data: { geaendert: zuSetzen.length, schon, ohne_recht: ohneRecht, status }, error: null })
@@ -246,7 +246,7 @@ router.post('/projects/:pid/timesheets/stand', async (req: Request, res: Respons
 // POST /api/timesheets/:id/stand - ein Zettel (AP E8), auch zurück
 router.post('/timesheets/:id/stand', async (req: Request, res: Response) => {
   const z = await db.get('SELECT * FROM timesheets WHERE id = ?', [req.params.id]) as any
-  if (!z) return res.status(404).json({ data: null, error: 'Timesheet nicht gefunden' })
+  if (!z) return res.status(404).json({ data: null, error: 'Stundenzettel nicht gefunden' })
   const { status } = req.body ?? {}
   if (!istStand(status)) return res.status(400).json({ data: null, error: 'Unbekannter Stand' })
   const projectId = Number(z.project_id)
@@ -268,7 +268,7 @@ router.post('/timesheets/:id/stand', async (req: Request, res: Response) => {
       // Zurück vor die Freigabe: Die alte Freigabe gilt nicht mehr
       await db.run('UPDATE timesheets SET status = ?, approved_by = NULL, approved_at = NULL WHERE id = ?', [status, z.id])
     }
-    logAudit(projectId, (req as any).user, 'Stand geändert', 'Timesheet', Number(z.id),
+    logAudit(projectId, (req as any).user, 'Stand geändert', 'Stundenzettel', Number(z.id),
       { Stand: STAND_NAME[istStand(z.status) ? z.status : 'erfasst'] }, { Stand: STAND_NAME[status] })
   }
   const row = await db.get('SELECT * FROM timesheets WHERE id = ?', [z.id]) as any
@@ -330,7 +330,7 @@ router.put('/timesheets/:id', async (req: Request, res: Response) => {
   if (!user) return res.status(401).json({ data: null, error: 'Nicht authentifiziert' })
 
   const existing = await db.get('SELECT * FROM timesheets WHERE id = ?', [req.params.id]) as any
-  if (!existing) return res.status(404).json({ data: null, error: 'Timesheet nicht gefunden' })
+  if (!existing) return res.status(404).json({ data: null, error: 'Stundenzettel nicht gefunden' })
   const rolle = await rolleIn(req, Number(existing.project_id))
   if (!darfAendern(rolle, existing.status)) {
     return res.status(403).json({ data: null, error: 'Freigegebene Stundenzettel ändert nur die Produktion' })
@@ -359,7 +359,7 @@ router.put('/timesheets/:id', async (req: Request, res: Response) => {
   // (AP E8). Davor schreibt das allgemeine Protokoll mit.
   if (gesperrt(existing.status)) {
     const d = unterschiede(protokollFelder(existing), protokollFelder(row))
-    if (d) logAudit(Number(row.project_id), (req as any).user, 'nach Freigabe geändert', 'Timesheet', Number(row.id), d.alt, d.neu)
+    if (d) logAudit(Number(row.project_id), (req as any).user, 'nach Freigabe geändert', 'Stundenzettel', Number(row.id), d.alt, d.neu)
   }
   const [mit] = await mitAuswertung(Number(row.project_id), [await enrichWithPersonName(row)], req)
   return res.json({ data: mit, error: null })
@@ -371,14 +371,14 @@ router.delete('/timesheets/:id', async (req: Request, res: Response) => {
   if (!user) return res.status(401).json({ data: null, error: 'Nicht authentifiziert' })
 
   const existing = await db.get('SELECT * FROM timesheets WHERE id = ?', [req.params.id]) as any
-  if (!existing) return res.status(404).json({ data: null, error: 'Timesheet nicht gefunden' })
+  if (!existing) return res.status(404).json({ data: null, error: 'Stundenzettel nicht gefunden' })
   if (!darfAendern(await rolleIn(req, Number(existing.project_id)), existing.status)) {
     return res.status(403).json({ data: null, error: 'Freigegebene Stundenzettel ändert nur die Produktion' })
   }
 
   await db.run('DELETE FROM timesheets WHERE id = ?', [req.params.id])
   if (gesperrt(existing.status)) {
-    logAudit(Number(existing.project_id), (req as any).user, 'nach Freigabe gelöscht', 'Timesheet', Number(existing.id), protokollFelder(existing))
+    logAudit(Number(existing.project_id), (req as any).user, 'nach Freigabe gelöscht', 'Stundenzettel', Number(existing.id), protokollFelder(existing))
   }
   return res.json({ data: { id: parseInt(req.params.id) }, error: null })
 })

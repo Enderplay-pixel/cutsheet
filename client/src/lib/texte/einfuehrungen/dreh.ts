@@ -7,7 +7,7 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'tage',
       titel: { de: 'Ein Drehtag nach dem anderen', en: 'One shoot day after another', fr: "Un jour de tournage après l'autre" },
       text: {
-        de: "Mit den Pfeilen oder der Auswahl blätterst du durch die Drehtage. Das PDF ist die Dispo für alle; die Script Sides enthalten nur die Drehbuchseiten der Szenen dieses Tages - für Schauspieler und Script.",
+        de: "Mit den Pfeilen oder der Auswahl blätterst du durch die Drehtage. Das PDF ist die Dispo für alle; die Drehbuchseiten enthalten nur die Drehbuchseiten der Szenen dieses Tages - für Schauspieler und Script.",
         en: "Use the arrows or the selector to page through the shoot days. The PDF is the call sheet for everyone; the script sides contain only the script pages of that day’s scenes - for actors and script supervision.",
         fr: "Les flèches ou la sélection font défiler les jours. Le PDF est la feuille de service pour tous ; les script sides ne contiennent que les pages des scènes du jour - pour les acteurs et la scripte.",
       },
@@ -317,7 +317,7 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'tag',
       titel: { de: 'Drehtag wählen', en: 'Choose the shoot day', fr: 'Choisir le jour' },
       text: {
-        de: "Alles auf dieser Seite gilt für den gewählten Tag. Darüber stehen Berichte, Takes und Circle Takes des Tages.",
+        de: "Alles auf dieser Seite gilt für den gewählten Tag. Darüber stehen Berichte, Takes und Kopierer des Tages.",
         en: "Everything on this page applies to the chosen day. Above you see the day’s reports, takes and circle takes.",
         fr: "Tout sur cette page vaut pour le jour choisi. Au-dessus figurent les rapports, prises et prises retenues du jour.",
       },
@@ -335,7 +335,7 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'kamera|tag',
       titel: { de: 'Takes mitschreiben', en: 'Log the takes', fr: 'Noter les prises' },
       text: {
-        de: "Im Bericht je Take Szene, Timecode ein und aus, Notiz und ob es der Circle Take ist; die Takenummer zählt je Szene mit. Das Szenenfeld schlägt die Szenen dieses Drehtags aus dem Drehplan vor. Am Ende geht alles als CSV an den Schnitt.",
+        de: "Im Bericht je Take Szene, Timecode ein und aus, Notiz und ob er der Kopierer ist; die Takenummer zählt je Szene mit. Das Szenenfeld schlägt die Szenen dieses Drehtags aus dem Drehplan vor. Am Ende geht alles als CSV an den Schnitt.",
         en: "In the report, for each take the scene, timecode in and out, a note and whether it is the circle take; the take number counts up per scene. The scene field suggests this shoot day’s scenes from the schedule. At the end everything goes to editing as CSV.",
         fr: "Dans le rapport, pour chaque prise : scène, timecode d'entrée et de sortie, note et si c'est la prise retenue ; le numéro de prise s'incrémente par scène. Le champ de scène propose les scènes du jour depuis le plan. À la fin, tout part au montage en CSV.",
       },
@@ -429,7 +429,7 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'titel',
       titel: { de: 'Arbeitszeiten', en: 'Working hours', fr: 'Heures de travail' },
       text: {
-        de: "Call und Wrap je Person und Drehtag, mit Überstunden und Mahlzeiten - täglich erfassen, am Monatsende abrechnen.",
+        de: "Call und Ende je Person und Drehtag, mit Überstunden und Mahlzeiten - täglich erfassen, am Monatsende abrechnen.",
         en: "Call and wrap per person and shoot day, with overtime and meals - record daily, settle at the end of the month.",
         fr: "Convocation et fin par personne et par jour, avec heures supplémentaires et repas - saisir chaque jour, régler en fin de mois.",
       },
@@ -438,7 +438,7 @@ export const dreh: Record<string, Schritt[]> = {
       ziel: 'tag',
       titel: { de: 'Drehtag wählen', en: 'Choose the shoot day', fr: 'Choisir le jour' },
       text: {
-        de: "Für den gewählten Tag trägst du Personen mit Call, Wrap, Pause und Fahrzeit ein; die Überstunden rechnen sich selbst. Oben wechselst du zur Ansicht je Person mit allen Tagen und ihren Summen.",
+        de: "Für den gewählten Tag trägst du Personen mit Call, Ende, Pause und Fahrzeit ein; die Überstunden rechnen sich selbst. Oben wechselst du zur Ansicht je Person mit allen Tagen und ihren Summen.",
         en: "For the chosen day you add people with call, wrap, break and travel time; overtime calculates itself. Above you can switch to the view per person with all days and their totals.",
         fr: "Pour le jour choisi, tu ajoutes les personnes avec convocation, fin, pause et trajet ; les heures supplémentaires se calculent seules. En haut, tu passes à la vue par personne avec tous les jours et leurs totaux.",
       },
