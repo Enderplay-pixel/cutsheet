@@ -6,6 +6,43 @@ import { importiereInhalt, istGeheimnis } from '../lib/wiederherstellung'
 
 const router = Router()
 
+/**
+ * Tabellen ohne `project_id`: Kind, Spalte, Eltern - Eltern vor Kindern.
+ *
+ * Gemessen am 30.11.2026 fehlten acht in der Datei, als hier jede ihre eigene
+ * Abfrage hatte: Motivvertrag, Kameraberichte und Takes, Rollen und Vorschläge
+ * einer Besetzungsanfrage, Zimmer, Reisetage, Anmerkungen einer Abnahme. Ein
+ * Test hält die Liste gegen die Fremdschlüssel der Datenbank (datenbank.test.ts).
+ * Die Kinder der Rechnungen fehlen mit Absicht: Rechnungen gehören der Firma
+ * (lib/wiederherstellung.ts).
+ */
+const KINDER: Array<[kind: string, spalte: string, eltern: string]> = [
+  ['scene_characters', 'scene_id', 'scenes'],
+  ['scene_inventory', 'scene_id', 'scenes'],
+  ['shoot_day_scenes', 'shoot_day_id', 'shoot_days'],
+  ['call_sheets', 'shoot_day_id', 'shoot_days'],
+  ['call_sheet_entries', 'call_sheet_id', 'call_sheets'],
+  ['call_sheet_rides', 'call_sheet_id', 'call_sheets'],
+  ['call_sheet_ride_people', 'ride_id', 'call_sheet_rides'],
+  ['daily_reports', 'shoot_day_id', 'shoot_days'],
+  ['daily_report_cast', 'daily_report_id', 'daily_reports'],
+  ['camera_reports', 'shoot_day_id', 'shoot_days'],
+  ['camera_takes', 'camera_report_id', 'camera_reports'],
+  ['storyboard_frames', 'shot_id', 'shots'],
+  ['location_sets', 'location_id', 'locations'],
+  ['location_releases', 'location_id', 'locations'],
+  ['budget_lines', 'budget_version_id', 'budget_versions'],
+  ['budget_line_regions', 'budget_line_id', 'budget_lines'],
+  ['financing_entries', 'financing_version_id', 'financing_plan_versions'],
+  ['financing_installments', 'entry_id', 'financing_entries'],
+  ['equipment_items', 'equipment_list_id', 'equipment_lists'],
+  ['casting_request_roles', 'request_id', 'casting_requests'],
+  ['casting_proposals', 'request_id', 'casting_requests'],
+  ['accommodation_rooms', 'accommodation_id', 'accommodations'],
+  ['trip_days', 'trip_id', 'trips'],
+  ['review_notes', 'review_id', 'reviews'],
+]
+
 // GET /api/projects/:projectId/backup - export full project as JSON
 router.get('/projects/:projectId/backup', requireAuth, requireMember, async (req: Request, res: Response) => {
   const projectId = Number(req.params.projectId)
@@ -15,52 +52,13 @@ router.get('/projects/:projectId/backup', requireAuth, requireMember, async (req
 
   const backup: Record<string, unknown[]> = {}
 
-  const tables: Array<{ table: string; column: string }> = [
-    { table: 'project_settings', column: 'project_id' },
-    { table: 'locations', column: 'project_id' },
-    { table: 'characters', column: 'project_id' },
-    { table: 'cast', column: 'project_id' },
-    { table: 'crew', column: 'project_id' },
-    { table: 'scenes', column: 'project_id' },
-    { table: 'shoot_days', column: 'project_id' },
-    { table: 'call_sheets', column: null as unknown as string },
-    { table: 'call_sheet_entries', column: null as unknown as string },
-    { table: 'call_sheet_rides', column: null as unknown as string },
-    { table: 'call_sheet_ride_people', column: null as unknown as string },
-    { table: 'daily_reports', column: null as unknown as string },
-    { table: 'daily_report_cast', column: null as unknown as string },
-    { table: 'shots', column: 'project_id' },
-    { table: 'storyboard_frames', column: null as unknown as string },
-    { table: 'budget_versions', column: 'project_id' },
-    { table: 'budget_lines', column: null as unknown as string },
-    { table: 'budget_line_regions', column: null as unknown as string },
-    { table: 'location_sets', column: null as unknown as string },
-    { table: 'financing_plan_versions', column: 'project_id' },
-    { table: 'financing_entries', column: null as unknown as string },
-    { table: 'financing_installments', column: null as unknown as string },
-    { table: 'equipment_lists', column: 'project_id' },
-    { table: 'equipment_items', column: null as unknown as string },
-    { table: 'comments', column: 'project_id' },
-    { table: 'project_events', column: 'project_id' },
-    { table: 'drehplan_versions', column: 'project_id' },
-    { table: 'email_log', column: 'project_id' },
-    { table: 'scene_characters', column: null as unknown as string },
-    { table: 'scene_inventory', column: null as unknown as string },
-    { table: 'shoot_day_scenes', column: null as unknown as string },
-    { table: 'vehicles', column: 'project_id' },
-    { table: 'extras', column: 'project_id' },
-    { table: 'camera_presets', column: 'project_id' },
-    { table: 'sticky_notes', column: 'project_id' },
-    { table: 'budget_alerts', column: 'project_id' },
-  ]
-
   // Project itself
   backup['projects'] = [project]
 
   // Direkte Projekttabellen - aus dem SCHEMA abgeleitet, nicht aus einer
   // gepflegten Liste.
   //
-  // Die Liste oben war handgepflegt und ist abgedriftet: gemessen am
+  // Vorher stand hier eine handgepflegte Liste, und sie war abgedriftet: gemessen am
   // 23.09.2026 fehlten 29 von 48 Tabellen, darunter screenplay_blocks (der
   // gesamte Drehbuchtext), expenses, timesheets, insurances, music_cues,
   // vfx_shots, floorplans und die komplette Creator-Seite. Eine Sicherung,
@@ -92,88 +90,11 @@ router.get('/projects/:projectId/backup', requireAuth, requireMember, async (req
       `SELECT * FROM ${table_name} WHERE project_id = ?`, [projectId]) as Record<string, unknown>[]
   }
 
-  // Die Liste oben deckt nur noch Kindtabellen OHNE project_id ab.
-  for (const { table, column } of tables) {
-    if (column && !backup[table] && !OHNE_MAILS.has(table)) {
-      backup[table] = await db.all(`SELECT * FROM ${table} WHERE ${column} = ?`, [projectId])
-    }
+  // Kindtabellen ohne project_id hängen an ihren Eltern. Reihenfolge: Eltern vor Kindern.
+  for (const [kind, spalte, eltern] of KINDER) {
+    const ids = ((backup[eltern] ?? []) as Array<{ id: number }>).map((r) => r.id)
+    backup[kind] = ids.length > 0 ? await db.all(`SELECT * FROM ${kind} WHERE ${spalte} = ANY(?::int[])`, [ids]) as Record<string, unknown>[] : []
   }
-
-  // Derived tables - fetch based on parent IDs collected above
-  const shootDayIds = (backup['shoot_days'] as Array<{ id: number }>).map(r => r.id)
-  const sceneIds = (backup['scenes'] as Array<{ id: number }>).map(r => r.id)
-  const shotIds = (backup['shots'] as Array<{ id: number }>).map(r => r.id)
-  const budgetVersionIds = (backup['budget_versions'] as Array<{ id: number }>).map(r => r.id)
-  const finVersionIds = (backup['financing_plan_versions'] as Array<{ id: number }>).map(r => r.id)
-  const equipListIds = (backup['equipment_lists'] as Array<{ id: number }>).map(r => r.id)
-
-  const inList = (ids: number[]) => ids.length > 0 ? `(${ids.join(',')})` : '(NULL)'
-
-  backup['scene_characters'] = sceneIds.length
-    ? await db.all(`SELECT * FROM scene_characters WHERE scene_id IN ${inList(sceneIds)}`)
-    : []
-  backup['scene_inventory'] = sceneIds.length
-    ? await db.all(`SELECT * FROM scene_inventory WHERE scene_id IN ${inList(sceneIds)}`)
-    : []
-  backup['shoot_day_scenes'] = shootDayIds.length
-    ? await db.all(`SELECT * FROM shoot_day_scenes WHERE shoot_day_id IN ${inList(shootDayIds)}`)
-    : []
-
-  const callSheetRows = shootDayIds.length
-    ? await db.all(`SELECT * FROM call_sheets WHERE shoot_day_id IN ${inList(shootDayIds)}`) as Array<{ id: number }>
-    : []
-  backup['call_sheets'] = callSheetRows
-  const callSheetIds = callSheetRows.map(r => r.id)
-  backup['call_sheet_entries'] = callSheetIds.length
-    ? await db.all(`SELECT * FROM call_sheet_entries WHERE call_sheet_id IN ${inList(callSheetIds)}`)
-    : []
-  // Fahrdispo (AP E7)
-  const fahrtRows = callSheetIds.length
-    ? await db.all(`SELECT * FROM call_sheet_rides WHERE call_sheet_id IN ${inList(callSheetIds)}`) as Array<{ id: number }>
-    : []
-  backup['call_sheet_rides'] = fahrtRows
-  backup['call_sheet_ride_people'] = fahrtRows.length
-    ? await db.all(`SELECT * FROM call_sheet_ride_people WHERE ride_id IN ${inList(fahrtRows.map(r => r.id))}`)
-    : []
-
-  const dailyReportRows = shootDayIds.length
-    ? await db.all(`SELECT * FROM daily_reports WHERE shoot_day_id IN ${inList(shootDayIds)}`) as Array<{ id: number }>
-    : []
-  backup['daily_reports'] = dailyReportRows
-  const dailyReportIds = dailyReportRows.map(r => r.id)
-  backup['daily_report_cast'] = dailyReportIds.length
-    ? await db.all(`SELECT * FROM daily_report_cast WHERE daily_report_id IN ${inList(dailyReportIds)}`)
-    : []
-
-  backup['storyboard_frames'] = shotIds.length
-    ? await db.all(`SELECT * FROM storyboard_frames WHERE shot_id IN ${inList(shotIds)}`)
-    : []
-
-  backup['budget_lines'] = budgetVersionIds.length
-    ? await db.all(`SELECT * FROM budget_lines WHERE budget_version_id IN ${inList(budgetVersionIds)}`)
-    : []
-  // Sets der Motive (AP C3)
-  const motivIds = ((backup['locations'] ?? []) as Array<{ id: number }>).map(r => r.id)
-  backup['location_sets'] = motivIds.length
-    ? await db.all(`SELECT * FROM location_sets WHERE location_id IN ${inList(motivIds)}`)
-    : []
-  // Anteile der Zeilen an den Regionen (AP E3)
-  const budgetLineIds = (backup['budget_lines'] as Array<{ id: number }>).map(r => r.id)
-  backup['budget_line_regions'] = budgetLineIds.length
-    ? await db.all(`SELECT * FROM budget_line_regions WHERE budget_line_id IN ${inList(budgetLineIds)}`)
-    : []
-  backup['financing_entries'] = finVersionIds.length
-    ? await db.all(`SELECT * FROM financing_entries WHERE financing_version_id IN ${inList(finVersionIds)}`)
-    : []
-  // Raten je Geldgeber (AP B2). Gemessen am 29.11.2026: Die Geldgeber kamen
-  // aus der Sicherung zurück, ihre Raten standen gar nicht in der Datei.
-  const geldgeberIds = (backup['financing_entries'] as Array<{ id: number }>).map(r => r.id)
-  backup['financing_installments'] = geldgeberIds.length
-    ? await db.all(`SELECT * FROM financing_installments WHERE entry_id IN ${inList(geldgeberIds)}`)
-    : []
-  backup['equipment_items'] = equipListIds.length
-    ? await db.all(`SELECT * FROM equipment_items WHERE equipment_list_id IN ${inList(equipListIds)}`)
-    : []
 
   // Geheimnisse gehoeren nicht in eine Datei, die heruntergeladen und
   // weitergereicht wird - aus keiner Tabelle. Dieselbe Regel wie beim

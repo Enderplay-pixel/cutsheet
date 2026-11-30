@@ -73,8 +73,8 @@ Aus Florians `CLAUDE.md` und der Erfahrung dieser Sitzung:
 > weiter.
 >
 > **Stand 30.11.2026:** Alle 34 Arbeitspakete sind gebaut, die sechs Punkte
-> des Abgleichs dazu, Funde 291 bis 360. Der Abnahmetest (`… - Abnahme.md`) ist
-> lokal durch: 211 von 213 Zeilen, zwei hängen an Florian. 1573 Tests grün.
+> des Abgleichs dazu, Funde 291 bis 361. Der Abnahmetest (`… - Abnahme.md`) ist
+> lokal durch: 211 von 213 Zeilen, zwei hängen an Florian. 1575 Tests grün.
 > Es wartet, was an Florian hängt: Aufgaben mit Benachrichtigung (F8),
 > Checkliste und Green Consultant der ökologischen Standards (F10), Impressum
 > und Datenschutzerklärung (F1), Mailserver (F2). Auf der Live-Seite läuft der
@@ -660,6 +660,7 @@ sind ein Render-Dienst aus demselben Bau.
 | 358 | zehn Seiten, `server/src/routes/fahrdispo.ts` | **Zweideutig** (Abnahme C2) | Komparsen, Catering, Check-in, Kameraberichte, Tagesbericht, Stundenzettel, Terminkalender, Massenaktion und die Übersicht der Dispos nannten Tage der 2. Unit ohne Kürzel: am 04.03. standen "DT 4" und "DT 1" nebeneinander. Sie tragen jetzt "2U" wie Drehplan und Board | ja: sieben Listen vorher ohne, nachher mit "2U" | behoben |
 | 359 | `Budget.tsx`, `Timesheets.tsx`, `Vertraege.tsx`, `Kostenstand.tsx`, `Tagesdispo.tsx`, `lib/utils.ts` | **Falsch geschriebene Zahlen** (Abnahme, Teil 4) | Anteile der Finanzierung "4.3%", Stundenzettel "12.0h", Jugendschutz "12.8 Stunden" neben "12,8"; Kostenart 11 trug im Kostenstand nur in der Kalkulation ein Minus, in "noch zu erwarten" und Endstand nicht; über 40 Komparsen der Dispo stand "1 Person" | ja: "4,3 %", "52,0 Std.", "12,8 Stunden", Minus in drei Spalten, "40 Personen" | behoben |
 | 360 | Texte in `client/src/lib`, `Timesheets.tsx`, `Tagesdispo.tsx`, `server/src/routes/{conflicts,audit,timesheets}.ts` | **Englische Reste** (Abnahme, Teil 4 Sprache) | Timesheets, Wrap, Mahlzeit-Penalty, Turnaround, First Shot, Circle Takes, Script Sides, Meeting, "Sperrtage Cast", Download und Login in der deutschen Oberfläche, dazu "Turnaround-Verletzung" im Konfliktradar. Jetzt Stundenzettel, Ende, Mahlzeit verspätet, Ruhezeit, Erste Klappe, Kopierer, Drehbuchseiten, Besprechung, Sperrtage. Fachwörter des Sets bleiben. Der Suchlauf (Gedankenstriche, Umlaute, englische Reste) läuft als Test | ja: acht Seiten und die Leiste, vorher 21 Treffer in den Texten, nachher 0 | behoben |
+| 361 | `server/src/routes/backup.ts` (`KINDER`), `lib/wiederherstellung.ts` (`FREMDSCHLUESSEL`) | **Datenverlust, Sicherung** | Acht Kindtabellen standen nicht in der Projektsicherung: Motivverträge, Kameraberichte und ihre Takes, Rollen und Vorschläge einer Besetzungsanfrage, Zimmer, Reisetage, Anmerkungen einer Abnahme. Zurückgespielt kamen ihre Eltern leer an. Jetzt führt eine Liste alle 24 Kindtabellen (Eltern vor Kindern), der Import kennt die fünf fehlenden Verweise, und ein Test hält beides gegen die Fremdschlüssel der Datenbank. Rechnungen fehlen weiter mit Absicht, sie gehören der Firma | ja: fünf lokale Projekte gesichert und zurückgespielt, 24 von 24 Kindtabellen in Quelle, Datei und Kopie gleich (Großproduktion: 40 Kameraberichte, 1458 Takes, 28 Motivverträge, jeder Take an seiner Einstellung der Kopie); Dateien ohne die acht Tabellen lassen sich weiter einspielen; Test vorher rot (0 statt 1 in allen acht) | behoben |
 
 ### Testbericht SALZWIND (09.11.2026)
 

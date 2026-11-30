@@ -4540,6 +4540,73 @@ describe('Finanzierungsplan mit Status, Lücke und Raten (AP B2)', () => {
     expect((await db.get('SELECT COUNT(*)::int AS n FROM financing_installments WHERE entry_id IN (?, ?)', [ffa.id, dfff.id])).n).toBe(3)
   })
 
+  it('eine Sicherung bringt Motivvertrag, Kamerabericht, Casting, Zimmer, Reisetage und Anmerkungen zurück (Fund 361)', async () => {
+    const { p } = await aufbau()
+    const neu = async (sql: string, werte: any[]) => (await db.run(sql, werte)).id
+    const motiv = await neu('INSERT INTO locations (project_id, name) VALUES (?, ?)', [p, 'Deich'])
+    await neu('INSERT INTO location_releases (location_id, owner_name, fee_cents, special_conditions) VALUES (?, ?, ?, ?)', [motiv, 'Hinnerk Boie', 25_000, 'Nur bei Ebbe'])
+    const tag = await neu("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-03-01')", [p])
+    const szene = await neu("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '1', 'DEICH')", [p])
+    const shot = await neu('INSERT INTO shots (project_id, scene_id, shot_number) VALUES (?, ?, ?)', [p, szene, '1'])
+    const bericht = await neu("INSERT INTO camera_reports (shoot_day_id, camera, magazine) VALUES (?, 'A', 'A001')", [tag])
+    await neu("INSERT INTO camera_takes (camera_report_id, shot_id, scene_number, take_number, circle, notes) VALUES (?, ?, '1', 3, true, 'Möwe im Bild')", [bericht, shot])
+    const figur = await neu("INSERT INTO characters (project_id, name) VALUES (?, 'Johanna')", [p])
+    const mara = await neu('INSERT INTO "cast" (project_id, character_id, actor_name) VALUES (?, ?, ?)', [p, figur, 'Mara Lind'])
+    const anfrage = await neu("INSERT INTO casting_requests (project_id, subject) VALUES (?, 'Gesucht')", [p])
+    const rolle = await neu("INSERT INTO casting_request_roles (request_id, character_id, role_name, fee_per_day_cents) VALUES (?, ?, 'Johanna', 60000)", [anfrage, figur])
+    await neu("INSERT INTO casting_proposals (request_id, role_id, actor_name, taken_cast_id) VALUES (?, ?, 'Mara Lind', ?)", [anfrage, rolle, mara])
+    const haus = await neu("INSERT INTO accommodations (project_id, name, check_in, check_out) VALUES (?, 'Pension Priel', '2027-02-28', '2027-03-05')", [p])
+    await neu("INSERT INTO accommodation_rooms (accommodation_id, room_label, person_type, person_id, nights) VALUES (?, '12', 'cast', ?, 5)", [haus, mara])
+    const reise = await neu("INSERT INTO trips (project_id, person_type, person_id, purpose, from_date, to_date) VALUES (?, 'cast', ?, 'Dreh', '2027-03-01', '2027-03-02')", [p, mara])
+    await neu("INSERT INTO trip_days (trip_id, day_date, lunch, lunch_manual) VALUES (?, '2027-03-01', true, true)", [reise])
+    const schnitt = await neu("INSERT INTO cuts (project_id, label) VALUES (?, 'Rohschnitt 1')", [p])
+    const runde = await neu('INSERT INTO reviews (project_id, cut_id, recipient_name) VALUES (?, ?, ?)', [p, schnitt, 'Redaktion'])
+    await neu("INSERT INTO review_notes (review_id, at_seconds, body, author) VALUES (?, 134, 'Ton zu laut', 'Redaktion')", [runde])
+
+    const sicherung = (await hole(`/api/projects/${p}/backup`, tokenInhaber)).daten
+    const acht = ['location_releases', 'camera_reports', 'camera_takes', 'casting_request_roles', 'casting_proposals', 'accommodation_rooms', 'trip_days', 'review_notes']
+    expect(Object.fromEntries(acht.map((t) => [t, sicherung.data[t]?.length ?? 0]))).toEqual(Object.fromEntries(acht.map((t) => [t, 1])))
+    const zurueck = await sende('/api/projects/import', { data: sicherung })
+    expect(zurueck.status).toBe(201)
+    expect(zurueck.daten.bericht.ausgelassen.filter((x: any) => acht.includes(x.tabelle))).toEqual([])
+
+    // Alles hängt an den neuen Zeilen, nichts am alten Projekt
+    const k = zurueck.daten.projectId
+    const eins = async (sql: string) => db.get(sql, [k]) as Promise<any>
+    expect(await eins('SELECT r.owner_name, r.fee_cents, r.special_conditions FROM location_releases r JOIN locations l ON l.id = r.location_id WHERE l.project_id = ?'))
+      .toMatchObject({ owner_name: 'Hinnerk Boie', fee_cents: 25_000, special_conditions: 'Nur bei Ebbe' })
+    expect(await eins(`SELECT t.take_number, t.notes, t.circle, s.project_id AS shot_projekt FROM camera_takes t JOIN camera_reports b ON b.id = t.camera_report_id
+      JOIN shoot_days d ON d.id = b.shoot_day_id JOIN shots s ON s.id = t.shot_id WHERE d.project_id = ?`)).toMatchObject({ take_number: 3, notes: 'Möwe im Bild', shot_projekt: k })
+    expect(await eins(`SELECT v.actor_name, r.role_name, c.project_id AS figur_projekt, b.project_id AS besetzung_projekt FROM casting_proposals v JOIN casting_requests a ON a.id = v.request_id
+      JOIN casting_request_roles r ON r.id = v.role_id AND r.request_id = a.id JOIN characters c ON c.id = r.character_id JOIN "cast" b ON b.id = v.taken_cast_id WHERE a.project_id = ?`))
+      .toMatchObject({ actor_name: 'Mara Lind', role_name: 'Johanna', figur_projekt: k, besetzung_projekt: k })
+    expect(await eins('SELECT z.room_label, z.nights, b.project_id AS person_projekt FROM accommodation_rooms z JOIN accommodations h ON h.id = z.accommodation_id JOIN "cast" b ON b.id = z.person_id WHERE h.project_id = ?'))
+      .toMatchObject({ room_label: '12', nights: 5, person_projekt: k })
+    expect(await eins('SELECT t.lunch_manual FROM trip_days t JOIN trips r ON r.id = t.trip_id WHERE r.project_id = ?')).toBeTruthy()
+    expect(await eins('SELECT n.body, n.at_seconds FROM review_notes n JOIN reviews r ON r.id = n.review_id WHERE r.project_id = ?')).toMatchObject({ body: 'Ton zu laut', at_seconds: 134 })
+    // Und das Original hat seines noch
+    for (const [t, spalte, id] of [['camera_takes', 'camera_report_id', bericht], ['trip_days', 'trip_id', reise], ['review_notes', 'review_id', runde]] as const) {
+      expect((await db.get(`SELECT COUNT(*)::int AS n FROM ${t} WHERE ${spalte} = ?`, [id])).n, t).toBe(1)
+    }
+  })
+
+  it('keine Kindtabelle fehlt in der Sicherung, und jeder Verweis findet beim Zurückspielen sein Ziel', async () => {
+    const { p } = await aufbau()
+    const drin = new Set(Object.keys((await hole(`/api/projects/${p}/backup`, tokenInhaber)).daten.data))
+    const verweise = ((await db.all(`SELECT c.conrelid::regclass::text AS kind, a.attname AS spalte, c.confrelid::regclass::text AS eltern, c.confdeltype AS weg, a.attnotnull AS pflicht
+      FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] WHERE c.contype = 'f'`, [])) as any[])
+      .map((v) => ({ ...v, kind: v.kind.replace(/"/g, ''), eltern: v.eltern.replace(/"/g, '') }))
+    // Rechnungen gehören der Firma, Mails dem alten Projekt - mit Absicht nicht in der Kopie
+    const ABSICHT = new Set(['invoice_items', 'invoice_payments', 'invoice_reminders', 'email_outbox', 'email_attachments', 'email_log', 'deleted_items'])
+    const fehlt = verweise.filter((v) => v.weg === 'c' && v.pflicht && drin.has(v.eltern) && v.eltern !== 'projects' && !drin.has(v.kind) && !ABSICHT.has(v.kind))
+    expect([...new Set(fehlt.map((v) => `${v.kind} (an ${v.eltern})`))]).toEqual([])
+
+    const { zielVon } = await import('../lib/wiederherstellung')
+    const sonderfall = new Set(['project_id', 'company_id', 'client_id', 'contact_id', 'agency_id', 'user_id', 'created_by', 'owner_id'])
+    const ohneZiel = verweise.filter((v) => drin.has(v.kind) && drin.has(v.eltern) && !ABSICHT.has(v.kind) && !sonderfall.has(v.spalte) && zielVon(v.kind, v.spalte) !== v.eltern)
+    expect(ohneZiel.map((v) => `${v.kind}.${v.spalte} -> ${v.eltern}`)).toEqual([])
+  })
+
   it('sieben Geldgeber decken die Kalkulation: Lücke 0, zugesagt, ausgezahlt, nicht zugesagt; kein Konflikt', async () => {
     const a = await aufbau()
     expect(a.geldgeber[0]).toMatchObject({ status: 'zugesagt', confirmed: true })

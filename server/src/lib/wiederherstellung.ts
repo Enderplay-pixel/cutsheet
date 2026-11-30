@@ -65,6 +65,13 @@ const FREMDSCHLUESSEL: Record<string, string> = {
   // am 29.11.2026: Ohne diese Zeile standen die Teilnehmer einer Probe in der
   // Kopie ohne Termin.
   event_id: 'project_events',
+  // Casting, Reise und Abnahme (Fund 361): Kindtabellen, die bis zum 30.11.2026
+  // gar nicht in der Sicherung standen
+  request_id: 'casting_requests',
+  role_id: 'casting_request_roles',
+  taken_cast_id: 'cast',
+  trip_id: 'trips',
+  review_id: 'reviews',
 }
 
 /**
@@ -78,7 +85,7 @@ const ABWEICHEND: Record<string, Record<string, string>> = {
 }
 
 /** Worauf eine Spalte dieser Tabelle zeigt. */
-function zielVon(tabelle: string, spalte: string): string | undefined {
+export function zielVon(tabelle: string, spalte: string): string | undefined {
   return ABWEICHEND[tabelle]?.[spalte] ?? FREMDSCHLUESSEL[spalte]
 }
 
