@@ -510,6 +510,8 @@ function PersonSection({
   // Der Name steht in person_name - vorher lasen die Feldnamen `name` und
   // hießen für alle "von dieser Person" (gemessen am 02.11.2026)
   const wer = (e: any) => e.person_name || tt(D.dieserPerson)
+  // Eine Gruppe zählt mit ihrer Kopfzahl des Tages (AP C1)
+  const koepfe = entries.reduce((n: number, e: any) => n + (e.gruppe ? Number(e.headcount) || 1 : 1), 0)
 
   return (
     <div>
@@ -522,7 +524,7 @@ function PersonSection({
         <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
           {title}
         </span>
-        <span className="ml-auto text-xs text-muted-foreground/60">{entries.length} {tt(entries.length === 1 ? uiT.person : uiT.persons)}</span>
+        <span className="ml-auto text-xs text-muted-foreground/60">{koepfe} {tt(koepfe === 1 ? uiT.person : uiT.persons)}</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">

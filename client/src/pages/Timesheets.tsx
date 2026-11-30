@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
 import { api } from '@/lib/api'
 import { tagNummer } from '@/lib/units'
+import { zahlText } from '@/lib/utils'
 import { Plus, Download, AlertTriangle, Clock, Users, FileText, CalendarDays, Euro, User } from 'lucide-react'
 import { parseISO, addDays, format } from 'date-fns'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
@@ -130,7 +131,7 @@ function formatDate(iso: string) {
 }
 
 function totalMinutesToH(mins: number) {
-  return (mins / 60).toFixed(1) + 'h'
+  return `${zahlText(mins / 60, 1)} Std.`
 }
 
 // ─── Timesheet row ────────────────────────────────────────────────────────────

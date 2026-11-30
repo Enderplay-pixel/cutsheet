@@ -66,6 +66,9 @@ function Prognose({ z, darf, onGespeichert }: { z: any; darf: boolean; onGespeic
   )
 }
 
+/** Kostenmindernde Erträge (Kostenart 11) ziehen ab - in jeder Spalte, nicht nur in der Kalkulation. */
+const betragDerArt = (r: any, cents: number) => `${r.cost_group === 11 && cents ? '− ' : ''}${formatCurrency(cents)}`
+
 /** Abweichung des Endstands: Betrag und Prozent, Überschreitung markiert. */
 function Abweichung({ r }: { r: any }) {
   const tt = useT()
@@ -319,10 +322,10 @@ function KostenstandSeite() {
                             </button>
                           ) : name}
                         </td>
-                        <td className="text-right tabular-nums">{r.cost_group === 11 && r.soll_cents ? '− ' : ''}{formatCurrency(r.soll_cents)}</td>
-                        <td className="text-right tabular-nums">{formatCurrency(r.ist_cents)}</td>
-                        <td className="text-right tabular-nums">{formatCurrency(r.rest_cents ?? 0)}</td>
-                        <td className="text-right tabular-nums font-semibold">{formatCurrency(r.endstand_cents ?? r.ist_cents)}</td>
+                        <td className="text-right tabular-nums">{betragDerArt(r, r.soll_cents)}</td>
+                        <td className="text-right tabular-nums">{betragDerArt(r, r.ist_cents)}</td>
+                        <td className="text-right tabular-nums">{betragDerArt(r, r.rest_cents ?? 0)}</td>
+                        <td className="text-right tabular-nums font-semibold">{betragDerArt(r, r.endstand_cents ?? r.ist_cents)}</td>
                         <td className="text-right"><Abweichung r={r} /></td>
                       </tr>
                       {auf && (r.zeilen ?? []).map((z: any, i: number) => (

@@ -18,7 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Progress } from '@/components/ui/progress'
 import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
-import { formatCurrency, debounce } from '@/lib/utils'
+import { formatCurrency, debounce, zahlText } from '@/lib/utils'
 import { fertigesDatum } from '@/lib/datumFeld'
 import { Plus, Trash2, TrendingUp, PieChart, List, CheckCircle, Circle, Download, Wand2, MapPin } from 'lucide-react'
 import { useT } from '@/lib/useT'
@@ -575,7 +575,7 @@ function FinancingRow({ entry, total, onDelete, darf, regionen }: { entry: any; 
     debouncedUpdate(leer(next.amount_cents) ? null : { ...next, amount_cents: Number(next.amount_cents) })
   }
 
-  const pct = total > 0 ? ((Number(form.amount_cents) || 0) / total * 100).toFixed(1) : '0'
+  const pct = total > 0 ? zahlText((Number(form.amount_cents) || 0) / total * 100, 1) : '0'
   // Demo-Daten und der Server legen "Förderung" an, die Auswahl kannte nur
   // "Förderung regional" und "national" - das Feld stand leer da.
   const arten = FINANZIERUNGSARTEN.includes(form.type) || !form.type ? FINANZIERUNGSARTEN : [...FINANZIERUNGSARTEN, form.type]
@@ -608,7 +608,7 @@ function FinancingRow({ entry, total, onDelete, darf, regionen }: { entry: any; 
           <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">€</span>
         </div>
       </td>
-      <td className="py-2 px-2 w-16 text-right text-sm text-muted-foreground font-mono">{pct}%</td>
+      <td className="py-2 px-2 w-16 text-right text-sm text-muted-foreground font-mono">{pct} %</td>
       {/* Stand statt Schalter "bestätigt" (AP B2) */}
       <td className="py-2 px-2 w-32">
         <Select value={form.status || 'geplant'} onValueChange={v => update('status', v)} disabled={!darf}>
@@ -1374,7 +1374,7 @@ function BudgetSeite() {
                         <span className="font-mono shrink-0 ml-2">{formatCurrency(e.amount_cents)}</span>
                       </div>
                       <Progress value={pct} className="h-1.5" />
-                      <p className="text-xs text-muted-foreground mt-0.5">{pct.toFixed(1)}% · {FINANZIERUNGSART_TEXT[e.type] ? tt(FINANZIERUNGSART_TEXT[e.type]) : e.type}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{zahlText(pct, 1)} % · {FINANZIERUNGSART_TEXT[e.type] ? tt(FINANZIERUNGSART_TEXT[e.type]) : e.type}</p>
                     </div>
                   </div>
                 )
@@ -1408,7 +1408,7 @@ function BudgetSeite() {
                       </td>
                       <td className="py-2 px-2 text-xs text-muted-foreground">{tt(F.ausDerKalkulation)}</td>
                       <td className="py-2 px-2 text-right text-sm font-mono">{formatCurrency(z.amount_cents)}</td>
-                      <td className="py-2 px-2 text-right text-sm text-muted-foreground font-mono">{finTotal > 0 ? (z.amount_cents / finTotal * 100).toFixed(1) : '0'}%</td>
+                      <td className="py-2 px-2 text-right text-sm text-muted-foreground font-mono">{finTotal > 0 ? zahlText(z.amount_cents / finTotal * 100, 1) : '0'} %</td>
                       <td className="py-2 px-2 text-xs text-green-700 dark:text-green-400">{tt(STAND_TEXT.zugesagt)}</td>
                       <td />
                     </tr>

@@ -25,6 +25,7 @@ import {
 import { parseISO } from 'date-fns'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { useT } from '@/lib/useT'
+import { zahlText } from '@/lib/utils'
 import { vertraegeT, vertragPersonenartT, geburtsdatumT } from '@/lib/texte/Vertraege'
 import { versandMelden, useMailserver } from '@/lib/versandMeldung'
 
@@ -720,7 +721,7 @@ function Jugendschutz({ pid }: { pid: number }) {
                         <span className="font-mono text-xs">{datum(t.datum)}</span>
                         {t.dauerMinuten > 0 && (
                           <span className="text-xs text-muted-foreground">
-                            {Math.round(t.dauerMinuten / 6) / 10} Stunden geplant
+                            {zahlText(t.dauerMinuten / 60, 1)} Stunden geplant
                           </span>
                         )}
                         {t.befunde.length === 0 && (

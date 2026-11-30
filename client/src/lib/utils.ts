@@ -60,6 +60,11 @@ export function parseTime(timeStr: string): number {
   return h > 23 || m > 59 ? NaN : h * 60 + m
 }
 
+/** Eine Zahl mit fester Zahl an Nachkommastellen in der gewählten Sprache: "4,3". */
+export function zahlText(n: number, stellen: number): string {
+  return n.toLocaleString(aktuellesGebietsschema(), { minimumFractionDigits: stellen, maximumFractionDigits: stellen })
+}
+
 export function formatCurrency(cents: number): string {
   return (cents / 100).toLocaleString(aktuellesGebietsschema(), { style: 'currency', currency: 'EUR' })
 }
