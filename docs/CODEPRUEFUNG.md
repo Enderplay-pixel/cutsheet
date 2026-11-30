@@ -72,12 +72,13 @@ Aus Florians `CLAUDE.md` und der Erfahrung dieser Sitzung:
 > Fertig-Regel), dann das Arbeitspaket. Fundnummern laufen hier ab 291
 > weiter.
 >
-> **Stand 29.11.2026:** Alle 34 Arbeitspakete sind gebaut, Funde 291 bis
-> 334. Es wartet, was an Florian hängt: Aufgaben mit Benachrichtigung (F8),
+> **Stand 30.11.2026:** Alle 34 Arbeitspakete sind gebaut, die sechs Punkte
+> des Abgleichs dazu, Funde 291 bis 360. Der Abnahmetest (`… - Abnahme.md`) ist
+> lokal durch: 211 von 213 Zeilen, zwei hängen an Florian. 1573 Tests grün.
+> Es wartet, was an Florian hängt: Aufgaben mit Benachrichtigung (F8),
 > Checkliste und Green Consultant der ökologischen Standards (F10), Impressum
-> und Datenschutzerklärung (F1), Mailserver (F2). Der Abnahmetest
-> (`… - Abnahme.md`) läuft erst auf der Live-Seite nach Auslieferung 4
-> (v1.7 alpha, nicht freigegeben). Auffälligkeiten außerhalb der Pakete stehen
+> und Datenschutzerklärung (F1), Mailserver (F2). Auf der Live-Seite läuft der
+> Test nach Auslieferung 4 (v1.7 alpha vorbereitet, nicht freigegeben). Auffälligkeiten außerhalb der Pakete stehen
 > in der Opus-Anleitung unter "Beobachtungen".
 >
 > **Behoben am 13.11.2026 (AP B0, Funde 291 bis 293):** Alle Geldspalten
