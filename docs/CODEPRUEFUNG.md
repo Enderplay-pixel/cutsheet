@@ -79,8 +79,8 @@ Aus Florians `CLAUDE.md` und der Erfahrung dieser Sitzung:
 > Checkliste und Green Consultant der ökologischen Standards (F10), Impressum
 > und Datenschutzerklärung (F1), Mailserver (F2). v1.7 alpha ist online
 > (`d869a37`, siehe Deploy-Prüfung); der Abnahmetest auf der Live-Seite fehlt,
-> dafür muss sich Florian dort anmelden. Fund 361 ist lokal (`e1aee85`), nicht
-> gepusht. Auffälligkeiten außerhalb der Pakete stehen in der Opus-Anleitung
+> dafür muss sich Florian dort anmelden. Fund 361 ist online (`817088e`).
+> Auffälligkeiten außerhalb der Pakete stehen in der Opus-Anleitung
 > unter "Beobachtungen".
 >
 > **Behoben am 13.11.2026 (AP B0, Funde 291 bis 293):** Alle Geldspalten
@@ -203,6 +203,16 @@ Je Datei:
 5. Nach jeder Gruppe: Tests, Typprüfung, Commit.
 
 ## Deploy-Prüfung
+
+**Deploy Fund 361 am 30.11.2026**, Version bleibt v1.7 alpha. Push
+`d869a37..817088e` um 01:46 (Florian: "Ja, pushen"), zwei Commits; `sw.js` live
+mit Last-Modified 00:56 UTC, also 01:56 (vorher 00:38 UTC). Vorher auf dem
+Stand des Codes (`e1aee85`): Typprüfung in Client und Server, 1575 Servertests
+grün, `npm run build` fehlerfrei. Geprüft ohne Anmeldung um 01:57: Titel v1.7
+alpha, `/api/health` 200 mit `db: true`, 178 Dateien, Sicherung ohne Anmeldung
+401. **Nicht gemessen:** der Inhalt einer Sicherung auf der Live-Seite, das
+braucht Florians Anmeldung. Der Zeitstempel belegt einen neuen Bau nach dem
+Push, nicht den Commit selbst.
 
 **Deploy v1.7 alpha am 30.11.2026.** Auslieferung 4 des Kino-Ausbaus (AP D1 bis
 D10, E9, A1 Stufe 2, die sechs Regeln des Abgleichs, lokale Abnahme; Funde 320
