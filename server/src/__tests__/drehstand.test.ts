@@ -1,6 +1,6 @@
 /**
  * Stand des Drehs (Plan "CutSheet Seitenaufbau - Dashboard", AP DA1,
- * Rechenregeln Z1 bis Z8 und Z11).
+ * Rechenregeln Z1 bis Z8 und Z11; AP DA2 Z9 und Z10).
  *
  * Anlass, gemessen am 30.11.2026: Das Dashboard zählte Reserve- und
  * ausgefallene Tage und beide Units als Drehtage (SALZWIND 22 statt 20 und 1
@@ -8,7 +8,7 @@
  * 767: 154 statt 150).
  */
 import { describe, it, expect } from 'vitest'
-import { drehstand, istAktiv, type DrehTag, type DrehSzene, type Zuordnung, type DrehBericht } from '../lib/drehstand'
+import { drehstand, istAktiv, type DrehTag, type DrehSzene, type Zuordnung, type DrehBericht, type TagesPlan } from '../lib/drehstand'
 
 const HEUTE = '2027-03-10'
 
@@ -195,5 +195,75 @@ describe('Z11 Setups', () => {
 
   it('ohne Bericht: kein Schnitt, kein gestern', () => {
     expect(drehstand({ tage: [tag(HEUTE)], szenen: [], zuordnungen: [], berichte: [], heute: HEUTE }).setups).toEqual({ schnitt: null, berichte: 0, gestern: null })
+  })
+})
+
+// AP DA2: Z9 vergleicht mit dem festgehaltenen Plan (shoot_day_plan), nicht
+// mit dem Drehplan, der mitwandert
+describe('Z9 Plan gegen Ist', () => {
+  const plan = (t: DrehTag, eighths: number): TagesPlan => ({ shoot_day_id: t.id, eighths })
+
+  it('gestern ist der letzte gedrehte Tag; aufgelaufen über alle Tage mit Bericht und Plan', () => {
+    const a = tag('2027-03-01', 'Abgedreht')
+    const b = tag('2027-03-02')
+    const ohnePlan = tag('2027-02-26', 'Abgedreht')
+    const ausgefallen = tag('2027-03-03', 'Ausgefallen')
+    const stand = drehstand({
+      tage: [a, b, ohnePlan, ausgefallen], szenen: [], zuordnungen: [],
+      berichte: [bericht(a, 32), bericht(b, 26), bericht(ohnePlan, 40), bericht(ausgefallen, 8)],
+      plaene: [plan(a, 40), plan(b, 37), plan(ausgefallen, 20)], heute: HEUTE,
+    })
+    expect(stand.planGegenIst).toEqual({
+      gestern: { shoot_day_id: b.id, geplant: 37, gedreht: 26, differenz: -11 },
+      aufgelaufen: { differenz: -19, tage: 2 },
+    })
+  })
+
+  it('der letzte gedrehte Tag ohne festgehaltenen Plan: kein gestern, aufgelaufen bleibt', () => {
+    const a = tag('2027-03-01', 'Abgedreht')
+    const b = tag('2027-03-02', 'Abgedreht')
+    const stand = drehstand({
+      tage: [a, b], szenen: [], zuordnungen: [], berichte: [bericht(a, 44), bericht(b, 30)], plaene: [plan(a, 40)], heute: HEUTE,
+    })
+    expect(stand.planGegenIst).toEqual({ gestern: null, aufgelaufen: { differenz: 4, tage: 1 } })
+  })
+
+  it('ohne festgehaltenen Plan nichts', () => {
+    const a = tag('2027-03-01', 'Abgedreht')
+    const stand = drehstand({ tage: [a], szenen: [], zuordnungen: [], berichte: [bericht(a, 44)], heute: HEUTE })
+    expect(stand.planGegenIst).toEqual({ gestern: null, aufgelaufen: { differenz: 0, tage: 0 } })
+  })
+})
+
+describe('Z10 Filmlänge', () => {
+  const mitVorstopp = (id: number, eighths: number, sekunden: number | null, art: { omitted?: boolean } = {}): DrehSzene =>
+    ({ ...szene(id, eighths, art), pretimed_seconds: sekunden })
+  const mitFilmzeit = (t: DrehTag, sekunden: number | null, abgedreht: number[]): DrehBericht =>
+    ({ ...bericht(t, 8), screen_seconds_shot: sekunden, scenes_completed: JSON.stringify(abgedreht.map(String)) })
+
+  it('ein Tag mit Filmzeit, einer ohne: gedreht plus Vorstopp aller Szenen, die dort nicht abgedreht stehen', () => {
+    const a = tag('2027-03-01', 'Abgedreht')
+    const b = tag('2027-03-02', 'Abgedreht')
+    const szenen = [mitVorstopp(1, 8, 70), mitVorstopp(2, 8, null), mitVorstopp(3, 16, 100), mitVorstopp(4, 8, 50, { omitted: true })]
+    const stand = drehstand({
+      tage: [a, b], szenen, zuordnungen: [], berichte: [mitFilmzeit(a, 80, [1]), mitFilmzeit(b, null, [2])], zielMinuten: 90, heute: HEUTE,
+    })
+    // 80 gedreht (statt 70 Vorstopp), Szene 2 geschätzt 8 × 7,5, Szene 3 100; die entfallene zählt nicht
+    expect(stand.filmlaenge).toEqual({ sekunden: 240, geschaetzt: false, ziel: 5400, mitFilmzeit: 1, tage: 2 })
+  })
+
+  it('ohne Filmzeit und ohne Vorstopp: Schätzung aus den Seiten, gekennzeichnet; ohne Ziel kein Ziel', () => {
+    const a = tag('2027-03-01', 'Abgedreht')
+    const stand = drehstand({
+      tage: [a], szenen: [mitVorstopp(1, 8, null), mitVorstopp(2, 16, null)], zuordnungen: [], berichte: [bericht(a, 8)], zielMinuten: 0, heute: HEUTE,
+    })
+    expect(stand.filmlaenge).toEqual({ sekunden: 180, geschaetzt: true, ziel: null, mitFilmzeit: 0, tage: 1 })
+  })
+
+  it('ohne Filmzeit, ein Vorstopp eingetragen: nicht mehr geschätzt', () => {
+    const stand = drehstand({
+      tage: [], szenen: [mitVorstopp(1, 8, 45), mitVorstopp(2, 16, null)], zuordnungen: [], berichte: [], zielMinuten: 100, heute: HEUTE,
+    })
+    expect(stand.filmlaenge).toEqual({ sekunden: 165, geschaetzt: false, ziel: 6000, mitFilmzeit: 0, tage: 0 })
   })
 })

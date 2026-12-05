@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express'
 import { db } from '../db'
+import { planFesthalten } from '../lib/tagesplan'
+import { heuteISO } from '../lib/datum'
 import { besetzungNachziehen } from '../lib/dispo'
 import Anthropic from '@anthropic-ai/sdk'
 import { getUserProjectRole, ROLE_RANK, requireMember } from '../middleware/projectAuth'
@@ -126,6 +128,12 @@ Verwende nur existierende Drehtagnummern (1-${shootDays.length}). Alle Szenen mÃ
   let movedCount = 0
   const zielTage: number[] = []
   await db.transaction(async (tx) => {
+    // Der Plan der Tage, die Szenen abgeben, bevor sie wandern (AP DA2)
+    await planFesthalten(tx, (Array.isArray(assignments) ? assignments : []).map((a: any) => {
+      const tag = shootDays.find((d: any) => d.day_number === Number(a?.shoot_day_number))
+      const szene = scenes.find((s: any) => s.id === Number(a?.scene_id))
+      return tag && szene?.shoot_day_id && Number(szene.shoot_day_id) !== Number(tag.id) ? Number(szene.shoot_day_id) : 0
+    }), heuteISO())
     for (const assignment of Array.isArray(assignments) ? assignments : []) {
       const day = shootDays.find((d: any) => d.day_number === Number(assignment?.shoot_day_number))
       if (!day) continue

@@ -181,7 +181,10 @@ export function Component() {
   // acht Stunden, nicht minus sechzehn.
   const shootDuration = form ? dauer(form.call_time, form.wrap) : 0
   const lunchBreak = dauer(form?.lunch_in, form?.lunch_out)
-  const shootRatioWarning = form && selectedDay?.total_eighths > 0 && form.pages_shot > selectedDay.total_eighths
+  // Geplant ist der Plan, wie er stand, bevor Szenen den Tag verließen (AP
+  // DA2); ohne festgehaltenen Plan der jetzige
+  const geplant: number = selectedDay?.plan_eighths ?? selectedDay?.total_eighths ?? 0
+  const shootRatioWarning = form && geplant > 0 && form.pages_shot > geplant
 
   return (
     <div className="px-5 py-6 sm:p-7 max-w-4xl mx-auto animate-fade-up space-y-5">
@@ -272,8 +275,8 @@ export function Component() {
                 <Input type="number" value={form.pages_shot || 0} onChange={e => update('pages_shot', Number(e.target.value))}
                   aria-label={tt(tagesberichtT.gedrehteSeitenAria)}
                   className={cn('mt-1.5 h-9', shootRatioWarning && 'border-warning')} />
-                {selectedDay?.total_eighths > 0 && (
-                  <p className="text-[11px] text-muted-foreground mt-1">{tt(tagesberichtT.geplant).replace('{n}', String(selectedDay.total_eighths))}</p>
+                {geplant > 0 && (
+                  <p className="text-[11px] text-muted-foreground mt-1">{tt(tagesberichtT.geplant).replace('{n}', String(geplant))}</p>
                 )}
               </div>
               <div>

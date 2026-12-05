@@ -3,6 +3,8 @@ import { drehbuchGesperrt, naechsteNummer as buchstabenNummer } from '../lib/fas
 import { sekundenAus } from '../lib/vorstopp'
 import { logAudit } from './audit'
 import { db } from '../db'
+import { planFesthalten } from '../lib/tagesplan'
+import { heuteISO } from '../lib/datum'
 import { besetzungNachziehen } from '../lib/dispo'
 import { requireMember } from '../middleware/projectAuth'
 import { baueUeberschrift, leseUeberschrift } from '../lib/szenenUeberschrift'
@@ -309,8 +311,13 @@ router.delete('/scenes/:id', async (req, res) => {
 
 /** Im gesperrten Drehbuch: Die Szene bleibt mit ihrer Nummer, grau, und kommt aus dem Drehplan (AP A3). */
 async function szeneEntfaellt(id: number) {
-  await db.run('UPDATE scenes SET omitted = true, updated_at = NOW() WHERE id = ?', [id])
-  await db.run('DELETE FROM shoot_day_scenes WHERE scene_id = ?', [id])
+  await db.transaction(async (tx) => {
+    // Der Plan der Tage, bevor die Szene sie verlässt (AP DA2)
+    const tage = (await tx.all('SELECT shoot_day_id FROM shoot_day_scenes WHERE scene_id = ?', [id])) as any[]
+    await planFesthalten(tx, tage.map((t) => Number(t.shoot_day_id)), heuteISO())
+    await tx.run('UPDATE scenes SET omitted = true, updated_at = NOW() WHERE id = ?', [id])
+    await tx.run('DELETE FROM shoot_day_scenes WHERE scene_id = ?', [id])
+  })
 }
 
 /** Eine Szene löschen, mit allem, was die Datenbank nicht selbst wegräumt. Der Papierkorb kommt vorher. */
@@ -417,7 +424,9 @@ router.post('/projects/:projectId/scenes/massenaktion', async (req, res) => {
       const r = await tx.run('DELETE FROM scene_characters WHERE character_id = ? AND scene_id = ANY(?::int[])', [Number(wert), ids])
       ergebnis = { weg: r.changes, ohne: ids.length - r.changes }
     } else if (aktion === 'drehtag') {
-      // Die ganze Szene an diesen Tag; Teile (AP E6) werden dabei wieder eine
+      // Die ganze Szene an diesen Tag; Teile (AP E6) werden dabei wieder eine.
+      // Vorher der Plan der Tage, die sie verlässt (AP DA2)
+      await planFesthalten(tx, vorherTage.filter((t) => wert === null || t !== Number(wert)), heuteISO())
       await tx.run('DELETE FROM shoot_day_scenes WHERE scene_id = ANY(?::int[])', [ids])
       if (wert !== null) {
         const ende = await tx.get('SELECT COALESCE(MAX(sort_order), -1) AS m FROM shoot_day_scenes WHERE shoot_day_id = ?', [Number(wert)]) as any

@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express'
 import { db } from '../db'
+import { planFesthalten } from '../lib/tagesplan'
+import { heuteISO } from '../lib/datum'
 import { zeitText } from '../lib/vorstopp'
 import { requireMember, getUserProjectRole, requireMemberVia, projectIdFromTable } from '../middleware/projectAuth'
 import { leseUeberschrift, mitUeberschrift } from '../lib/szenenUeberschrift'
@@ -668,6 +670,9 @@ async function alsFassungEinlesen(req: Request, res: Response, gelesen: Gelesen[
 
     // Fehlende Szenen: im gesperrten Drehbuch entfallen sie
     if (gesperrt) {
+      // Vorher der Plan der Tage, die sie verlassen (AP DA2)
+      const tage = (await tx.all('SELECT shoot_day_id FROM shoot_day_scenes WHERE scene_id = ANY(?::int[])', [z.fehlt.map((f) => f.id)])) as any[]
+      await planFesthalten(tx, tage.map((t) => Number(t.shoot_day_id)), heuteISO())
       for (const f of z.fehlt) {
         await tx.run('UPDATE scenes SET omitted = true, updated_at = NOW() WHERE id = ?', [f.id])
         await tx.run('DELETE FROM shoot_day_scenes WHERE scene_id = ?', [f.id])

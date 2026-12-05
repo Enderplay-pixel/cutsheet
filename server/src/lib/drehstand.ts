@@ -1,7 +1,7 @@
 /**
  * Stand des Drehs: eine Rechnung für Dashboard, `stats` und Tagesblatt
- * (Plan "CutSheet Seitenaufbau - Dashboard", Rechenregeln Z1 bis Z11; hier
- * Z1 bis Z8 und Z11, Z9 und Z10 kommen mit AP DA2).
+ * (Plan "CutSheet Seitenaufbau - Dashboard", Rechenregeln Z1 bis Z11; Z1 bis
+ * Z8 und Z11 aus AP DA1, Z9 und Z10 aus AP DA2).
  *
  * Rein, ohne Datenbank: Die Route lädt Tage, Szenen, Zuordnungen und
  * Berichte, diese Datei rechnet.
@@ -12,10 +12,11 @@
  * als eingeplant (767: 154 statt 150).
  *
  * Alle Seitenangaben in Achteln, wie `scenes.eighths` und
- * `daily_reports.pages_shot`.
+ * `daily_reports.pages_shot`; Filmlängen in Sekunden.
  */
 
 import { KEIN_DREHTAG } from './drehtage'
+import { vorstopp, vorstoppSumme } from './vorstopp'
 
 /** Ein Drehtag mit seiner Unit, wie ihn die Routen mit `UNIT_SPALTEN` laden. */
 export type DrehTag = {
@@ -27,9 +28,12 @@ export type DrehTag = {
   unit_short?: string | null
   unit_name?: string | null
 }
-export type DrehSzene = { id: number; scene_number?: string; eighths: number; omitted: boolean; shot_status: string }
+export type DrehSzene = { id: number; scene_number?: string; eighths: number; omitted: boolean; shot_status: string; pretimed_seconds?: number | null }
 export type Zuordnung = { shoot_day_id: number; scene_id: number }
-export type DrehBericht = { shoot_day_id: number; pages_shot: number; total_setups: number }
+/** `scenes_completed` wie in der Tabelle: JSON-Text einer Liste von Kennungen */
+export type DrehBericht = { shoot_day_id: number; pages_shot: number; total_setups: number; screen_seconds_shot?: number | null; scenes_completed?: unknown }
+/** Der festgehaltene Plan eines Tages (`shoot_day_plan`, lib/tagesplan.ts) */
+export type TagesPlan = { shoot_day_id: number; eighths: number }
 
 export type Drehstand = {
   /** Z1: aktive Tage der Haupteinheit, die anderen Units getrennt */
@@ -53,6 +57,17 @@ export type Drehstand = {
   nichtEingeplant: number[]
   /** Z8: Kennungen der Szenen, deren aktive Tage alle vor heute liegen */
   liegenGeblieben: number[]
+  /** Z9: gedreht minus geplant, je Tag mit Bericht und festgehaltenem Plan; < 0 heißt hinten */
+  planGegenIst: {
+    gestern: { shoot_day_id: number; geplant: number; gedreht: number; differenz: number } | null
+    aufgelaufen: { differenz: number; tage: number }
+  }
+  /**
+   * Z10, in Sekunden: gedrehte Filmzeit plus Vorstopp des Rests. `mitFilmzeit`
+   * von `tage` Berichten tragen eine Filmzeit. `geschaetzt`: keine Filmzeit und
+   * kein Vorstopp, alles aus den Seiten
+   */
+  filmlaenge: { sekunden: number; geschaetzt: boolean; ziel: number | null; mitFilmzeit: number; tage: number }
   /** Z11 */
   setups: { schnitt: number | null; berichte: number; gestern: number | null }
 }
@@ -76,7 +91,21 @@ function istGedreht(t: DrehTag, heute: string, mitBericht: Set<number>): boolean
   return t.status === 'Abgedreht' || (datum(t) < heute && mitBericht.has(t.id))
 }
 
-export function drehstand(e: { tage: DrehTag[]; szenen: DrehSzene[]; zuordnungen: Zuordnung[]; berichte: DrehBericht[]; heute: string }): Drehstand {
+/** Kennungen aus einer JSON-Liste; Unlesbares gilt als leer. */
+function idListe(roh: unknown): number[] {
+  if (Array.isArray(roh)) return roh.map(Number).filter(Number.isFinite)
+  try {
+    const liste = JSON.parse(String(roh || '[]'))
+    return Array.isArray(liste) ? liste.map(Number).filter(Number.isFinite) : []
+  } catch {
+    return []
+  }
+}
+
+export function drehstand(e: {
+  tage: DrehTag[]; szenen: DrehSzene[]; zuordnungen: Zuordnung[]; berichte: DrehBericht[]; heute: string
+  plaene?: TagesPlan[]; zielMinuten?: number
+}): Drehstand {
   const heute = e.heute.slice(0, 10)
   const aktiv = e.tage.filter(istAktiv)
   const aktivNachId = new Map(aktiv.map((t) => [Number(t.id), t]))
@@ -135,6 +164,24 @@ export function drehstand(e: { tage: DrehTag[]; szenen: DrehSzene[]; zuordnungen
   const letzter = gedreht.slice().sort((a, b) => datum(b).localeCompare(datum(a)) || Number(istHaupt(b)) - Number(istHaupt(a)))[0]
   const berichtGestern = letzter ? berichte.find((b) => Number(b.shoot_day_id) === Number(letzter.id)) : undefined
 
+  // Z9: nur aktive Tage mit Bericht und festgehaltenem Plan
+  const planNachTag = new Map((e.plaene ?? []).map((p) => [Number(p.shoot_day_id), Number(p.eighths) || 0]))
+  const vergleiche = berichte
+    .filter((b) => planNachTag.has(Number(b.shoot_day_id)))
+    .map((b) => {
+      const geplant = planNachTag.get(Number(b.shoot_day_id))!
+      const gedrehtAchtel = Number(b.pages_shot) || 0
+      return { shoot_day_id: Number(b.shoot_day_id), geplant, gedreht: gedrehtAchtel, differenz: gedrehtAchtel - geplant }
+    })
+  const planGestern = letzter ? vergleiche.find((v) => v.shoot_day_id === Number(letzter.id)) ?? null : null
+
+  // Z10: Filmzeit der Berichte mit Wert, dazu der Vorstopp aller Szenen, die
+  // dort nicht als abgedreht stehen
+  const mitFilmzeit = berichte.filter((b) => b.screen_seconds_shot !== null && b.screen_seconds_shot !== undefined)
+  const gestoppt = new Set(mitFilmzeit.flatMap((b) => idListe(b.scenes_completed)))
+  const filmzeit = mitFilmzeit.reduce((n, b) => n + (Number(b.screen_seconds_shot) || 0), 0)
+  const ziel = Number(e.zielMinuten) > 0 ? Number(e.zielMinuten) * 60 : null
+
   return {
     drehtage: { haupt: aktiv.filter(istHaupt).length, weitere: [...weitere.values()] },
     gedrehteTage: { haupt: gedreht.filter(istHaupt).length, alle: gedreht.length },
@@ -149,6 +196,17 @@ export function drehstand(e: { tage: DrehTag[]; szenen: DrehSzene[]; zuordnungen
     liegenGeblieben: offen
       .filter((s) => (tageDerSzene.get(Number(s.id)) ?? []).length > 0 && tageDerSzene.get(Number(s.id))!.every((t) => datum(t) < heute))
       .map((s) => s.id),
+    planGegenIst: {
+      gestern: planGestern,
+      aufgelaufen: { differenz: vergleiche.reduce((n, v) => n + v.differenz, 0), tage: vergleiche.length },
+    },
+    filmlaenge: {
+      sekunden: filmzeit + vorstoppSumme(szenen.filter((s) => !gestoppt.has(Number(s.id)))).sekunden,
+      geschaetzt: mitFilmzeit.length === 0 && szenen.every((s) => vorstopp(s).geschaetzt),
+      ziel,
+      mitFilmzeit: mitFilmzeit.length,
+      tage: berichte.length,
+    },
     setups: {
       schnitt: mitSetups.length ? mitSetups.reduce((n, b) => n + Number(b.total_setups), 0) / mitSetups.length : null,
       berichte: mitSetups.length,

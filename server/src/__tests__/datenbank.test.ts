@@ -168,13 +168,15 @@ beforeAll(async () => {
   // Sicherung vor den Stundenzetteln, wie in index.ts: Die nimmt "import" sonst für ein Projekt
   const { default: sicherungRouter } = await import('../routes/backup')
   app.use('/api', optionalAuth, sicherungRouter)
+  // Drehplan vor den Stundenzetteln, wie in index.ts: Deren Wächter auf
+  // /shoot-days/:dayId nähme "move-scene" sonst für einen Drehtag (AP DA2)
+  const { default: drehplanRouter } = await import('../routes/drehplan')
+  app.use('/api', optionalAuth, drehplanRouter)
   // Arbeitszeit-Prüfung (AP B3)
   const { default: stundenzettelRouter } = await import('../routes/timesheets')
   const { default: lohnRouter } = await import('../routes/payroll')
   const { default: dispoRouter } = await import('../routes/callsheets')
   app.use('/api', optionalAuth, stundenzettelRouter, lohnRouter, dispoRouter)
-  const { default: drehplanRouter } = await import('../routes/drehplan')
-  app.use('/api', optionalAuth, drehplanRouter)
   const { default: konfliktRouter } = await import('../routes/conflicts')
   const { default: sonnenRouter } = await import('../routes/sun')
   app.use('/api', optionalAuth, konfliktRouter, sonnenRouter)
@@ -6707,6 +6709,150 @@ describe('Dashboard: Die Zahlen stimmen (Seitenaufbau Dashboard, AP DA1)', () =>
     expect(danach.total_shoot_days).toBe(2)
     // Szene 2 steht jetzt an keinem aktiven Tag mehr
     expect(danach.scheduled_scenes).toBe(2)
+  })
+})
+
+// Der Drehplan wandert mit: Wer abends eine liegen gebliebene Szene auf
+// morgen zieht, ändert den Plan von heute. "Gestern geplant gegen gedreht"
+// braucht den Plan, wie er stand (Entscheidung E5)
+describe('Dashboard: Plan eines Tages festhalten (Seitenaufbau Dashboard, AP DA2)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  /** Ein Projekt mit Tagen relativ zu heute, wie der Server rechnet. */
+  async function aufbau(titel: string) {
+    const { heuteISO } = await import('../lib/datum')
+    const { plusTage } = await import('../lib/board')
+    const heute = heuteISO()
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', [titel, nutzerId])).id
+    const tag = async (date: string, status = 'Geplant') => {
+      const t = (await sende(`/api/projects/${p}/shoot-days`, { date })).daten
+      await db.run('UPDATE shoot_days SET status = ? WHERE id = ?', [status, t.id])
+      return Number(t.id)
+    }
+    const szene = async (nummer: string, eighths: number) =>
+      Number((await db.run('INSERT INTO scenes (project_id, scene_number, title, eighths) VALUES (?, ?, ?, ?)', [p, nummer, `SZENE ${nummer}`, eighths])).id)
+    const plane = async (tagId: number, szenen: number[]) => {
+      for (const [i, s] of szenen.entries()) await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id, sort_order) VALUES (?, ?, ?)', [tagId, s, i])
+    }
+    const festgehalten = async (tagId: number) => {
+      const z = (await db.get('SELECT eighths, scene_ids FROM shoot_day_plan WHERE shoot_day_id = ?', [tagId])) as any
+      return z ? { eighths: z.eighths, szenen: JSON.parse(z.scene_ids) } : undefined
+    }
+    // So liest der Tagesbericht "Geplant": aus der Liste der Tage
+    const planAmTag = async (tagId: number) =>
+      ((await hole(`/api/projects/${p}/shoot-days`, tokenInhaber)).daten as any[]).find((d) => d.id === tagId).plan_eighths
+    return { p, heute, gestern: plusTage(heute, -1), morgen: plusTage(heute, 1), tag, szene, plane, festgehalten, planAmTag }
+  }
+
+  it('Szene am Abend weggezogen, dann Bericht angelegt: der Plan bleibt der von vorher; ein zweites Wegziehen ändert nichts', async () => {
+    const a = await aufbau('Plan DA2 Abend')
+    const heute = await a.tag(a.heute)
+    const morgen = await a.tag(a.morgen)
+    const s1 = await a.szene('1', 8), s2 = await a.szene('2', 11), s3 = await a.szene('3', 5)
+    await a.plane(heute, [s1, s2])
+    await a.plane(morgen, [s3])
+
+    expect((await sende('/api/shoot-days/move-scene', { sceneId: s2, fromDayId: heute, toDayId: morgen })).status).toBe(200)
+    expect(await a.festgehalten(heute)).toEqual({ eighths: 19, szenen: [s1, s2] })
+    // Der künftige Tag hält nichts fest, auch wenn sich sein Plan ändert
+    expect(await a.festgehalten(morgen)).toBeUndefined()
+
+    await sende('/api/shoot-days/move-scene', { sceneId: s1, fromDayId: heute, toDayId: morgen })
+    expect(await a.festgehalten(heute)).toEqual({ eighths: 19, szenen: [s1, s2] })
+
+    expect((await sende(`/api/shoot-days/${heute}/daily-report`, { pages_shot: 8 })).status).toBe(200)
+    expect(await a.festgehalten(heute)).toEqual({ eighths: 19, szenen: [s1, s2] })
+    // Der Tagesbericht zeigt den festgehaltenen Plan, nicht die 0 von jetzt
+    expect(await a.planAmTag(heute)).toBe(19)
+    expect(await a.planAmTag(morgen)).toBeNull()
+  })
+
+  it('der erste Tagesbericht hält den Plan fest; ein künftiger Tag und ein Reservetag nie', async () => {
+    const a = await aufbau('Plan DA2 Bericht')
+    const gestern = await a.tag(a.gestern)
+    const reserve = await a.tag(a.gestern, 'Reserve')
+    const morgen = await a.tag(a.morgen)
+    const s1 = await a.szene('1', 12), s2 = await a.szene('2', 4), s3 = await a.szene('3', 6), s4 = await a.szene('4', 3)
+    await a.plane(gestern, [s1, s2])
+    await a.plane(reserve, [s3])
+    await a.plane(morgen, [s4])
+
+    // Ohne Bericht und ohne Änderung gibt es nichts festzuhalten
+    expect(await a.festgehalten(gestern)).toBeUndefined()
+    await sende(`/api/shoot-days/${gestern}/daily-report`, { pages_shot: 12 })
+    expect(await a.festgehalten(gestern)).toEqual({ eighths: 16, szenen: [s1, s2] })
+    await sende(`/api/shoot-days/${gestern}/scenes/${s2}`, {}, 'DELETE')
+    expect(await a.festgehalten(gestern)).toEqual({ eighths: 16, szenen: [s1, s2] })
+
+    await sende(`/api/shoot-days/${reserve}/scenes/${s3}`, {}, 'DELETE')
+    await sende(`/api/shoot-days/${morgen}/scenes/${s4}`, {}, 'DELETE')
+    await sende(`/api/shoot-days/${reserve}/daily-report`, { pages_shot: 0 })
+    await sende(`/api/shoot-days/${morgen}/daily-report`, { pages_shot: 0 })
+    expect(await a.festgehalten(reserve)).toBeUndefined()
+    expect(await a.festgehalten(morgen)).toBeUndefined()
+  })
+
+  it('jede Route, die eine Szene von einem Tag nimmt oder teilt, hält vorher fest', async () => {
+    type Aktion = (a: Awaited<ReturnType<typeof aufbau>>, tag: number, morgen: number, szene: number) => Promise<{ status: number }>
+    const faelle: [string, Aktion][] = [
+      ['verschieben', (a, _t, m, s) => sende(`/api/projects/${a.p}/drehplan/verschieben`, { szenen: [s], zielTag: m })],
+      ['Teil verschieben', (a, t, m, s) => sende(`/api/projects/${a.p}/drehplan/verschieben`, { szenen: [s], zielTag: m, vonTag: t })],
+      ['teilen', (a, t, m, s) => sende(`/api/projects/${a.p}/drehplan/teilen`, { szene: s, vonTag: t, zielTag: m, achtel: 3 })],
+      ['Teil ändern', (a, t, _m, s) => sende(`/api/projects/${a.p}/drehplan/teil`, { szene: s, tag: t, achtel: 4 }, 'PUT')],
+      ['Tagesgrenze', (a, _t, _m, s) => sende(`/api/projects/${a.p}/drehplan/tagesgrenze`, { nachSzene: s, folgetageVerschieben: true })],
+      ['tauschen', (a, t, m) => sende(`/api/projects/${a.p}/drehplan/tauschen`, { a: t, b: m })],
+      ['Massenaktion Drehtag', (a, _t, m, s) => sende(`/api/projects/${a.p}/scenes/massenaktion`, { ids: [s], aktion: 'drehtag', wert: m })],
+      ['Version zurückspielen', async (a) => {
+        const v = (await sende(`/api/projects/${a.p}/drehplan/snapshot`, { name: 'Vorher' })).daten
+        return sende(`/api/projects/${a.p}/drehplan/restore/${v.id}`)
+      }],
+      ['entfällt im gesperrten Drehbuch', async (a, _t, _m, s) => {
+        await db.run(`INSERT INTO project_settings (project_id, script_locked_at) VALUES (?, NOW())
+          ON CONFLICT (project_id) DO UPDATE SET script_locked_at = NOW()`, [a.p])
+        return hole(`/api/scenes/${s}`, tokenInhaber, { method: 'DELETE' })
+      }],
+    ]
+    for (const [name, aktion] of faelle) {
+      const a = await aufbau(`Plan DA2 ${name}`)
+      const t = await a.tag(a.gestern)
+      const m = await a.tag(a.morgen)
+      const s1 = await a.szene('1', 8), s2 = await a.szene('2', 5)
+      await a.plane(t, [s1, s2])
+      const antwort = await aktion(a, t, m, s1)
+      expect(antwort.status, name).toBeLessThan(300)
+      expect(await a.festgehalten(t), name).toEqual({ eighths: 13, szenen: [s1, s2] })
+    }
+  })
+
+  it('Tag löschen: kein Fehler, die Zeile geht mit', async () => {
+    const a = await aufbau('Plan DA2 löschen')
+    const gestern = await a.tag(a.gestern)
+    await a.plane(gestern, [await a.szene('1', 8)])
+    await sende(`/api/shoot-days/${gestern}/daily-report`, { pages_shot: 8 })
+    expect(await a.festgehalten(gestern)).toBeTruthy()
+    expect((await hole(`/api/shoot-days/${gestern}?bestaetigt=1`, tokenInhaber, { method: 'DELETE' })).status).toBe(200)
+    expect(await a.festgehalten(gestern)).toBeUndefined()
+  })
+
+  it('Sicherung und Wiederherstellung nehmen den Plan mit, auf die neuen Tage und Szenen', async () => {
+    const a = await aufbau('Plan DA2 Sicherung')
+    const gestern = await a.tag(a.gestern)
+    const s1 = await a.szene('1', 8), s2 = await a.szene('2', 5)
+    await a.plane(gestern, [s1, s2])
+    await sende(`/api/shoot-days/${gestern}/daily-report`, { pages_shot: 8 })
+
+    const sicherung = (await hole(`/api/projects/${a.p}/backup`, tokenInhaber)).daten
+    expect(sicherung.data.shoot_day_plan).toHaveLength(1)
+    const zurueck = await sende('/api/projects/import', { data: sicherung })
+    expect(zurueck.status).toBe(201)
+    expect(zurueck.daten.bericht.ausgelassen.filter((x: any) => x.tabelle === 'shoot_day_plan')).toEqual([])
+
+    const k = zurueck.daten.projectId
+    const kopie = (await db.get(
+      'SELECT p.eighths, p.scene_ids, d.project_id FROM shoot_day_plan p JOIN shoot_days d ON d.id = p.shoot_day_id WHERE p.project_id = ?', [k])) as any
+    const neueSzenen = ((await db.all('SELECT id FROM scenes WHERE project_id = ? ORDER BY scene_number', [k])) as any[]).map((r) => Number(r.id))
+    expect({ ...kopie, scene_ids: JSON.parse(kopie.scene_ids) }).toEqual({ eighths: 13, scene_ids: neueSzenen, project_id: k })
   })
 })
 

@@ -163,6 +163,8 @@ const FIRMENBEZUG = new Set(['company_id', 'client_id', 'contact_id', 'agency_id
 const JSON_KENNUNGEN: Record<string, Record<string, string>> = {
   daily_reports: { scenes_completed: 'scenes', scenes_partial: 'scenes' },
   scheduling_suggestions: { scene_ids: 'scenes' },
+  // Der festgehaltene Plan eines Tages (AP DA2)
+  shoot_day_plan: { scene_ids: 'scenes' },
 }
 
 /** Spalten, die nie übernommen werden. */

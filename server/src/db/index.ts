@@ -1826,6 +1826,20 @@ export async function initDatabase() {
   await db.exec(`CREATE INDEX IF NOT EXISTS call_sheet_rides_dispo_idx ON call_sheet_rides (call_sheet_id)`)
   await db.exec(`ALTER TABLE script_revision_scenes ADD COLUMN IF NOT EXISTS story_day TEXT NOT NULL DEFAULT ''`)
   await db.exec(`ALTER TABLE script_revision_scenes ADD COLUMN IF NOT EXISTS pretimed_seconds INTEGER`)
+  // Der Plan eines Drehtags, wie er stand, bevor er wanderte (Seitenaufbau
+  // Dashboard, AP DA2, lib/tagesplan.ts). Je Tag eine Zeile, nie
+  // überschrieben. Mit eigener id: db.run, Papierkorb und Wiederherstellung
+  // hängen an jedes INSERT "RETURNING id" an.
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS shoot_day_plan (
+      id SERIAL PRIMARY KEY,
+      shoot_day_id INTEGER NOT NULL UNIQUE REFERENCES shoot_days(id) ON DELETE CASCADE,
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      eighths INTEGER NOT NULL,
+      scene_ids TEXT NOT NULL,
+      frozen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `)
   // Wiederholbar beim Start: Jedes Projekt ohne Unit bekommt seine
   // Haupteinheit - benannt wie seine Tage, falls die nicht "Haupteinheit"
   // heißen (das Testprojekt "Nordlicht" führt "Hauptteam"); maßgeblich ist der

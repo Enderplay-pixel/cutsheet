@@ -5,12 +5,13 @@ import { vorstoppSumme } from '../lib/vorstopp'
 import { coverSetsFuer, offeneCoverSets, OFFENE_COVER_SETS_JSON } from '../lib/coverSets'
 import { besetzungNachziehen } from '../lib/dispo'
 import { getUserProjectRole, requireMember, ROLE_RANK } from '../middleware/projectAuth'
-import { istIsoDatum } from '../lib/datum'
+import { istIsoDatum, heuteISO } from '../lib/datum'
 import { KEIN_DREHTAG } from '../lib/drehtage'
 import { teileEin, wochentageAus, naechsterArbeitstag, folgetageVerschieben, plaetzeAb, arbeitstageAb, plusTage } from '../lib/board'
 import { getHolidays } from '../services/holidays'
 import { inDenPapierkorb } from '../lib/papierkorb'
 import { hauptUnit, unitDesProjekts, effektiveUnit } from '../lib/units'
+import { planFesthalten } from '../lib/tagesplan'
 
 const router = Router()
 
@@ -83,8 +84,11 @@ function tagMitSummen(day: any, scenes: any[], banner: any[]) {
 const UNIT_SPALTEN = `u.name AS unit_name, u.short AS unit_short, u.color AS unit_color, COALESCE(u.is_main, true) AS unit_is_main`
 const UNIT_JOIN = (d: string) => `LEFT JOIN units u ON u.id = ${effektiveUnit(d)}`
 
+/** Der festgehaltene Plan des Tages in Achteln (AP DA2, lib/tagesplan.ts); ohne ihn null. */
+const PLAN_ACHTEL = `(SELECT p.eighths FROM shoot_day_plan p WHERE p.shoot_day_id = d.id) AS plan_eighths`
+
 async function getShootDayWithScenes(dayId: number | bigint) {
-  const day = await db.get(`SELECT d.*, ${UNIT_SPALTEN} FROM shoot_days d ${UNIT_JOIN('d')} WHERE d.id = ?`, [dayId]) as any
+  const day = await db.get(`SELECT d.*, ${UNIT_SPALTEN}, ${PLAN_ACHTEL} FROM shoot_days d ${UNIT_JOIN('d')} WHERE d.id = ?`, [dayId]) as any
   if (!day) return null
   // sds.id als zweite Ordnung: Die Spaltenansicht legt jede gezogene Szene
   // mit sort_order 0 ab - ohne zweite Ordnung war die Reihenfolge Zufall.
@@ -117,7 +121,7 @@ export async function ladeDrehtageMitSzenen(projectId: number | string) {
   // Tag - eine dritte Abfrage hätte die Regel oben gebrochen.
   const tage = (await db.all(
     `SELECT d.*, ${UNIT_SPALTEN}, COALESCE((SELECT json_agg(b ORDER BY b.sort_order, b.id) FROM shoot_day_banners b WHERE b.shoot_day_id = d.id), '[]'::json) AS banner,
-            ${OFFENE_COVER_SETS_JSON} AS offene_cover_sets
+            ${OFFENE_COVER_SETS_JSON} AS offene_cover_sets, ${PLAN_ACHTEL}
        FROM shoot_days d ${UNIT_JOIN('d')} WHERE d.project_id = ? ORDER BY (d.date = '') ASC, d.date ASC, d.id ASC`,
     [projectId, projectId]
   )) as any[]
@@ -279,7 +283,11 @@ router.post('/shoot-days/:id/scenes', async (req, res) => {
 
 // DELETE /api/shoot-days/:dayId/scenes/:sceneId
 router.delete('/shoot-days/:dayId/scenes/:sceneId', async (req, res) => {
-  await db.run('DELETE FROM shoot_day_scenes WHERE shoot_day_id = ? AND scene_id = ?', [req.params.dayId, req.params.sceneId])
+  await db.transaction(async (tx) => {
+    // Der Plan des Tages, bevor die Szene ihn verlässt (AP DA2)
+    await planFesthalten(tx, [Number(req.params.dayId)], heuteISO())
+    await tx.run('DELETE FROM shoot_day_scenes WHERE shoot_day_id = ? AND scene_id = ?', [req.params.dayId, req.params.sceneId])
+  })
   res.json({ data: await getShootDayWithScenes(parseInt(req.params.dayId)), error: null })
 })
 
@@ -341,6 +349,8 @@ router.post('/shoot-days/move-scene', async (req, res) => {
   const teil = fromDayId ? teile.find((t) => Number(t.shoot_day_id) === Number(fromDayId)) : null
   if (teile.length > 1 && teil) {
     await db.transaction(async (tx) => {
+      // Der Plan des Tages, bevor der Teil ihn verlässt (AP DA2)
+      if (Number(toDayId) !== Number(teil.shoot_day_id)) await planFesthalten(tx, [Number(teil.shoot_day_id)], heuteISO())
       if (!toDayId) {
         await tx.run('DELETE FROM shoot_day_scenes WHERE id = ?', [teil.id])
         return
@@ -365,6 +375,8 @@ router.post('/shoot-days/move-scene', async (req, res) => {
     // oder zwei gleichzeitigen Zuegen an mehreren Tagen - nachgemessen am
     // 23.09.2026: zwei parallele Aufrufe, danach lag die Szene an Tag 2 UND 3,
     // und jede Folgerechnung zaehlte sie doppelt.
+    // Vorher der Plan der Tage, die sie verlässt (AP DA2)
+    await planFesthalten(tx, teile.map((t) => Number(t.shoot_day_id)).filter((t) => t !== Number(toDayId)), heuteISO())
     await tx.run('DELETE FROM shoot_day_scenes WHERE scene_id = ?', [sceneId])
     void fromDayId
     if (toDayId) {
@@ -502,6 +514,8 @@ router.post('/projects/:projectId/drehplan/verschieben', async (req, res) => {
 
   if (vonTag !== null) {
     await db.transaction(async (tx) => {
+      // Der Plan des Tages, bevor Teile ihn verlassen (AP DA2)
+      if (vonTag !== zielTag) await planFesthalten(tx, [vonTag], heuteISO())
       for (const id of szenen) {
         const teil = await tx.get('SELECT id, eighths FROM shoot_day_scenes WHERE shoot_day_id = ? AND scene_id = ?', [vonTag, id]) as any
         if (!teil || vonTag === zielTag) continue
@@ -535,6 +549,8 @@ router.post('/projects/:projectId/drehplan/verschieben', async (req, res) => {
     const quellen = ((await tx.all('SELECT DISTINCT shoot_day_id FROM shoot_day_scenes WHERE scene_id = ANY(?::int[])', [szenen])) as any[])
       .map((r) => Number(r.shoot_day_id))
       .filter((t) => t !== zielTag)
+    // Der Plan dieser Tage, bevor die Szenen sie verlassen (AP DA2)
+    await planFesthalten(tx, quellen, heuteISO())
     // Wandert die Szene ganz, gilt am Ziel die ganze Szene (AP E6)
     if (zielTag !== null) {
       await tx.run('UPDATE shoot_day_scenes SET eighths = NULL WHERE shoot_day_id = ? AND scene_id = ANY(?::int[])', [zielTag, szenen])
@@ -610,6 +626,8 @@ router.post('/projects/:projectId/drehplan/tagesgrenze', async (req, res) => {
   const neueDaten = folgetageVerschieben(folgetage.map((t) => t.date), neuesDatum, wochentage, feiertage)
 
   const neuerTag = await db.transaction(async (tx) => {
+    // Der Plan des Tages, bevor der Rest an den neuen Tag geht (AP DA2)
+    await planFesthalten(tx, [tagId], heuteISO())
     for (const [i, t] of folgetage.entries()) await tx.run('UPDATE shoot_days SET date = ? WHERE id = ?', [neueDaten[i], t.id])
     const neu = (await tx.run(
       "INSERT INTO shoot_days (project_id, day_number, date, status, unit, unit_id, notes) VALUES (?, 0, ?, 'Geplant', ?, ?, '')",
@@ -663,6 +681,9 @@ router.delete('/projects/:projectId/drehplan/tagesgrenze/:dayId', async (req, re
   }
 
   await db.transaction(async (tx) => {
+    // Der Plan des folgenden Tages, bevor seine Szenen gehen (AP DA2); er
+    // kommt mit dem Tag in den Papierkorb
+    await planFesthalten(tx, [fid], heuteISO())
     // Steht eine Szene in beiden Tagen, bleibt die Zeile des ersten
     await tx.run(
       'DELETE FROM shoot_day_scenes WHERE shoot_day_id = ? AND scene_id IN (SELECT scene_id FROM shoot_day_scenes WHERE shoot_day_id = ?)',
@@ -802,6 +823,8 @@ router.post('/projects/:projectId/drehplan/teilen', async (req, res) => {
     return res.status(400).json({ data: null, error: `Der neue Teil hat mehr als 0 und weniger als ${hier} Achtel` })
   }
   await db.transaction(async (tx) => {
+    // Der Plan des Tages, bevor die Szene geteilt wird (AP DA2)
+    await planFesthalten(tx, [vonTag], heuteISO())
     await tx.run('UPDATE shoot_day_scenes SET eighths = ? WHERE id = ?', [hier - achtel, teil.id])
     const bleiben = await eintraegeDesTags(tx, zielTag)
     await tx.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id, sort_order, eighths) VALUES (?, ?, 0, ?)', [zielTag, szene, achtel])
@@ -826,7 +849,11 @@ router.put('/projects/:projectId/drehplan/teil', async (req, res) => {
   if (achtel !== null && (!Number.isInteger(achtel) || achtel <= 0 || achtel > 800)) {
     return res.status(400).json({ data: null, error: 'Ein Teil hat 1 bis 800 Achtel' })
   }
-  await db.run('UPDATE shoot_day_scenes SET eighths = ? WHERE id = ?', [achtel !== null && achtel >= Number(teil.ganz) ? null : achtel, teil.id])
+  await db.transaction(async (tx) => {
+    // Der Plan des Tages, bevor sich der Teil ändert (AP DA2)
+    await planFesthalten(tx, [tag], heuteISO())
+    await tx.run('UPDATE shoot_day_scenes SET eighths = ? WHERE id = ?', [achtel !== null && achtel >= Number(teil.ganz) ? null : achtel, teil.id])
+  })
   res.json({ data: { ok: true }, error: null })
 })
 
@@ -852,6 +879,8 @@ router.post('/projects/:projectId/drehplan/tauschen', async (req, res) => {
   }
   const [x, y] = ids.map((id) => tage.find((t) => Number(t.id) === id))
   await db.transaction(async (tx) => {
+    // Der Plan beider Tage, bevor ihre Szenen ein anderes Datum bekommen (AP DA2)
+    await planFesthalten(tx, ids, heuteISO())
     await tx.run('UPDATE shoot_days SET date = ? WHERE id = ?', [y.date, x.id])
     await tx.run('UPDATE shoot_days SET date = ? WHERE id = ?', [x.date, y.id])
     await nummeriereDrehtage(pid, tx)
@@ -1016,7 +1045,9 @@ router.post('/projects/:projectId/drehplan/restore/:versionId', async (req, res)
       gemessen.set(`${z.shoot_day_id}:${z.scene_id}`, Number(z.actual_minutes))
     }
 
-    // Alle Zuordnungen lösen, Drehtage und Szenen bleiben
+    // Alle Zuordnungen lösen, Drehtage und Szenen bleiben. Vorher den Plan
+    // der Tage festhalten, die schon da waren (AP DA2)
+    await planFesthalten(tx, ((await tx.all('SELECT id FROM shoot_days WHERE project_id = ?', [pid])) as any[]).map((d) => Number(d.id)), heuteISO())
     await tx.run('DELETE FROM shoot_day_scenes WHERE shoot_day_id IN (SELECT id FROM shoot_days WHERE project_id = ?)', [pid])
 
     // Zuordnungen aus der Version, Tage über ihre Nummer gefunden

@@ -4,6 +4,8 @@ import { vorstoppSumme, sekundenAus } from '../lib/vorstopp'
 import { abgedrehtAbgleichen } from '../lib/szenenstand'
 import { requireMember, getUserProjectRole, requireMemberVia, projectIdFromTable } from '../middleware/projectAuth'
 import { nettoDrehzeit } from '../lib/drehzeit'
+import { planFesthalten } from '../lib/tagesplan'
+import { heuteISO } from '../lib/datum'
 
 const router = Router()
 
@@ -233,8 +235,12 @@ router.post('/shoot-days/:dayId/daily-report', async (req, res) => {
     await db.run(`UPDATE daily_reports SET date=?, call_time=?, first_shot=?, lunch_in=?, lunch_out=?, wrap=?, scenes_completed=?, scenes_partial=?, pages_shot=?, total_setups=?, camera_rolls=?, sound_rolls=?, notes=?, production_notes=?, updated_at=datetime('now') WHERE id=?`, [date, call_time, first_shot, lunch_in, lunch_out, wrap, JSON.stringify(scenes_completed), JSON.stringify(scenes_partial), pages_shot, total_setups, camera_rolls, sound_rolls, notes, production_notes, existing.id])
     reportId = existing.id
   } else {
-    const result = await db.run(`INSERT INTO daily_reports (shoot_day_id, date, call_time, first_shot, lunch_in, lunch_out, wrap, scenes_completed, scenes_partial, pages_shot, total_setups, camera_rolls, sound_rolls, notes, production_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [req.params.dayId, date, call_time, first_shot, lunch_in, lunch_out, wrap, JSON.stringify(scenes_completed), JSON.stringify(scenes_partial), pages_shot, total_setups, camera_rolls, sound_rolls, notes, production_notes])
-    reportId = result.id
+    reportId = await db.transaction(async (tx) => {
+      // Der erste Bericht hält den Plan des Tages fest (AP DA2)
+      await planFesthalten(tx, [Number(req.params.dayId)], heuteISO())
+      const result = await tx.run(`INSERT INTO daily_reports (shoot_day_id, date, call_time, first_shot, lunch_in, lunch_out, wrap, scenes_completed, scenes_partial, pages_shot, total_setups, camera_rolls, sound_rolls, notes, production_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [req.params.dayId, date, call_time, first_shot, lunch_in, lunch_out, wrap, JSON.stringify(scenes_completed), JSON.stringify(scenes_partial), pages_shot, total_setups, camera_rolls, sound_rolls, notes, production_notes])
+      return result.id
+    })
   }
 
   // Gedrehte Filmzeit (AP E5): mitgeschickt gesetzt, sonst bleibt sie
