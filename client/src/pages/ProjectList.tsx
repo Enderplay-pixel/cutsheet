@@ -4,6 +4,7 @@ import { ProjektLoeschenDialog } from '@/lib/loeschen'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { formatDate } from '@/lib/utils'
+import { spannen } from '@/lib/drehzeitraum'
 import { ALL_FORMATS, isCreatorFormat, isCreatorProject } from '@/lib/projectKind'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
@@ -298,10 +299,15 @@ export function Component() {
                       {/* Hier stand eine zweite Demo-Plakette als eigenes Rasterelement:
                           Sie schob das Datum in die Pfeilspalte und den Pfeil in eine
                           neue Zeile. Die Plakette am Titel genügt. */}
+                      {/* Der Zeitraum aus dem Drehplan, sonst der geplante (AP ST1).
+                          Vorher die Spalten: SALZWIND bis 26.03.2027, der letzte
+                          Drehtag der Haupteinheit ist der 30.03.2027. */}
                       <span className="hidden sm:block text-right text-[13px] text-muted-foreground tabular-nums">
-                        {project.shoot_start
-                          ? <>{formatDate(project.shoot_start)}{project.shoot_end ? <><br />{formatDate(project.shoot_end)}</> : null}</>
-                          : '-'}
+                        {(() => {
+                          const z = spannen(project.drehzeitraum)[0]
+                          if (!z) return '-'
+                          return <>{formatDate(z.von)}{z.bis !== z.von ? <><br />{formatDate(z.bis)}</> : null}</>
+                        })()}
                       </span>
                       <ChevronRight className="hidden sm:block w-4 h-4 text-muted-foreground/50" />
                     </button>

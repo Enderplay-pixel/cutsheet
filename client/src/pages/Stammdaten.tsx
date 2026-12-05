@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { rueckfrage } from '@/components/ui/rueckfrage'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -23,6 +23,8 @@ import { onboardingFormatT } from '@/lib/texte/komponenten/OnboardingWizard'
 import { BUNDESLAENDER } from '@/lib/texte/Bundeslaender'
 import { arbeitszeitT as AZ } from '@/lib/texte/Arbeitszeit'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
+import { stammdatenT } from '@/lib/texte/Stammdaten'
+import type { Drehzeitraum, Zeitraum } from '@/lib/drehzeitraum'
 import { Checkbox } from '@/components/ui/checkbox'
 
 const FORMATS = ALL_FORMATS
@@ -381,9 +383,26 @@ export function Component() {
     )
   }
 
-  const shootDays = formData.shoot_start && formData.shoot_end
-    ? Math.ceil((new Date(formData.shoot_end).getTime() - new Date(formData.shoot_start).getTime()) / 86400000) + 1
-    : null
+  // Drehtage je Unit aus dem Drehplan, sonst der geplante Zeitraum der zwei
+  // Felder (Plan Seitenaufbau Stammdaten, AP ST1). Vorher rechnete die Seite
+  // Kalendertage und nannte sie Drehtage - gemessen am 05.12.2026: SALZWIND
+  // "26 Drehtage", der Drehplan hat 20 der Haupteinheit und 1 der 2. Unit.
+  const zeitraum: Drehzeitraum | undefined = project?.drehzeitraum
+  const ausDrehplan = zeitraum?.quelle === 'drehplan'
+  const drehtageZeile = (z: Zeitraum, unit?: string) => {
+    const text = unit
+      ? (z.tage === 1 ? stammdatenT.unitDrehtageEins : stammdatenT.unitDrehtage)
+      : (z.tage === 1 ? stammdatenT.drehtageEins : stammdatenT.drehtage)
+    return tt(text).replace('{unit}', unit ?? '').replace('{n}', String(z.tage))
+      .replace('{von}', formatDate(z.von)).replace('{bis}', formatDate(z.bis))
+  }
+  const endeVorBeginn = !!formData.shoot_start && !!formData.shoot_end && formData.shoot_end < formData.shoot_start
+  // Die Kalendertage rechnet der Server; sie stehen nur da, solange die Felder
+  // zeigen, was gespeichert ist - nicht mit einer Zahl zu älteren Daten
+  const geplant = zeitraum?.geplant
+  const kalendertage = geplant && geplant.kalendertage !== null
+    && (formData.shoot_start || null) === geplant.von && (formData.shoot_end || null) === geplant.bis
+    ? geplant.kalendertage : null
   const formatName = (f: string) => onboardingFormatT[f] ? tt(onboardingFormatT[f]) : f
   const statusName = (s: string) => projectsT.status[s] ? tt(projectsT.status[s]) : s
 
@@ -455,24 +474,47 @@ export function Component() {
       </FormSection>
 
       <FormSection icon={Calendar} title={tt(masterT.zeitraum)} anker="zeitraum">
-        <Field label={tt(masterT.drehbeginn)}>
-          <Input disabled={!darfSchreiben} type="date" min="1900-01-01" max="2200-12-31" value={formData.shoot_start || ''} onChange={e => update('shoot_start', e.target.value)} aria-label={tt(masterT.drehbeginn)} className="h-9" />
-        </Field>
-        <Field label={tt(masterT.drehschluss)}>
-          <Input disabled={!darfSchreiben} type="date" min={formData.shoot_start || '1900-01-01'} max="2200-12-31" value={formData.shoot_end || ''} onChange={e => update('shoot_end', e.target.value)} aria-label={tt(masterT.drehschluss)} className="h-9" />
-        </Field>
-        {shootDays !== null && (shootDays > 0 ? (
-          <div className="col-span-2 flex items-center gap-3 p-3 bg-primary/8 rounded-lg border border-primary/20">
-            <Calendar className="w-4 h-4 text-primary shrink-0" />
-            <p className="text-sm text-primary">
-              <span className="font-semibold">{tt(masterT.drehtage).replace('{n}', String(shootDays))}</span>
-              <span className="text-primary/70"> · {formatDate(formData.shoot_start)} - {formatDate(formData.shoot_end)}</span>
-            </p>
+        {ausDrehplan && zeitraum ? (
+          // Aus dem Drehplan nur lesend: Haupteinheit und weitere Units
+          // getrennt, nie zusammengezählt (R-2)
+          <div className="col-span-2 flex items-start gap-3 p-3 bg-primary/8 rounded-lg border border-primary/20">
+            <Calendar className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+            <div className="min-w-0 space-y-1 text-sm text-primary">
+              {zeitraum.haupt && <p className="font-semibold">{drehtageZeile(zeitraum.haupt)}</p>}
+              {zeitraum.weitere.map(u => (
+                <p key={u.unit_id ?? u.name} className={zeitraum.haupt ? 'text-primary/80' : 'font-semibold'}>{drehtageZeile(u, u.name)}</p>
+              ))}
+              <Link to={`/projects/${pid}/drehplan`} className="inline-block text-xs underline underline-offset-2 hover:text-primary/80">
+                {tt(stammdatenT.imDrehplan)}
+              </Link>
+            </div>
           </div>
         ) : (
-          // Vorher stand hier eine negative Zahl ("-2 Drehtage" bei drei Tagen Rückstand)
-          <p className="col-span-2 text-sm text-destructive">{tt(masterT.endeVorBeginn)}</p>
-        ))}
+          <>
+            <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{tt(stammdatenT.geplant)}</p>
+            <Field label={tt(masterT.drehbeginn)}>
+              <Input disabled={!darfSchreiben} type="date" min="1900-01-01" max="2200-12-31" value={formData.shoot_start || ''} onChange={e => update('shoot_start', e.target.value)} aria-label={tt(masterT.drehbeginn)} className="h-9" />
+            </Field>
+            <Field label={tt(masterT.drehschluss)}>
+              <Input disabled={!darfSchreiben} type="date" min={formData.shoot_start || '1900-01-01'} max="2200-12-31" value={formData.shoot_end || ''} onChange={e => update('shoot_end', e.target.value)} aria-label={tt(masterT.drehschluss)} className="h-9" />
+            </Field>
+            {endeVorBeginn ? (
+              // Vorher stand hier eine negative Zahl ("-2 Drehtage" bei drei Tagen Rückstand)
+              <p className="col-span-2 text-sm text-destructive">{tt(masterT.endeVorBeginn)}</p>
+            ) : kalendertage !== null && (
+              // Kalendertage, nie "Drehtage": Gedreht wird nicht an jedem Tag (R-3)
+              <div className="col-span-2 flex items-center gap-3 p-3 bg-muted/40 rounded-lg border border-border/60">
+                <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
+                <p className="text-sm">{tt(stammdatenT.kalendertage).replace('{n}', String(kalendertage))}</p>
+              </div>
+            )}
+          </>
+        )}
+        {project?.fertigstellung && (
+          <p className="col-span-2 text-sm text-muted-foreground">
+            {tt(stammdatenT.fertigstellung).replace('{datum}', formatDate(project.fertigstellung))}
+          </p>
+        )}
       </FormSection>
 
       {settingsData && (

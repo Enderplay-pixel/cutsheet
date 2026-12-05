@@ -68,7 +68,7 @@ export function istAktiv(t: DrehTag): boolean {
 }
 
 /** Leer heißt Haupteinheit (lib/units.ts). */
-const istHaupt = (t: DrehTag) => t.unit_is_main !== false
+export const istHaupt = (t: DrehTag) => t.unit_is_main !== false
 
 /** Z2: aktiv und abgedreht, oder vergangen mit Tagesbericht. */
 function istGedreht(t: DrehTag, heute: string, mitBericht: Set<number>): boolean {

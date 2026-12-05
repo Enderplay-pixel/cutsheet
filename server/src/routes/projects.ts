@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { drehstand, istAktiv } from '../lib/drehstand'
 import { effektiveUnit } from '../lib/units'
+import { drehzeitraeume, drehzeitraumLaden, fertigstellungLaden } from '../lib/drehzeitraum'
 import { validate } from '../middleware/validate'
 import { ProjectSchema } from '../schemas'
 import { getUserProjectRole, requireMember, ROLE_RANK } from '../middleware/projectAuth'
@@ -14,6 +15,17 @@ import { ueberstundenNeuRechnen } from '../lib/arbeitszeitProjekt'
 import { massgeblicheKalkulation, massgeblicherFinanzierungsplan, ausKalkulation } from '../lib/kalkulation'
 
 const router = Router()
+
+/**
+ * Den Drehzeitraum aus dem Drehplan an jedes Projekt der Liste hängen (Plan
+ * Seitenaufbau Stammdaten, AP ST1). Gemessen am 05.12.2026: Die Liste zeigte
+ * für SALZWIND den Drehschluss der Spalte (26.03.2027), der letzte aktive Tag
+ * der Haupteinheit ist der 30.03.2027.
+ */
+async function mitDrehzeitraum(projekte: any[]) {
+  const zeitraeume = await drehzeitraeume(db, projekte)
+  return projekte.map((p) => ({ ...p, drehzeitraum: zeitraeume.get(Number(p.id)) }))
+}
 
 /**
  * Formate, die ein Creator-Projekt ergeben. Solche Projekte brauchen keinen
@@ -36,7 +48,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
     const projects = await db.all(`
       SELECT DISTINCT p.*, 'admin' AS my_role FROM projects p WHERE p.archived = ? ORDER BY p.updated_at DESC
     `, [showArchived ? 1 : 0])
-    return res.json({ data: projects, error: null })
+    return res.json({ data: await mitDrehzeitraum(projects), error: null })
   }
 
   // Die eigene Rolle je Projekt mitliefern: die Liste bietet Duplizieren,
@@ -53,7 +65,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       AND p.archived = ?
     ORDER BY p.updated_at DESC
   `, [user.id, user.id, user.id, user.id, showArchived ? 1 : 0])
-  res.json({ data: projects, error: null })
+  res.json({ data: await mitDrehzeitraum(projects), error: null })
 })
 
 // PATCH /api/projects/:id/archive
@@ -178,8 +190,14 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
 
   const settings = await db.get('SELECT * FROM project_settings WHERE project_id = ?', [projectId])
   const my_role = (req as any).projectRole ?? 'admin'
+  // Drehtage je Unit aus dem Drehplan, sonst der geplante Zeitraum der
+  // Spalten; Fertigstellung aus dem Postplan (AP ST1, R-1 bis R-4)
+  const [drehzeitraum, fertigstellung] = await Promise.all([
+    drehzeitraumLaden(db, project),
+    fertigstellungLaden(db, projectId),
+  ])
 
-  res.json({ data: { ...project as object, settings, my_role }, error: null })
+  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung }, error: null })
 })
 
 /** Ein Datum im Format JJJJ-MM-TT zwischen 1900 und 2200, sonst false. */

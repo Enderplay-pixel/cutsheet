@@ -4,6 +4,7 @@ import { db } from '../db'
 import { generatePdf } from './pdf'
 import { kalkulationsAufbau } from '../lib/kalkulationsAufbau'
 import { ausKalkulation, zeilenAusKalkulation } from '../lib/kalkulation'
+import { drehzeitraumLaden } from '../lib/drehzeitraum'
 import {
   renderDocument, table, stats, section, definitions, badge, fmtMoney, fmtDate,
 } from '../lib/documentLayout'
@@ -25,7 +26,14 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
   const crew = await db.all('SELECT * FROM crew WHERE project_id = ? ORDER BY sort_order ASC', [pid]) as any[]
   const cast = await db.all('SELECT c.*, ch.name as character_name FROM "cast" c LEFT JOIN characters ch ON c.character_id = ch.id WHERE c.project_id = ? ORDER BY c.id ASC', [pid]) as any[]
   const locations = await db.all('SELECT * FROM locations WHERE project_id = ?', [pid]) as any[]
-  const shootDays = await db.all('SELECT * FROM shoot_days WHERE project_id = ? ORDER BY day_number ASC', [pid]) as any[]
+  // Drehtage und Drehzeitraum aus dem Drehplan, sonst der geplante Zeitraum
+  // der Spalten (Plan Seitenaufbau Stammdaten, AP ST1). Vorher zählte hier
+  // jeder Drehtag, auch Reserve, ausgefallene Tage und die 2. Unit, und der
+  // Zeitraum kam aus den Spalten (SALZWIND: bis 26.03.2027 statt 30.03.2027).
+  const zeitraum = await drehzeitraumLaden(db, project)
+  const drehtage = zeitraum.haupt?.tage ?? 0
+  const von = zeitraum.haupt?.von ?? zeitraum.geplant?.von ?? null
+  const bis = zeitraum.haupt?.bis ?? zeitraum.geplant?.bis ?? null
 
   // Budget
   const budgetVersions = await db.all("SELECT * FROM budget_versions WHERE project_id = ? ORDER BY (status = 'Aktiv') DESC, created_at DESC LIMIT 1", [pid]) as any[]
@@ -86,9 +94,10 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
       director: project.director,
       producer: project.producer,
       production_company: project.production_company,
-      shoot_start: project.shoot_start,
-      shoot_end: project.shoot_end,
-      total_shoot_days: shootDays.length,
+      shoot_start: von,
+      shoot_end: bis,
+      total_shoot_days: drehtage,
+      drehzeitraum: zeitraum,
     },
     crew_key_positions: keyCrew.map((c: any) => ({ name: c.name, role: c.role, department: c.department })),
     cast_main: cast.slice(0, 5).map((c: any) => ({ actor: c.actor_name, character: c.character_name, fee_per_day_eur: c.fee_per_day / 100 })),
@@ -110,7 +119,7 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
     },
     regional_impact: {
       cities: locationsByCity,
-      shoot_days_local: shootDays.length,
+      shoot_days_local: drehtage,
     },
     generated_at: new Date().toISOString(),
   }
@@ -144,7 +153,7 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
             value: gap === null ? '-' : fmtMoney(Math.abs(gap)),
             hint: gap === null ? undefined : gap > 0 ? 'noch offen' : 'vollständig finanziert',
           },
-          { label: 'Drehtage', value: shootDays.length },
+          { label: 'Drehtage', value: drehtage },
         ]) +
         section('Eckdaten', definitions([
           { label: 'Titel', value: project.title },
@@ -154,8 +163,14 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
           { label: 'Regie', value: project.director },
           { label: 'Produktion', value: project.producer },
           { label: 'Produktionsfirma', value: project.production_company },
-          { label: 'Drehzeitraum', value: [project.shoot_start, project.shoot_end].filter(Boolean).length === 2
-              ? `${fmtDate(project.shoot_start)} - ${fmtDate(project.shoot_end)}` : null },
+          // Geplant heißt: Der Drehplan hat noch keinen Tag (R-3)
+          { label: 'Drehzeitraum', value: von && bis
+              ? `${fmtDate(von)} - ${fmtDate(bis)}${zeitraum.quelle === 'geplant' ? ' (geplant)' : ''}` : null },
+          // Die anderen Units getrennt, nie mit der Haupteinheit zusammengezählt (R-2)
+          ...zeitraum.weitere.map((u) => ({
+            label: u.name,
+            value: `${u.tage} ${u.tage === 1 ? 'Drehtag' : 'Drehtage'}, ${u.von === u.bis ? fmtDate(u.von) : `${fmtDate(u.von)} - ${fmtDate(u.bis)}`}`,
+          })),
           { label: 'Synopsis', value: project.synopsis, wide: true },
         ])) +
         section('Schlüsselpositionen', table({

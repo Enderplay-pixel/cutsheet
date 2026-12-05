@@ -762,7 +762,6 @@ export const masterT = {
   zeitraum:           { en: 'Production period',     de: 'Produktionszeitraum',     fr: 'Période de production'   },
   drehbeginn:         { en: 'First shoot day',       de: 'Drehbeginn',              fr: 'Début du tournage'       },
   drehschluss:        { en: 'Last shoot day',        de: 'Drehschluss',             fr: 'Fin du tournage'         },
-  drehtage:           { en: '{n} shoot days',        de: '{n} Drehtage',            fr: '{n} jours de tournage'   },
   endeVorBeginn:      { en: 'The last shoot day is before the first', de: 'Drehschluss liegt vor dem Drehbeginn', fr: 'La fin du tournage précède le début' },
   einstellungen:      { en: 'Production settings',   de: 'Produktionseinstellungen', fr: 'Paramètres de production' },
   nurAdmins:          { en: 'Only project admins can change the production settings.', de: 'Nur Projekt-Admins können die Produktionseinstellungen ändern.', fr: 'Seuls les administrateurs du projet peuvent modifier les paramètres de production.' },

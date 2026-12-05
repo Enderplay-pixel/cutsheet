@@ -6706,3 +6706,50 @@ describe('Dashboard: Die Zahlen stimmen (Seitenaufbau Dashboard, AP DA1)', () =>
     expect(danach.scheduled_scenes).toBe(2)
   })
 })
+
+describe('Stammdaten: Drehzeitraum aus dem Drehplan (Seitenaufbau Stammdaten, AP ST1)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  // Gemessen am 05.12.2026: Die Stammdaten von SALZWIND zeigten "26 Drehtage"
+  // (Kalendertage der Spalten); der Drehplan hat 20 Tage der Haupteinheit bis
+  // zum 30.03.2027 und 1 der 2. Unit
+  it('GET /:id liefert drehzeitraum und fertigstellung, die Projektliste denselben Zeitraum', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id, shoot_start, shoot_end) VALUES (?, ?, ?, ?)',
+      ['Zeitraum ST1', nutzerId, '2099-03-01', '2099-03-26'])).id
+
+    // Ohne Drehtage gelten die Spalten, als geplant mit Kalendertagen
+    let projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.drehzeitraum).toEqual({ quelle: 'geplant', haupt: null, weitere: [], geplant: { von: '2099-03-01', bis: '2099-03-26', kalendertage: 26 } })
+    expect(projekt.fertigstellung).toBeNull()
+
+    await hole(`/api/projects/${p}/units`, tokenInhaber)
+    const zweite = (await sende(`/api/projects/${p}/units`, { name: '2. Unit', short: '2U' })).daten
+    const tag = async (date: string, status: string, unit_id?: number) => {
+      const t = (await sende(`/api/projects/${p}/shoot-days`, { date, ...(unit_id ? { unit_id } : {}) })).daten
+      await db.run('UPDATE shoot_days SET status = ? WHERE id = ?', [status, t.id])
+    }
+    await tag('2099-03-01', 'Geplant')
+    await tag('2099-03-30', 'Geplant')
+    await tag('2099-03-31', 'Reserve')
+    await tag('2099-03-04', 'Geplant', zweite.id)
+    await tag('2099-03-09', 'Reserve', zweite.id)
+    // Ein Tag ohne Unit gehört zur Haupteinheit (lib/units.ts)
+    await db.run("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 99, '2099-03-15', 'Geplant')", [p])
+    await db.run("INSERT INTO post_phases (project_id, phase, end_date) VALUES (?, 'Rohschnitt', '2099-05-01'), (?, 'Mischung', '2099-06-12'), (?, 'Ablieferung', '')", [p, p, p])
+
+    projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.drehzeitraum).toEqual({
+      quelle: 'drehplan',
+      haupt: { von: '2099-03-01', bis: '2099-03-30', tage: 3 },
+      weitere: [{ unit_id: zweite.id, name: '2. Unit', kurz: '2U', von: '2099-03-04', bis: '2099-03-04', tage: 1 }],
+      geplant: null,
+    })
+    expect(projekt.fertigstellung).toBe('2099-06-12')
+    // Die Spalten bleiben gespeichert, nichts wird umgeschrieben
+    expect([projekt.shoot_start, projekt.shoot_end]).toEqual(['2099-03-01', '2099-03-26'])
+
+    const liste = (await hole('/api/projects', tokenInhaber)).daten
+    expect(liste.find((x: any) => x.id === p).drehzeitraum).toEqual(projekt.drehzeitraum)
+  })
+})

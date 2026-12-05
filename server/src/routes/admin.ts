@@ -6,6 +6,7 @@ import { requireAuth, requireRole, vergissKonto, beendeAlleSitzungen } from '../
 import { appBasisUrl } from '../lib/mailversand'
 import { projekteRegeln, projekteZurueckgeben } from '../lib/kontoloeschung'
 import { istDauerAdmin, DAUERADMIN_FEHLER } from '../lib/dauerAdmin'
+import { drehzeitraeume } from '../lib/drehzeitraum'
 
 const router = Router()
 
@@ -302,8 +303,11 @@ router.get('/projects', async (_req: Request, res: Response) => {
     FROM projects p
     LEFT JOIN users u ON u.id = p.owner_id
     ORDER BY p.updated_at DESC
-  `, [])
-  res.json({ data: projects, error: null })
+  `, []) as any[]
+  // AdminStats zählt aktive Produktionen nach dem Drehzeitraum aus dem
+  // Drehplan, nicht nach den Spalten (Plan Seitenaufbau Stammdaten, AP ST1)
+  const zeitraeume = await drehzeitraeume(db, projects)
+  res.json({ data: projects.map((p) => ({ ...p, drehzeitraum: zeitraeume.get(Number(p.id)) })), error: null })
 })
 
 // ─── DELETE /api/admin/users/:id ─────────────────────────────────────────────

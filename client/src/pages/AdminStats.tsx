@@ -13,6 +13,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { cn, heuteISO } from '@/lib/utils'
+import { spannen } from '@/lib/drehzeitraum'
 
 const API_BASE = '/api'
 async function req<T>(path: string, options?: RequestInit): Promise<T> {
@@ -87,12 +88,12 @@ export function Component() {
   // Aktiv: im Status Produktion oder in den letzten 30 Tagen gedreht. Vorher
   // zählte jeder Drehbeginn nach dieser Grenze, auch einer im nächsten Jahr -
   // gemessen: ein Projekt mit Dreh im März 2027 hob die Zahl von 68 auf 69.
+  // Gedreht heißt seit AP ST1: an einem aktiven Tag irgendeiner Unit im
+  // Drehplan, ohne Drehplan im geplanten Zeitraum - nicht nach den Spalten.
   const activeProductions = (projects || []).filter((p: any) => {
     if (p.archived) return false
     if (p.status === 'Produktion') return true
-    const start = p.shoot_start ? String(p.shoot_start).slice(0, 10) : null
-    const ende = p.shoot_end ? String(p.shoot_end).slice(0, 10) : start
-    return !!start && start <= heute && !!ende && ende >= grenze
+    return spannen(p.drehzeitraum).some((z) => z.von <= heute && z.bis >= grenze)
   }).length
   // Vorher stand hier die Länge der Tabelle unten - immer höchstens 10
   const registrierungen30 = (users || []).filter((u: any) => u.created_at && new Date(u.created_at) >= vor30Tagen).length
