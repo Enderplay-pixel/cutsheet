@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express'
 import { db } from '../db'
-import { KEIN_DREHTAG_SQL } from '../lib/drehtage'
+import { drehstand, istAktiv } from '../lib/drehstand'
+import { effektiveUnit } from '../lib/units'
 import { validate } from '../middleware/validate'
 import { ProjectSchema } from '../schemas'
 import { getUserProjectRole, requireMember, ROLE_RANK } from '../middleware/projectAuth'
@@ -486,19 +487,26 @@ router.get('/:id/stats', requireAuth, async (req: Request, res: Response) => {
 
   const pid = req.params.id
 
+  // Drehtage, Szenen und Seiten rechnet lib/drehstand.ts (Plan Seitenaufbau
+  // Dashboard, AP DA1). Gemessen am 30.11.2026: Hier zählten Reserve- und
+  // ausgefallene Tage und beide Units als Drehtage (SALZWIND 22 statt 20 und
+  // 1 der 2. Unit) und Szenen auf ausgefallenen Tagen als eingeplant.
+  const heute = heuteISO()
+  const [tage, szenen, zuordnungen, berichte] = await Promise.all([
+    db.all(`SELECT d.*, u.name AS unit_name, u.short AS unit_short, COALESCE(u.is_main, true) AS unit_is_main, u.sort_order AS unit_sort
+              FROM shoot_days d LEFT JOIN units u ON u.id = ${effektiveUnit('d')}
+             WHERE d.project_id = ? ORDER BY COALESCE(u.sort_order, 0), d.date, d.day_number, d.id`, [pid]),
+    db.all('SELECT id, eighths, omitted, shot_status FROM scenes WHERE project_id = ?', [pid]),
+    db.all(`SELECT sds.shoot_day_id, sds.scene_id FROM shoot_day_scenes sds
+              JOIN shoot_days sd ON sd.id = sds.shoot_day_id WHERE sd.project_id = ?`, [pid]),
+    db.all(`SELECT dr.shoot_day_id, dr.pages_shot, dr.total_setups FROM daily_reports dr
+              JOIN shoot_days sd ON sd.id = dr.shoot_day_id WHERE sd.project_id = ?`, [pid]),
+  ]) as any[][]
+  const stand = drehstand({ tage, szenen, zuordnungen, berichte, heute })
   // Entfallene Szenen (AP A3) zählen nicht mit
-  const total_scenes = ((await db.get('SELECT COUNT(*) as c FROM scenes WHERE project_id = ? AND NOT omitted', [pid])) as any).c
-  const shot_scenes = ((await db.get("SELECT COUNT(*) as c FROM scenes WHERE project_id = ? AND shot_status = 'abgedreht'", [pid])) as any).c
-  const scheduled_scenes = ((await db.get(`
-    SELECT COUNT(DISTINCT scene_id) as c FROM shoot_day_scenes sds
-    JOIN shoot_days sd ON sds.shoot_day_id = sd.id
-    WHERE sd.project_id = ?
-  `, [pid])) as any).c
-  const total_shoot_days = ((await db.get('SELECT COUNT(*) as c FROM shoot_days WHERE project_id = ?', [pid])) as any).c
-  const completed_shoot_days = ((await db.get("SELECT COUNT(*) as c FROM shoot_days WHERE project_id = ? AND status = 'Abgedreht'", [pid])) as any).c
+  const total_scenes = szenen.filter((s) => !s.omitted).length
   const total_cast = ((await db.get('SELECT COUNT(*) as c FROM cast WHERE project_id = ?', [pid])) as any).c
   const total_crew = ((await db.get('SELECT COUNT(*) as c FROM crew WHERE project_id = ?', [pid])) as any).c
-  const pagesRow = await db.get('SELECT COALESCE(SUM(eighths), 0) as s FROM scenes WHERE project_id = ? AND NOT omitted', [pid]) as any
   // Die aktive Fassung, sonst die neueste (lib/kalkulation.ts)
   const budgetRow = { s: (await massgeblicheKalkulation(pid))?.total_cents ?? 0 }
   // Der Finanzierungsplan, der gilt - wie Konfliktradar und Kopf des Plans
@@ -510,20 +518,26 @@ router.get('/:id/stats', requireAuth, async (req: Request, res: Response) => {
   // date ist Text: '' bei undatierten Tagen. Vorher date::date - ein einziger
   // undatierter Drehtag ließ die ganze Übersicht scheitern (gemessen am
   // 25.10.2026). "Heute" in deutscher Zeit, nicht in der der Datenbank.
-  const next_shoot_day = await db.get(`
-    SELECT * FROM shoot_days WHERE project_id = ? AND date <> '' AND date >= ? AND status NOT IN ${KEIN_DREHTAG_SQL}
-    ORDER BY date ASC LIMIT 1
-  `, [pid, heuteISO()])
+  // Drehen zwei Units am selben Datum, kommt die Haupteinheit zuerst; vorher
+  // war es irgendeiner der Tage (ORDER BY date LIMIT 1).
+  const next_shoot_day = tage
+    .filter((t) => istAktiv(t) && String(t.date).slice(0, 10) >= heute)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date))
+      || Number(b.unit_is_main) - Number(a.unit_is_main)
+      || (Number(a.unit_sort) || 0) - (Number(b.unit_sort) || 0)
+      || a.day_number - b.day_number)[0]
 
   res.json({
     data: {
       total_scenes,
-      shot_scenes,
-      scheduled_scenes,
-      unscheduled_scenes: total_scenes - scheduled_scenes,
-      total_shoot_days,
-      completed_shoot_days,
-      total_pages: pagesRow.s / 8,
+      shot_scenes: stand.gedrehteSzenen,
+      scheduled_scenes: stand.eingeplant,
+      unscheduled_scenes: total_scenes - stand.eingeplant,
+      // Haupteinheit; die anderen Units getrennt mit Kürzel (Z1)
+      total_shoot_days: stand.drehtage.haupt,
+      weitere_drehtage: stand.drehtage.weitere,
+      completed_shoot_days: stand.gedrehteTage.haupt,
+      total_pages: stand.seiten.gesamt / 8,
       total_cast,
       total_crew,
       budget_total_cents: budgetRow.s,

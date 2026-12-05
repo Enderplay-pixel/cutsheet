@@ -27,10 +27,13 @@ export const topBarTexteT = {
 
 /** Weitere Texte für components/layout/TopBar.tsx */
 export const topBarDrehtagT = {
-  oeffnen:  { de: 'Drehtag {n} öffnen', en: 'Open shoot day {n}', fr: 'Ouvrir le jour de tournage {n}' },
-  heute:    { de: 'Drehtag {n} - HEUTE', en: 'Shoot day {n} - TODAY', fr: "Jour de tournage {n} - AUJOURD'HUI" },
-  morgen:   { de: 'Drehtag {n} - morgen', en: 'Shoot day {n} - tomorrow', fr: 'Jour de tournage {n} - demain' },
-  inTagen:  { de: 'Drehtag {n} in {d} Tagen', en: 'Shoot day {n} in {d} days', fr: 'Jour de tournage {n} dans {d} jours' },
+  // {tag} ist "Drehtag 4", in einer anderen Unit "2U Tag 1" (Seitenaufbau Dashboard, AP DA1)
+  drehtag:  { de: 'Drehtag {n}', en: 'Shoot day {n}', fr: 'Jour de tournage {n}' },
+  unitTag:  { de: 'Tag {n}', en: 'Day {n}', fr: 'Jour {n}' },
+  oeffnen:  { de: '{tag} öffnen', en: 'Open: {tag}', fr: 'Ouvrir : {tag}' },
+  heute:    { de: '{tag} - HEUTE', en: '{tag} - TODAY', fr: "{tag} - AUJOURD'HUI" },
+  morgen:   { de: '{tag} - morgen', en: '{tag} - tomorrow', fr: '{tag} - demain' },
+  inTagen:  { de: '{tag} in {d} Tagen', en: '{tag} in {d} days', fr: '{tag} dans {d} jours' },
 } satisfies Record<string, Text>
 
 /** Seitentitel ohne Eintrag in topBarT.pageTitles */

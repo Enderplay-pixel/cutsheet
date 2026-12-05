@@ -14,6 +14,7 @@ import { arbeitsplatzT } from '@/lib/texte/Arbeitsplatz'
 import { useEinfuehrungHier, useEinfuehrungStore } from '@/lib/einfuehrung'
 import { einfuehrungT } from '@/lib/texte/Einfuehrung'
 import { Speicheranzeige } from '@/components/layout/Speicherstand'
+import { mitUnit, unitKuerzel } from '@/lib/units'
 
 // Strg+K und ⌘K öffnen beide die Suche; angezeigt wird, was auf der Tastatur steht
 const IST_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -50,6 +51,13 @@ export function TopBar({ onSearchOpen }: TopBarProps) {
   const daysUntilShoot = stats?.next_shoot_day?.date
     ? differenceInCalendarDays(parseISO(stats.next_shoot_day.date), new Date())
     : null
+  // Der Tag mit seiner Unit: "Drehtag 4", in einer anderen Unit "2U Tag 1"
+  // wie im Drehplan und in der Tagesdispo. Vorher stand bei einem Tag der
+  // 2. Unit nur "Drehtag 1" (Seitenaufbau Dashboard, M8, AP DA1).
+  const naechster = stats?.next_shoot_day
+  const tagName = naechster
+    ? (unitKuerzel(naechster) ? mitUnit(tt(topBarDrehtagT.unitTag), naechster) : tt(topBarDrehtagT.drehtag)).replace('{n}', String(naechster.day_number))
+    : ''
 
   return (
     <header className={cn(
@@ -89,7 +97,7 @@ export function TopBar({ onSearchOpen }: TopBarProps) {
         <button
           // Direkt in die Dispo dieses Tages - ohne Kennung zeigte die Seite Tag 1
           onClick={() => navigate(`/projects/${projectId}/tagesdispo/${stats.next_shoot_day.id}`)}
-          title={tt(topBarDrehtagT.oeffnen).replace('{n}', String(stats.next_shoot_day.day_number))}
+          title={tt(topBarDrehtagT.oeffnen).replace('{tag}', tagName)}
           className={cn(
             'hidden md:flex items-center gap-2 h-8 pl-3 pr-3.5 rounded-full text-xs font-medium tabular-nums',
             'transition-[background-color,color] duration-150 active:scale-[0.97]',
@@ -100,10 +108,10 @@ export function TopBar({ onSearchOpen }: TopBarProps) {
         >
           <span className={cn('pulse-dot w-1.5 h-1.5 rounded-full shrink-0', daysUntilShoot === 0 ? 'bg-primary-foreground' : 'bg-signal')} aria-hidden />
           {daysUntilShoot === 0
-            ? tt(topBarDrehtagT.heute).replace('{n}', String(stats.next_shoot_day.day_number))
+            ? tt(topBarDrehtagT.heute).replace('{tag}', tagName)
             : daysUntilShoot === 1
-              ? tt(topBarDrehtagT.morgen).replace('{n}', String(stats.next_shoot_day.day_number))
-              : tt(topBarDrehtagT.inTagen).replace('{n}', String(stats.next_shoot_day.day_number)).replace('{d}', String(daysUntilShoot))}
+              ? tt(topBarDrehtagT.morgen).replace('{tag}', tagName)
+              : tt(topBarDrehtagT.inTagen).replace('{tag}', tagName).replace('{d}', String(daysUntilShoot))}
         </button>
       )}
 

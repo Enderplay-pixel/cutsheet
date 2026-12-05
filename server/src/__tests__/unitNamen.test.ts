@@ -34,4 +34,13 @@ describe('Tage in Auswahllisten', () => {
     expect(teil).toMatch(/unit_short/)
     expect(teil).toMatch(/unit_is_main/)
   })
+
+  // Seitenaufbau Dashboard, M8 und AP DA1: Die Kopfleiste nannte einen Tag
+  // der 2. Unit "Drehtag 1", ohne Kürzel
+  it('die Kopfleiste nennt den nächsten Tag mit seiner Unit', () => {
+    const kopf = fs.readFileSync(path.join(__dirname, '../../../client/src/components/layout/TopBar.tsx'), 'utf-8')
+    expect(kopf).toMatch(/unitKuerzel\(naechster\)/)
+    expect(kopf).toMatch(/mitUnit\(/)
+    expect(kopf).not.toMatch(/String\(stats\.next_shoot_day\.day_number\)/)
+  })
 })

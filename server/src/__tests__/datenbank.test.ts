@@ -6649,3 +6649,60 @@ describe('Stundenzettel: Freigabe in Stufen (AP E8)', () => {
     expect(await ueberstundenNeuRechnen(db, a.p, false)).toBe(0)
   })
 })
+
+describe('Dashboard: Die Zahlen stimmen (Seitenaufbau Dashboard, AP DA1)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  // Gemessen am 30.11.2026: SALZWIND zeigte 22 Drehtage statt 20 und 1 der
+  // 2. Unit, die Messkopie 767 154 eingeplante Szenen statt 150
+  it('stats: Reserve und Ausgefallen zählen nicht, 2. Unit getrennt, Szene am ausgefallenen Tag nicht eingeplant', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['Zahlen DA1', nutzerId])).id
+    await hole(`/api/projects/${p}/units`, tokenInhaber)
+    const zweite = (await sende(`/api/projects/${p}/units`, { name: '2. Unit', short: '2U' })).daten
+    const tag = async (date: string, status: string, unit_id?: number) => {
+      const t = (await sende(`/api/projects/${p}/shoot-days`, { date, ...(unit_id ? { unit_id } : {}) })).daten
+      await db.run('UPDATE shoot_days SET status = ? WHERE id = ?', [status, t.id])
+      return t
+    }
+    const vergangen = await tag('2020-01-06', 'Abgedreht')
+    const erster = await tag('2099-03-01', 'Geplant')
+    await tag('2099-03-02', 'Reserve')
+    const ausgefallen = await tag('2099-03-03', 'Ausgefallen')
+    const letzter = await tag('2099-03-04', 'Geplant')
+    const zweiteTag = await tag('2099-03-01', 'Geplant', zweite.id)
+    const szene = async (nr: string, art: { omitted?: boolean; abgedreht?: boolean } = {}) =>
+      (await db.run('INSERT INTO scenes (project_id, scene_number, omitted, shot_status) VALUES (?, ?, ?, ?)',
+        [p, nr, !!art.omitted, art.abgedreht ? 'abgedreht' : 'offen'])).id
+    const plane = (tagId: number, szeneId: number) => db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [tagId, szeneId])
+    const [gedreht, normal, nurAusgefallen, entfallen, geteilt] =
+      [await szene('1', { abgedreht: true }), await szene('2'), await szene('3'), await szene('4', { omitted: true }), await szene('5')]
+    await plane(vergangen.id, gedreht)
+    await plane(erster.id, normal)
+    await plane(ausgefallen.id, nurAusgefallen)
+    await plane(letzter.id, entfallen)
+    await plane(erster.id, geteilt)
+    await plane(zweiteTag.id, geteilt)
+
+    const stats = (await hole(`/api/projects/${p}/stats`, tokenInhaber)).daten
+    expect(stats).toMatchObject({
+      total_shoot_days: 3,
+      weitere_drehtage: [{ unit_id: zweite.id, unit: '2U', anzahl: 1 }],
+      completed_shoot_days: 1,
+      total_scenes: 4,
+      scheduled_scenes: 3,
+      unscheduled_scenes: 1,
+      shot_scenes: 1,
+    })
+    // Zwei Units am selben Datum: die Haupteinheit zuerst, mit ihrer Unit
+    expect(stats.next_shoot_day).toMatchObject({ id: erster.id, day_number: erster.day_number, unit_is_main: true })
+
+    // Ist der Tag der Haupteinheit Reserve, kommt der Tag der 2. Unit, mit Kürzel
+    await db.run("UPDATE shoot_days SET status = 'Reserve' WHERE id = ?", [erster.id])
+    const danach = (await hole(`/api/projects/${p}/stats`, tokenInhaber)).daten
+    expect(danach.next_shoot_day).toMatchObject({ id: zweiteTag.id, day_number: 1, unit_is_main: false, unit_short: '2U', unit_name: '2. Unit' })
+    expect(danach.total_shoot_days).toBe(2)
+    // Szene 2 steht jetzt an keinem aktiven Tag mehr
+    expect(danach.scheduled_scenes).toBe(2)
+  })
+})
