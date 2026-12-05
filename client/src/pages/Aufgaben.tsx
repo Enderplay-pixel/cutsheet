@@ -197,7 +197,7 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
               </p>
               <div className="flex items-center gap-3 mt-0.5 text-[11px] text-muted-foreground">
                 <span className={cn('flex items-center gap-1', meta.cls)}>{tt(meta.label)}</span>
-                {t.assignee && <span className="flex items-center gap-1"><User className="w-3 h-3" />{t.assignee}</span>}
+                {t.zustaendig?.name && <span className="flex items-center gap-1"><User className="w-3 h-3" />{t.zustaendig.name}</span>}
                 {t.due_date && (
                   <span className={cn('flex items-center gap-1 tabular-nums', overdue && 'text-danger font-semibold')}>
                     <CalendarDays className="w-3 h-3" />
@@ -205,7 +205,7 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
                     {overdue && ` ${tt(at.ueberfaellig)}`}
                   </span>
                 )}
-                {t.department && <span>{t.department}</span>}
+                {t.zustaendig?.abteilung && <span>{t.zustaendig.abteilung}</span>}
               </div>
             </div>
             <button

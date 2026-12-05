@@ -459,4 +459,8 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Der Beginn ist eine Uhrzeit zwischen 00:00 und 24:00': { en: 'The start is a time between 00:00 and 24:00', fr: 'Le début est une heure entre 00:00 et 24:00' },
   'Eine Zeit liegt zwischen 00:00 und 24:00': { en: 'A time lies between 00:00 and 24:00', fr: 'Une heure se situe entre 00:00 et 24:00' },
   'Fahrt nicht gefunden': { en: 'Ride not found', fr: 'Trajet introuvable' },
+  // Zuständige einer Aufgabe (Aufgaben-Plan AU1)
+  'Die Person gehört nicht zum Stab dieses Projekts': { en: 'This person is not on the crew of this project', fr: 'Cette personne ne fait pas partie de l’équipe de ce projet' },
+  'Das Konto ist kein Mitglied dieses Projekts': { en: 'This account is not a member of this project', fr: 'Ce compte n’est pas membre de ce projet' },
+  'Zuständig ist eine Person aus dem Stab oder ein Konto, nicht beides': { en: 'The assignee is a crew member or an account, not both', fr: 'La personne responsable est un membre de l’équipe ou un compte, pas les deux' },
 }

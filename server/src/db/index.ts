@@ -4,6 +4,7 @@ import { heuteISO } from '../lib/datum'
 import { ueberlastMelden } from '../lib/ueberlast'
 import { legeCodeAb, istAbgelegt } from '../lib/zweiterFaktor'
 import { GELDSPALTEN } from '../lib/geld'
+import { zustaendigeVerknuepfen } from '../lib/zustaendige'
 
 // DATE-Spalten als Text lesen, nicht als JS-Datum.
 //
@@ -1312,6 +1313,13 @@ export async function initDatabase() {
       completed_at TIMESTAMPTZ
     )
   `)
+  // Zuständig ist eine Person aus dem Stab oder ein Projektmitglied ohne
+  // Stabeintrag (Aufgaben-Plan AU1, 05.12.2026). Der Text in `assignee` bleibt
+  // als Rückfall: wird die Person gelöscht, steht ihr Name weiter da.
+  await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS assignee_crew_id INTEGER REFERENCES crew(id) ON DELETE SET NULL`)
+  await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS assignee_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`)
+  const verknuepft = await zustaendigeVerknuepfen(db)
+  if (verknuepft) console.log(`[DB] ${verknuepft} Aufgaben mit ihrer Person im Stab verknüpft`)
   await db.exec(`
     CREATE TABLE IF NOT EXISTS expenses (
       id SERIAL PRIMARY KEY,

@@ -5,6 +5,7 @@ import { requireMemberVia, projectIdFromTable, getUserProjectRole } from '../mid
 import { schreibeCsv } from '../lib/tabelle'
 import { zettelDesProjekts, calcOvertimeHours } from '../lib/arbeitszeitProjekt'
 import { logAudit } from './audit'
+import { eigeneAbteilungen } from '../lib/konto'
 import { STAENDE, STAND_NAME, istStand, stufe, gesperrt, darfStand, darfAendern, waehlbareStaende, unterschiede, type Stand } from '../lib/zettelStand'
 
 const router = Router()
@@ -38,20 +39,6 @@ async function rolleIn(req: Request, projectId: number): Promise<string | null> 
   const bekannt = (req as any).projectRole
   if (typeof bekannt === 'string') return bekannt
   return user ? getUserProjectRole(user.id, projectId) : null
-}
-
-/**
- * Die Abteilungen des Kontos in diesem Projekt: über die E-Mail im Stab, wie
- * der Kalender-Abgleich (routes/ical.ts). Ohne Eintrag im Stab keine
- * Abteilung - dann prüft eine Abteilungsleitung nichts.
- */
-async function eigeneAbteilungen(projectId: number, userId: number | undefined): Promise<string[]> {
-  if (!userId) return []
-  const zeilen = (await db.all(
-    `SELECT DISTINCT c.department FROM crew c JOIN users u ON LOWER(u.email) = LOWER(c.email)
-      WHERE c.project_id = ? AND u.id = ? AND c.email <> '' AND c.department <> ''`,
-    [projectId, userId])) as any[]
-  return zeilen.map((z) => String(z.department))
 }
 
 /** Abteilung je Stabmitglied; die Besetzung hat keine. */
@@ -88,7 +75,7 @@ async function mitAuswertung(projectId: number, zeilen: any[], req: Request): Pr
   const [{ ergebnis }, rolle, eigene, stab] = await Promise.all([
     zettelDesProjekts(db, projectId),
     rolleIn(req, projectId),
-    eigeneAbteilungen(projectId, (req as any).user?.id),
+    eigeneAbteilungen(db, projectId, (req as any).user?.id),
     abteilungenDesStabs(projectId),
   ])
   return zeilen.map((z) => {
@@ -209,7 +196,7 @@ router.post('/projects/:pid/timesheets/stand', async (req: Request, res: Respons
   }
 
   const [rolle, eigene, stab] = await Promise.all([
-    rolleIn(req, projectId), eigeneAbteilungen(projectId, (req as any).user?.id), abteilungenDesStabs(projectId),
+    rolleIn(req, projectId), eigeneAbteilungen(db, projectId, (req as any).user?.id), abteilungenDesStabs(projectId),
   ])
   const zettel = ((await db.all(
     `SELECT id, person_type, person_id, status FROM timesheets WHERE project_id = ?${tag !== null ? ' AND shoot_day_id = ?' : ''}`,
@@ -251,7 +238,7 @@ router.post('/timesheets/:id/stand', async (req: Request, res: Response) => {
   if (!istStand(status)) return res.status(400).json({ data: null, error: 'Unbekannter Stand' })
   const projectId = Number(z.project_id)
   const [rolle, eigene, stab] = await Promise.all([
-    rolleIn(req, projectId), eigeneAbteilungen(projectId, (req as any).user?.id), abteilungenDesStabs(projectId),
+    rolleIn(req, projectId), eigeneAbteilungen(db, projectId, (req as any).user?.id), abteilungenDesStabs(projectId),
   ])
   if (status !== z.status && !darfStand(rolle, status, { status: z.status, abteilung: abteilungDes(z, stab) }, eigene)) {
     return res.status(403).json({ data: null, error: gesperrt(z.status)

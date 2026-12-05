@@ -18,6 +18,7 @@ import { db, TxClient } from './index'
 import { heuteISO } from '../lib/datum'
 import { hashPasswort } from '../lib/passwort'
 import { auswertung } from '../lib/ffaSchema'
+import { zustaendigeVerknuepfen } from '../lib/zustaendige'
 
 export const GROSSPRODUKTION_TITEL = 'Nordlicht (Großproduktion)'
 
@@ -657,6 +658,8 @@ export async function seedGrossproduktion(
     zahlen.aufgaben = (await insertMany(tx, 'project_tasks', ['project_id', 'title', 'description', 'status', 'department', 'assignee', 'due_date', 'sort_order', 'created_by'],
       Array.from({ length: 70 }, (_, i) => [pid, pick(['Drehgenehmigung Köhlbrandbrücke nachreichen', 'Waffenschein-Kopie an Versicherung', 'Hotelblock Westerhever bestätigen', 'Tidekalender in Drehplan übernehmen', 'Kostümprobe Katharina Brodersen', 'Stuntprobe Containerterminal', 'Catering-Mengen für Nachtdrehs anpassen', 'Musterabnahme mit Sender', 'Backup Codex-Drives prüfen', 'Polizeibegleitung Nachtdreh anfragen', 'Anwohnerbriefe Marktstraße verteilen', 'Drohnengenehmigung Westerhever']) + ` (${i + 1})`,
         '', pick(['offen', 'offen', 'in_arbeit', 'abnahme', 'erledigt', 'erledigt']), pick(['Produktion', 'Aufnahmeleitung', 'Kamera', 'Kostüm', 'Ausstattung', 'Regie']), stabNamen[between(0, stabNamen.length - 1)], tag(between(-10, 30)), i, ownerId]))).length
+    // Die Zuständigen sind Namen aus dem Stab - gleich verknüpfen wie beim Start (AU1)
+    await zustaendigeVerknuepfen(tx, pid)
     await insertMany(tx, 'comments', ['project_id', 'entity_type', 'entity_id', 'author', 'content', 'resolved'],
       Array.from({ length: 90 }, () => [pid, 'scene', sceneIds[between(0, sceneIds.length - 1)], pick(stabNamen.slice(0, 30)),
         pick(['Können wir die Szene auf den Nachtblock legen?', 'Dialog kürzen - Laufzeit!', 'Motiv hier doch Villa statt Büro?', 'Stunt nötig, bitte mit Koordination klären.', 'Regenmaschine eingeplant?', 'Anschluss an 45A beachten.']), rnd() < 0.4 ? 1 : 0]))

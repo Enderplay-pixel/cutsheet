@@ -1,4 +1,5 @@
 import { db } from '../db'
+import { zustaendigeVerknuepfen } from './zustaendige'
 
 /**
  * Eine Sicherung zurückspielen.
@@ -72,6 +73,8 @@ const FREMDSCHLUESSEL: Record<string, string> = {
   taken_cast_id: 'cast',
   trip_id: 'trips',
   review_id: 'reviews',
+  // Zuständige einer Aufgabe (Aufgaben-Plan AU1): die Person der Kopie
+  assignee_crew_id: 'crew',
 }
 
 /**
@@ -326,6 +329,14 @@ export async function importiereInhalt(
           continue
         }
 
+        // Ein Konto als Zuständige einer Aufgabe (AU1) muss Mitglied sein. In
+        // der Kopie ist das nur, wer importiert - jedes andere Konto wird leer,
+        // der Name bleibt als Text in `assignee`.
+        if (name === 'assignee_user_id') {
+          einfuegen[name] = Number(roh[name]) === nutzerId ? nutzerId : null
+          continue
+        }
+
         // Ein Drehtag-Verteiler trägt die Drehtag-Kennung als Text.
         if (tabelle === 'email_groups' && name === 'parameter' && roh['rule'] === 'drehtag') {
           einfuegen[name] = String(abbilden('shoot_days', roh[name]) ?? '')
@@ -424,6 +435,9 @@ export async function importiereInhalt(
     }
     await db.run(`UPDATE ${n.tabelle} SET ${n.name} = ? WHERE id = ?`, [wert, n.id])
   }
+
+  // Sicherungen von vor AU1 kennen nur den Namen: verknüpfen wie beim Start
+  await zustaendigeVerknuepfen(db, projektId)
 
   return {
     uebernommen,

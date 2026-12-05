@@ -215,6 +215,9 @@ beforeAll(async () => {
   app.use('/api', optionalAuth, motivRouter, genehmigungRouter)
   const { default: papierkorbRouter } = await import('../routes/papierkorb')
   app.use('/api', optionalAuth, papierkorbRouter)
+  // Zuständige aus dem Stab (Aufgaben-Plan AU1)
+  const { default: aufgabenRouter } = await import('../routes/tasks')
+  app.use('/api', optionalAuth, aufgabenRouter)
   const { default: projekteRouter } = await import('../routes/projects')
   app.use('/api/projects', optionalAuth, projekteRouter)
   const { uebersetzeDatenbankfehler } = await import('../middleware/eingabe')
@@ -6751,5 +6754,149 @@ describe('Stammdaten: Drehzeitraum aus dem Drehplan (Seitenaufbau Stammdaten, AP
 
     const liste = (await hole('/api/projects', tokenInhaber)).daten
     expect(liste.find((x: any) => x.id === p).drehzeitraum).toEqual(projekt.drehzeitraum)
+  })
+})
+
+describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST', token = tokenInhaber) =>
+    hole(pfad, token, { method: methode, body: JSON.stringify(koerper) })
+  const neu = async (sql: string, werte: any[]) => (await db.run(sql, werte)).id as number
+  const aufgabe = (p: number, titel: string, wer: string, abteilung = '') =>
+    neu('INSERT INTO project_tasks (project_id, title, assignee, department) VALUES (?, ?, ?, ?)', [p, titel, wer, abteilung])
+
+  it('verknüpft beim Start nur eindeutige Namen aus dem eigenen Projekt', async () => {
+    const { zustaendigeVerknuepfen } = await import('../lib/zustaendige')
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU1 Verknüpfen', nutzerId])
+    const anderes = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU1 Anderes', nutzerId])
+    const lena = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Lena Brandt', 'Kamera')", [p])
+    await neu("INSERT INTO crew (project_id, name) VALUES (?, 'Kai Stahl')", [p])
+    await neu("INSERT INTO crew (project_id, name) VALUES (?, 'Kai Stahl')", [p])
+    await neu("INSERT INTO crew (project_id, name) VALUES (?, 'Amara Hoffmann')", [anderes])
+    const eindeutig = await aufgabe(p, 'Filterset bestätigen', 'Lena Brandt')
+    const doppelt = await aufgabe(p, 'Stuntprobe', 'Kai Stahl')
+    const fremd = await aufgabe(p, 'Polizeibegleitung', 'Amara Hoffmann')
+    const leer = await aufgabe(p, 'Ohne Person', '', 'Produktion')
+
+    expect(await zustaendigeVerknuepfen(db, p)).toBe(1)
+    const person = async (id: number) => (await db.get('SELECT assignee_crew_id FROM project_tasks WHERE id = ?', [id])).assignee_crew_id
+    expect([await person(eindeutig), await person(doppelt), await person(fremd), await person(leer)]).toEqual([lena, null, null, null])
+    // Ein zweiter Lauf ändert nichts mehr
+    expect(await zustaendigeVerknuepfen(db, p)).toBe(0)
+  })
+
+  it('GET liefert Zuständig aus dem Stab und "eigene" über die E-Mail; gelöschte Person lässt den Namen stehen', async () => {
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU1 Lesen', nutzerId])
+    const lena = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Lena Brandt', 'Kamera', 'INHABERIN@example.com')", [p])
+    const kai = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Kai Stahl', 'Licht')", [p])
+    await aufgabe(p, 'Meine', 'Lena Brandt', 'Produktion')
+    await aufgabe(p, 'Fremde', 'Kai Stahl', 'Kamera')
+    await aufgabe(p, 'Nur Kamera', '', 'Kamera')
+    await aufgabe(p, 'Nur Ton', '', 'Ton')
+    const { zustaendigeVerknuepfen } = await import('../lib/zustaendige')
+    await zustaendigeVerknuepfen(db, p)
+
+    const liste = async () => Object.fromEntries(((await hole(`/api/projects/${p}/tasks`, tokenInhaber)).daten as any[]).map((t) => [t.title, t]))
+    const a = await liste()
+    expect(a.Meine.zustaendig).toEqual({ crew_id: lena, user_id: null, name: 'Lena Brandt', abteilung: 'Kamera', verknuepft: true })
+    expect(a.Fremde.zustaendig).toMatchObject({ crew_id: kai, name: 'Kai Stahl', abteilung: 'Licht', verknuepft: true })
+    expect(a['Nur Kamera'].zustaendig).toEqual({ crew_id: null, user_id: null, name: '', abteilung: 'Kamera', verknuepft: false })
+    // Z3: eigene Person; ohne Person die eigene Abteilung (Kamera über die E-Mail im Stab)
+    expect(Object.fromEntries(Object.entries(a).map(([k, t]: any) => [k, t.eigene]))).toEqual({ Meine: true, Fremde: false, 'Nur Kamera': true, 'Nur Ton': false })
+    // Ein Name, im Stab geändert, gilt auch an der Aufgabe
+    await db.run("UPDATE crew SET name = 'Kai Stahl-Berg' WHERE id = ?", [kai])
+    expect((await liste()).Fremde.zustaendig.name).toBe('Kai Stahl-Berg')
+    // Die Datenschutz-Auskunft der Person nennt ihre Aufgaben
+    const auskunft = (await hole(`/api/projects/${p}/datenschutz/auskunft?art=crew&person=${kai}`, tokenInhaber)).daten
+    expect(auskunft.posten.find((x: any) => x.bereich === 'Aufgaben')).toMatchObject({ spalten: ['Aufgabe', 'Abteilung', 'Stand'], zeilen: [['Fremde', 'Kamera', 'offen']] })
+    // Gelöscht: die Verknüpfung fällt, der Name bleibt
+    await db.run('DELETE FROM crew WHERE id = ?', [lena])
+    expect((await liste()).Meine.zustaendig).toEqual({ crew_id: null, user_id: null, name: 'Lena Brandt', abteilung: 'Produktion', verknuepft: false })
+  })
+
+  it('POST und PUT prüfen Person und Konto, verknüpfen den Namen und tragen die Abteilung der Person ein', async () => {
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU1 Schreiben', nutzerId])
+    const anderes = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU1 Fremdes Projekt', nutzerId])
+    const lena = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Lena Brandt', 'Kamera')", [p])
+    const fremdePerson = await neu("INSERT INTO crew (project_id, name) VALUES (?, 'Amara Hoffmann')", [anderes])
+    const mitglied = await neu("INSERT INTO users (email, password_hash, name, role) VALUES ('au1-mitglied@example.com', 'x', 'Jo Mitglied', 'user')", [])
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'dept_head')", [p, mitglied])
+
+    // Der Name aus der Schnelleingabe wird verknüpft, die Abteilung kommt von der Person
+    const perName = await sende(`/api/projects/${p}/tasks`, { title: 'Filterset', assignee: 'Lena Brandt' })
+    expect(perName.status).toBe(201)
+    expect(perName.daten).toMatchObject({ assignee_crew_id: lena, department: 'Kamera', zustaendig: { crew_id: lena, verknuepft: true } })
+    // Ein unbekannter Name bleibt Text
+    expect((await sende(`/api/projects/${p}/tasks`, { title: 'Extern', assignee: 'Niemand Bekannt' })).daten.zustaendig)
+      .toEqual({ crew_id: null, user_id: null, name: 'Niemand Bekannt', abteilung: '', verknuepft: false })
+    // Person aus fremdem Projekt, Konto ohne Mitgliedschaft, beides zugleich: 400
+    const fremd = await sende(`/api/projects/${p}/tasks`, { title: 'x', assignee_crew_id: fremdePerson })
+    expect([fremd.status, fremd.fehler]).toEqual([400, 'Die Person gehört nicht zum Stab dieses Projekts'])
+    const keinMitglied = await sende(`/api/projects/${p}/tasks`, { title: 'x', assignee_user_id: fremdeId })
+    expect([keinMitglied.status, keinMitglied.fehler]).toEqual([400, 'Das Konto ist kein Mitglied dieses Projekts'])
+    expect((await sende(`/api/projects/${p}/tasks`, { title: 'x', assignee_crew_id: lena, assignee_user_id: mitglied })).status).toBe(400)
+    expect((await db.get("SELECT COUNT(*)::int AS n FROM project_tasks WHERE project_id = ? AND title = 'x'", [p])).n).toBe(0)
+
+    // Ein Mitglied ohne Stabeintrag; der Name wird mitgeschrieben
+    const perKonto = await sende(`/api/projects/${p}/tasks`, { title: 'Konto', assignee_user_id: mitglied, department: 'Produktion' })
+    expect(perKonto.daten).toMatchObject({ assignee: 'Jo Mitglied', department: 'Produktion', zustaendig: { user_id: mitglied, name: 'Jo Mitglied', verknuepft: true } })
+
+    // PUT: nur der Status lässt die Person stehen; eine fremde Person wird abgewiesen
+    const id = perName.daten.id
+    expect((await sende(`/api/tasks/${id}`, { status: 'in_arbeit' }, 'PUT')).daten).toMatchObject({ status: 'in_arbeit', assignee_crew_id: lena })
+    expect((await sende(`/api/tasks/${id}`, { assignee_crew_id: fremdePerson }, 'PUT')).status).toBe(400)
+    expect((await db.get('SELECT assignee_crew_id FROM project_tasks WHERE id = ?', [id])).assignee_crew_id).toBe(lena)
+    // Wechsel aufs Konto, dann nur noch die Abteilung
+    expect((await sende(`/api/tasks/${id}`, { assignee_user_id: mitglied }, 'PUT')).daten)
+      .toMatchObject({ assignee_crew_id: null, assignee_user_id: mitglied, assignee: 'Jo Mitglied', department: 'Kamera' })
+    expect((await sende(`/api/tasks/${id}`, { assignee_crew_id: null, assignee_user_id: null }, 'PUT')).daten.zustaendig)
+      .toEqual({ crew_id: null, user_id: null, name: '', abteilung: 'Kamera', verknuepft: false })
+  })
+
+  it('auswahl: Stab mit Abteilung und Konto, Mitglieder ohne Stabeintrag, Abteilungen sortiert', async () => {
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU1 Auswahl', nutzerId])
+    const mitglied = await neu("INSERT INTO users (email, password_hash, name, role) VALUES ('au1-auswahl@example.com', 'x', 'Ute Auswahl', 'user')", [])
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'read_only')", [p, mitglied])
+    const zoe = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Zoë Ufer', 'Ton', 'au1-auswahl@example.com')", [p])
+    const ali = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Ali Öztürk', 'Ausstattung', 'fremde@example.com')", [p])
+    const ben = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Ben Arndt', 'Ton')", [p])
+
+    const a = (await hole(`/api/projects/${p}/tasks/auswahl`, tokenInhaber)).daten
+    // Die Fremde hat ein Konto, ist aber kein Mitglied: kein hat_konto
+    expect(a.personen).toEqual([
+      { crew_id: ali, name: 'Ali Öztürk', abteilung: 'Ausstattung', hat_konto: false },
+      { crew_id: ben, name: 'Ben Arndt', abteilung: 'Ton', hat_konto: false },
+      { crew_id: zoe, name: 'Zoë Ufer', abteilung: 'Ton', hat_konto: true },
+    ])
+    // Die Inhaberin steht nicht im Stab, Ute schon (über die E-Mail)
+    expect(a.mitglieder).toEqual([{ user_id: nutzerId, name: 'Inhaberin' }])
+    expect(a.abteilungen).toEqual(['Ausstattung', 'Ton'])
+    expect((await hole(`/api/projects/${p}/tasks/auswahl`, tokenFremd)).status).toBe(403)
+  })
+
+  it('Sicherung und Import schreiben die Person auf die Kopie um und leeren fremde Konten', async () => {
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU1 Sicherung', nutzerId])
+    const lena = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Lena Brandt', 'Kamera')", [p])
+    const mitglied = await neu("INSERT INTO users (email, password_hash, name, role) VALUES ('au1-sicherung@example.com', 'x', 'Jo Sicherung', 'user')", [])
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'producer')", [p, mitglied])
+    await sende(`/api/projects/${p}/tasks`, { title: 'Person', assignee_crew_id: lena })
+    await sende(`/api/projects/${p}/tasks`, { title: 'Mitglied', assignee_user_id: mitglied })
+    await sende(`/api/projects/${p}/tasks`, { title: 'Ich', assignee_user_id: nutzerId })
+    // Eine Sicherung von vor AU1 kennt nur den Namen
+    const sicherung = (await hole(`/api/projects/${p}/backup`, tokenInhaber)).daten
+    const alt = structuredClone(sicherung)
+    for (const t of alt.data.project_tasks) { delete t.assignee_crew_id; delete t.assignee_user_id }
+
+    for (const datei of [sicherung, alt]) {
+      const zurueck = await sende('/api/projects/import', { data: datei })
+      expect(zurueck.status).toBe(201)
+      const k = zurueck.daten.projectId
+      const zeilen = Object.fromEntries(((await hole(`/api/projects/${k}/tasks`, tokenInhaber)).daten as any[]).map((t) => [t.title, t.zustaendig]))
+      const kopie = (await db.get("SELECT id FROM crew WHERE project_id = ? AND name = 'Lena Brandt'", [k])).id
+      expect(kopie).not.toBe(lena)
+      expect(zeilen.Person).toEqual({ crew_id: kopie, user_id: null, name: 'Lena Brandt', abteilung: 'Kamera', verknuepft: true })
+      // Jo ist in der Kopie kein Mitglied: der Name bleibt als Text
+      expect(zeilen.Mitglied).toEqual({ crew_id: null, user_id: null, name: 'Jo Sicherung', abteilung: '', verknuepft: false })
+      expect(zeilen.Ich.user_id).toBe(datei === sicherung ? nutzerId : null)
+    }
   })
 })

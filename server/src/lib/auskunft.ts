@@ -56,6 +56,7 @@ const VERTRAG_STAND = aus({ entwurf: 'Entwurf', versendet: 'versendet', bestaeti
 const VERTRAG_ART = aus(Object.fromEntries(VERTRAGSARTEN.map((a) => [a.art, a.name])))
 const MAIL_STAND = aus({ wartet: 'wartet auf Versand', gesendet: 'gesendet', fehlgeschlagen: 'fehlgeschlagen', ohne_versand: 'nicht verschickt (kein Mailserver)' })
 const REISE_STAND = aus({ entwurf: 'Entwurf' })
+const AUFGABE_STAND = aus({ offen: 'offen', in_arbeit: 'in Arbeit', abnahme: 'zur Prüfung', erledigt: 'erledigt' })
 const ZETTEL_STAND = (w: unknown) => STAND_NAME[text(w) as Stand] ?? text(w)
 const KSK = (w: unknown) => (w === true ? 'Ja' : w === false ? 'Nein' : '')
 
@@ -338,6 +339,15 @@ export async function auskunft(
         WHERE c.cast_id = ? AND c.project_id = ? ORDER BY d.date, c.id`, [personId, projectId]), [
       ['Datum', (z) => tag(z.date)], ['Szene', (z) => text(z.scene_number)], ['Art', (z) => text(z.category)], ['Notiz', (z) => text(z.description)],
       ['Fotos', (z) => { try { const n = JSON.parse(z.photos || '[]').length; return n ? String(n) : '' } catch { return '' } }],
+    ])
+  }
+  if (art === 'crew') {
+    // Seit AU1 hängt eine Aufgabe an der Person im Stab (assignee_crew_id)
+    dazu('Aufgaben', 'Aufgaben, für die die Person zuständig ist.', await alle(
+      `SELECT title, department, due_date, status FROM project_tasks
+        WHERE assignee_crew_id = ? AND project_id = ? ORDER BY due_date NULLS LAST, id`, [personId, projectId]), [
+      ['Aufgabe', (z) => text(z.title)], ['Abteilung', (z) => text(z.department)], ['Frist', (z) => tag(z.due_date)],
+      ['Stand', (z) => AUFGABE_STAND(z.status)],
     ])
   }
   dazu('Verteiler', 'Mailverteiler, in denen die Person von Hand eingetragen ist.', await alle(
