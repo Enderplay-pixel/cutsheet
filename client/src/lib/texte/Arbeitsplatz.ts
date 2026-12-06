@@ -36,6 +36,13 @@ export const arbeitsplatzT = {
   seiteTitel:        { de: 'Seite anordnen', en: 'Arrange page', fr: 'Organiser la page' },
   seiteText:         { de: 'Zieh die Abschnitte in die Reihenfolge, in der du sie brauchst. Sie gilt für diese Seite in allen deinen Projekten.', en: 'Drag the sections into the order you need them. It applies to this page in all your projects.', fr: "Fais glisser les sections dans l'ordre dont tu as besoin. Il vaut pour cette page dans tous tes projets." },
   seiteTelefon:      { de: 'Auf dem Telefon: gedrückt halten, dann ziehen.', en: 'On a phone: press and hold, then drag.', fr: 'Sur téléphone : maintiens appuyé, puis fais glisser.' },
+  // Ein- und ausblenden, Spalten beim Anordnen (AP DA6, Dashboard)
+  seiteSicht:        { de: 'Mit "Anzeigen" blendest du einen Abschnitt ein oder aus.', en: 'Use "Show" to show or hide a section.', fr: 'Avec « Afficher », tu affiches ou masques une section.' },
+  anzeigen:          { de: 'Anzeigen', en: 'Show', fr: 'Afficher' },
+  anzeigenName:      { de: '{name} anzeigen', en: 'Show {name}', fr: 'Afficher {name}' },
+  spalteBreit:       { de: 'Breite Spalte', en: 'Wide column', fr: 'Colonne large' },
+  spalteSchmal:      { de: 'Schmale Spalte', en: 'Narrow column', fr: 'Colonne étroite' },
+  spalteVoll:        { de: 'Ganze Breite', en: 'Full width', fr: 'Pleine largeur' },
 } satisfies Record<string, Text>
 
 /** Namen der anordenbaren Abschnitte, je Seite. */

@@ -988,6 +988,17 @@ describe('Persönliche Einstellungen', () => {
     expect((await hole('/api/einstellungen', '')).status).toBe(401)
   })
 
+  // AP DA6: Welche Kacheln das Dashboard zeigt, gilt je Konto
+  it('trennt die Sicht des Dashboards zweier Konten', async () => {
+    const pfad = '/api/einstellungen/seite:dashboard:sicht'
+    expect((await hole(pfad, tokenInhaber, { method: 'PUT', body: JSON.stringify({ wert: { neues: false } }) })).status).toBe(200)
+    expect((await hole('/api/einstellungen', tokenInhaber)).daten['seite:dashboard:sicht']).toEqual({ neues: false })
+    expect((await hole('/api/einstellungen', tokenFremd)).daten['seite:dashboard:sicht']).toBeUndefined()
+    await hole(pfad, tokenFremd, { method: 'PUT', body: JSON.stringify({ wert: { zutun: true } }) })
+    expect((await hole('/api/einstellungen', tokenInhaber)).daten['seite:dashboard:sicht']).toEqual({ neues: false })
+    expect((await hole('/api/einstellungen', tokenFremd)).daten['seite:dashboard:sicht']).toEqual({ zutun: true })
+  })
+
   it('weist unbrauchbare Namen und zu große Werte ab und löscht auf Wunsch', async () => {
     expect((await hole('/api/einstellungen/Mit%20Leerzeichen', tokenInhaber, { method: 'PUT', body: JSON.stringify({ wert: 1 }) })).status).toBe(400)
     expect((await hole('/api/einstellungen/leer', tokenInhaber, { method: 'PUT', body: '{}' })).status).toBe(400)
