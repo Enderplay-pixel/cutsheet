@@ -6,7 +6,7 @@
 import { Router } from 'express'
 import { db } from '../db'
 import { requireMember } from '../middleware/projectAuth'
-import { fahrtenAusAbholungen, verschiebeZeiten, fahrtHinweise, szenenZeitplan, EINTRAG_ZEITEN, KOPF_ZEITEN, uhr } from '../lib/fahrdispo'
+import { fahrtenAusAbholungen, verschiebeZeiten, fahrtBefunde, fahrtBefundText, szenenZeitplan, EINTRAG_ZEITEN, KOPF_ZEITEN, uhr } from '../lib/fahrdispo'
 import { TEIL_SPALTEN } from '../lib/board'
 import { effektiveUnit } from '../lib/units'
 import { vorstoppSumme } from '../lib/vorstopp'
@@ -30,8 +30,11 @@ export async function fahrtenDerDispo(z: Lesen, sheetId: number) {
     : []
   const plaetze = new Map(fahrten.filter((f) => f.vehicle_id != null).map((f) => [Number(f.vehicle_id), Number(f.capacity) || 0]))
   const mit = fahrten.map((f) => ({ ...f, entry_ids: leute.filter((l) => l.ride_id === f.id).map((l) => Number(l.entry_id)) }))
-  const hinweise = fahrtHinweise(mit.map((f) => ({ id: f.id, vehicle_id: f.vehicle_id, depart_time: f.depart_time, mitfahrende: f.entry_ids.length })), plaetze)
-  return mit.map((f) => ({ ...f, driver: f.driver_crew_name || f.driver_name || '', hinweise: hinweise.get(f.id) ?? [] }))
+  const befunde = fahrtBefunde(mit.map((f) => ({ id: f.id, vehicle_id: f.vehicle_id, depart_time: f.depart_time, mitfahrende: f.entry_ids.length })), plaetze)
+  return mit.map((f) => ({
+    ...f, driver: f.driver_crew_name || f.driver_name || '',
+    hinweise: (befunde.get(f.id) ?? []).map(fahrtBefundText), befunde: befunde.get(f.id) ?? [],
+  }))
 }
 
 /**

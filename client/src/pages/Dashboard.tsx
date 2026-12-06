@@ -158,9 +158,11 @@ export function Component() {
   const shotScenesProgress = stats
     ? Math.round((stats.shot_scenes / Math.max(stats.total_scenes, 1)) * 100) : 0
 
-  const errors   = (conflicts || []).filter((c: any) => c.severity === 'error')
-  const warnings = (conflicts || []).filter((c: any) => c.severity === 'warning')
-  const infos    = (conflicts || []).filter((c: any) => c.severity === 'info')
+  // Vergangenes zählt nicht mit (Dashboard-Plan, Entscheidung E6)
+  const aktuelleKonflikte = (conflicts || []).filter((c: any) => !c.vergangen)
+  const errors   = aktuelleKonflikte.filter((c: any) => c.severity === 'error')
+  const warnings = aktuelleKonflikte.filter((c: any) => c.severity === 'warning')
+  const infos    = aktuelleKonflikte.filter((c: any) => c.severity === 'info')
 
   const daysUntilShoot = stats?.next_shoot_day?.date
     ? differenceInCalendarDays(parseISO(stats.next_shoot_day.date), new Date())
@@ -454,7 +456,7 @@ export function Component() {
                     <h2 className="text-[17px] font-semibold tracking-[-0.02em]">{tt(dashT.conflictRadar)}</h2>
                   </div>
 
-                  {!conflicts?.length ? (
+                  {!aktuelleKonflikte.length ? (
                     <p className="px-5 pt-3 text-[13px] text-success">{tt(dashT.noConflicts)}</p>
                   ) : (
                     <dl className="px-5 pt-3 divide-y divide-border">

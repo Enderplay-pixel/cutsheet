@@ -66,7 +66,8 @@ export function Sidebar() {
     enabled: !!projectId,
     refetchInterval: 60_000,
   })
-  const conflictCount = (conflicts || []).filter((c: any) => c.severity === 'error' || c.severity === 'warning').length
+  // Vergangenes zählt nicht mit (Dashboard-Plan, Entscheidung E6)
+  const conflictCount = (conflicts || []).filter((c: any) => !c.vergangen && (c.severity === 'error' || c.severity === 'warning')).length
 
   const isCreator = isCreatorProject(project)
 

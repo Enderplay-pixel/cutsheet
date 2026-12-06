@@ -7046,3 +7046,43 @@ describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
     }
   })
 })
+
+describe('Radarmeldungen mit Code, Datum und Sprache (Dashboard-Plan, AP DA3)', () => {
+  it('jede Meldung trägt Code, Werte und Datum; der Tag einer 2. Unit kommt als Kürzel; vergangen an der Tagesgrenze', async () => {
+    const { ladeKonflikte } = await import('../lib/konflikteProjekt')
+    const { KONFLIKT_CODES } = await import('../lib/konflikte')
+    const p = (await db.run('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['DA3 Radar', nutzerId])).id
+    await db.run("INSERT INTO units (project_id, name, is_main) VALUES (?, 'Haupteinheit', true)", [p])
+    const zweite = (await db.run("INSERT INTO units (project_id, name, short, is_main) VALUES (?, '2nd Unit', '2U', false)", [p])).id
+    // Zwei leere Tage (einer der 2. Unit), einer ohne Datum, eine Szene ohne Tag, ein Motiv ohne Adresse
+    const leer = (await db.run("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 1, '2027-03-10', 'Geplant')", [p])).id
+    const zweiU = (await db.run("INSERT INTO shoot_days (project_id, day_number, date, status, unit_id) VALUES (?, 1, '2027-03-12', 'Geplant', ?)", [p, zweite])).id
+    const ohne = (await db.run("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 2, '', 'Geplant')", [p])).id
+    await db.run("INSERT INTO scenes (project_id, scene_number, title) VALUES (?, '1', 'Hafen')", [p])
+    await db.run("INSERT INTO locations (project_id, name) VALUES (?, 'Deich')", [p])
+
+    const radar = (await hole(`/api/projects/${p}/conflicts`, tokenInhaber)).daten as any[]
+    expect(radar.map((m) => m.code).sort()).toEqual(['drehtag_leer', 'drehtag_leer', 'drehtag_leer', 'keine_kalkulation', 'motiv_ohne_adresse', 'szenen_nicht_eingeplant', 'szenen_ohne_figuren', 'szenen_ohne_motiv'])
+    for (const m of radar) {
+      expect(KONFLIKT_CODES).toContain(m.code)
+      expect(typeof m.werte).toBe('object')
+      expect(m.datum === null || /^\d{4}-\d{2}-\d{2}$/.test(m.datum)).toBe(true)
+      expect(typeof m.vergangen).toBe('boolean')
+    }
+    const tag = (id: number) => radar.find((m) => m.drehtag_id === id)
+    // Der deutsche Satz bleibt für Protokoll und ältere Clients
+    expect(tag(leer)).toMatchObject({ datum: '2027-03-10', werte: { tag: { nr: 1, unit: null }, datum: '2027-03-10' }, message: 'Drehtag 1 (10.03.2027) enthält keine Szenen' })
+    expect(tag(zweiU)).toMatchObject({ datum: '2027-03-12', werte: { tag: { nr: 1, unit: '2U' } }, message: '2U Tag 1 (12.03.2027) enthält keine Szenen' })
+    expect(tag(ohne)).toMatchObject({ datum: null, vergangen: false, message: 'Drehtag 2 (ohne Datum) enthält keine Szenen' })
+    expect(radar.find((m) => m.code === 'szenen_nicht_eingeplant')).toMatchObject({ datum: null, drehtag_id: null, werte: { n: 1, szenen: [{ nummer: '1', titel: 'Hafen' }] } })
+
+    // Am Drehtag zählt die Meldung noch, am Tag danach ist sie vergangen; ohne Datum nie
+    const am = async (heute: string) => ladeKonflikte(db, p, { ohneGagen: false, heute })
+    expect((await am('2027-03-10')).find((m) => m.drehtag_id === leer)!.vergangen).toBe(false)
+    expect((await am('2027-03-11')).find((m) => m.drehtag_id === leer)!.vergangen).toBe(true)
+    expect((await am('2027-03-11')).find((m) => m.drehtag_id === zweiU)!.vergangen).toBe(false)
+    expect((await am('2030-01-01')).filter((m) => m.datum === null).every((m) => m.vergangen === false)).toBe(true)
+    // Ohne Gagen keine Kalkulation (lib/gagenschutz.ts), wie über die Route
+    expect((await ladeKonflikte(db, p, { ohneGagen: true, heute: '2027-03-01' })).some((m) => m.code === 'keine_kalkulation')).toBe(false)
+  })
+})

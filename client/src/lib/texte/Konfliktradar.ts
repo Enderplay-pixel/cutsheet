@@ -21,4 +21,6 @@ export const konfliktradarT = {
   weitere:      { de: 'Weitere Prüfungen', en: 'Further checks', fr: 'Autres vérifications' },
   nichts:       { de: 'Nichts gefunden.', en: 'Nothing found.', fr: 'Rien trouvé.' },
   hinweisMehr:  { de: 'Hinweise', en: 'Notes', fr: 'Remarques' },
+  vergangen:    { de: 'Vergangen ({n})', en: 'Past ({n})', fr: 'Passé ({n})' },
+  vergangenHilfe: { de: 'Meldungen zu Tagen vor heute. Sie zählen in Seitenleiste und Hauptseite nicht mit.', en: 'Messages about days before today. They are not counted in the sidebar or on the main page.', fr: 'Messages sur des jours passés. Ils ne sont comptés ni dans la barre latérale ni sur la page principale.' },
 } satisfies Record<string, Text>

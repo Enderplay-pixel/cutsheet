@@ -237,6 +237,16 @@ export const planung: Record<string, Schritt[]> = {
       wirktAuf: ['', 'stammdaten', 'tagesbericht'],
     },
     {
+      ziel: 'vergangen',
+      titel: { de: 'Was vorbei ist', en: 'What is over', fr: 'Ce qui est passé' },
+      text: {
+        de: "Meldungen zu Tagen vor heute lassen sich nicht mehr beheben. Sie stehen zugeklappt unter \"Vergangen\" und zählen weder hier oben noch in der Seitenleiste oder auf der Hauptseite. Eine Meldung über mehrere Tage gilt, solange einer davon noch kommt.",
+        en: "Messages about days before today can no longer be fixed. They are collapsed under \"Past\" and are not counted at the top, in the sidebar or on the main page. A message about several days stays current as long as one of them is still ahead.",
+        fr: "Les messages sur des jours passés ne peuvent plus être corrigés. Ils sont repliés sous « Passé » et ne sont comptés ni en haut, ni dans la barre latérale, ni sur la page principale. Un message sur plusieurs jours reste actuel tant que l'un d'eux est encore à venir.",
+      },
+      wirktAuf: [''],
+    },
+    {
       ziel: 'sprung',
       titel: { de: 'Direkt zur Ursache', en: 'Straight to the cause', fr: 'Directement à la cause' },
       text: {

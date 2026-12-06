@@ -3,10 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AlertTriangle, CheckCircle, AlertCircle, ArrowRight, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CheckCircle, AlertCircle, ArrowRight, RefreshCw, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useT } from '@/lib/useT'
+import { useProjectStore } from '@/store/useProjectStore'
+import type { Lang } from '@/lib/i18n'
 import { konfliktradarT as T } from '@/lib/texte/Konfliktradar'
+import { konfliktText } from '@/lib/texte/Konflikte'
 
 const SEV_CONFIG = {
   error:   { label: T.fehler, mehr: T.fehlerMehr,   icon: AlertCircle,  color: 'text-red-400',    bg: 'bg-red-500/5 border-red-500/20',    dot: 'bg-red-400' },
@@ -16,6 +19,12 @@ const SEV_CONFIG = {
 
 type Severity = keyof typeof SEV_CONFIG
 const RANG: Record<string, number> = { error: 0, warning: 1, info: 2 }
+
+/** Nach Schwere, dann nach Datum; ohne Datum zuletzt (AP DA3). */
+const reihenfolge = (x: any, y: any) =>
+  (RANG[x.severity] ?? 3) - (RANG[y.severity] ?? 3)
+  || (x.datum ? 0 : 1) - (y.datum ? 0 : 1)
+  || String(x.datum ?? '').localeCompare(String(y.datum ?? ''))
 
 /**
  * Überschneidungen und Nicht verfügbar getrennt (AP D7, R3): Das eine löst
@@ -32,6 +41,7 @@ export function Component() {
   const pid = Number(projectId)
   const navigate = useNavigate()
   const tt = useT()
+  const lang = useProjectStore(s => s.language) as Lang
 
   const { data: conflicts, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['conflicts', pid],
@@ -39,16 +49,50 @@ export function Component() {
     refetchInterval: 30_000, // auto-refresh every 30s
   })
 
-  const errors   = (conflicts || []).filter((c: any) => c.severity === 'error')
-  const warnings = (conflicts || []).filter((c: any) => c.severity === 'warning')
-  const infos    = (conflicts || []).filter((c: any) => c.severity === 'info')
+  // Meldungen zu Tagen vor heute zählen nicht mit (Entscheidung E6) und
+  // stehen zugeklappt unter "Vergangen"
+  const aktuell = (conflicts || []).filter((c: any) => !c.vergangen)
+  const vergangen = (conflicts || []).filter((c: any) => c.vergangen).sort(reihenfolge)
+
+  const errors   = aktuell.filter((c: any) => c.severity === 'error')
+  const warnings = aktuell.filter((c: any) => c.severity === 'warning')
+  const infos    = aktuell.filter((c: any) => c.severity === 'info')
 
   const gruppen = GRUPPEN.map(g => ({
     ...g,
-    meldungen: (conflicts || [])
+    meldungen: aktuell
       .filter((c: any) => (c.gruppe ?? 'weitere') === g.id)
-      .sort((x: any, y: any) => (RANG[x.severity] ?? 3) - (RANG[y.severity] ?? 3)),
+      .sort(reihenfolge),
   })).filter(g => g.immer || g.meldungen.length > 0)
+
+  const zeile = (conflict: any, i: number) => {
+    const cfg = SEV_CONFIG[conflict.severity as Severity] ?? SEV_CONFIG.info
+    const text = konfliktText(conflict, lang)
+    return (
+      <li key={i} className={cn('flex items-start gap-3 p-4 rounded-xl border', cfg.bg)}>
+        <span className={cn('w-1.5 h-1.5 rounded-full mt-1.5 shrink-0', cfg.dot)} />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium leading-snug">{text.titel}</p>
+          {text.detail && (
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{text.detail}</p>
+          )}
+          <p className="text-[11px] uppercase tracking-wide mt-1.5">
+            <span className={cfg.color}>{tt(cfg.label)}</span>
+            <span className="text-muted-foreground/60"> · {text.kategorie}</span>
+          </p>
+        </div>
+        {conflict.link && (
+          <Button variant="ghost" size="sm"
+            data-einfuehrung="sprung"
+            aria-label={`${tt(T.oeffnen)}: ${text.titel}`}
+            className={cn('shrink-0 h-7 text-xs gap-1', cfg.color)}
+            onClick={() => navigate(`/projects/${pid}/${conflict.link}`)}>
+            {tt(T.oeffnen)} <ArrowRight className="w-3 h-3" />
+          </Button>
+        )}
+      </li>
+    )
+  }
 
   return (
     <div className="px-5 py-6 sm:p-7 max-w-3xl mx-auto animate-fade-up">
@@ -92,7 +136,7 @@ export function Component() {
         <div className="space-y-2">
           {[1,2,3].map(i => <Skeleton key={i} className="h-16 rounded-xl" />)}
         </div>
-      ) : conflicts?.length === 0 ? (
+      ) : aktuell.length === 0 ? (
         <div className="flex flex-col items-center py-20 text-center">
           <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-4">
             <CheckCircle className="w-8 h-8 text-green-400" />
@@ -111,37 +155,24 @@ export function Component() {
               {g.hilfe && <p className="text-xs text-muted-foreground mb-3">{tt(g.hilfe)}</p>}
               {g.meldungen.length === 0 && <p className="text-sm text-muted-foreground">{tt(T.nichts)}</p>}
               <ul className={cn('space-y-2', !g.hilfe && 'mt-3')}>
-                {g.meldungen.map((conflict: any, i: number) => {
-                  const cfg = SEV_CONFIG[conflict.severity as Severity] ?? SEV_CONFIG.info
-                  return (
-                    <li key={i} className={cn('flex items-start gap-3 p-4 rounded-xl border', cfg.bg)}>
-                      <span className={cn('w-1.5 h-1.5 rounded-full mt-1.5 shrink-0', cfg.dot)} />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium leading-snug">{conflict.message}</p>
-                        {conflict.detail && (
-                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{conflict.detail}</p>
-                        )}
-                        <p className="text-[11px] uppercase tracking-wide mt-1.5">
-                          <span className={cfg.color}>{tt(cfg.label)}</span>
-                          <span className="text-muted-foreground/60"> · {conflict.category}</span>
-                        </p>
-                      </div>
-                      {conflict.link && (
-                        <Button variant="ghost" size="sm"
-                          data-einfuehrung="sprung"
-                          aria-label={`${tt(T.oeffnen)}: ${conflict.message}`}
-                          className={cn('shrink-0 h-7 text-xs gap-1', cfg.color)}
-                          onClick={() => navigate(`/projects/${pid}/${conflict.link}`)}>
-                          {tt(T.oeffnen)} <ArrowRight className="w-3 h-3" />
-                        </Button>
-                      )}
-                    </li>
-                  )
-                })}
+                {g.meldungen.map(zeile)}
               </ul>
             </section>
           ))}
         </div>
+      )}
+
+      {!isLoading && vergangen.length > 0 && (
+        <details data-einfuehrung="vergangen" className="group mt-7">
+          <summary className="flex items-center gap-1.5 cursor-pointer list-none text-sm font-semibold rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+            {tt(T.vergangen).replace('{n}', String(vergangen.length))}
+          </summary>
+          <p className="text-xs text-muted-foreground mt-1 mb-3">{tt(T.vergangenHilfe)}</p>
+          <ul className="space-y-2">
+            {vergangen.map(zeile)}
+          </ul>
+        </details>
       )}
     </div>
   )

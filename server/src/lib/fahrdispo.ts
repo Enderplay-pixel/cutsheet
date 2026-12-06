@@ -75,23 +75,41 @@ export function verschiebeZeiten(dispo: Dispo, minuten: number): { aenderungen: 
 }
 
 /**
- * Hinweise an den Fahrten (Soll 3): dasselbe Fahrzeug in zwei Fahrten zur
- * selben Abfahrt, mehr Mitfahrende als Plätze.
+ * Befunde an den Fahrten (Soll 3): dasselbe Fahrzeug in zwei Fahrten zur
+ * selben Abfahrt, mehr Mitfahrende als Plätze. Als Werte, damit der
+ * Konfliktradar sie in der Sprache der Oberfläche nennt (Dashboard-Plan, AP DA3).
  */
+export type FahrtBefund = { art: 'doppelt'; abfahrt: number } | { art: 'plaetze'; mitfahrende: number; plaetze: number }
+
+export function fahrtBefunde(
+  fahrten: Array<{ id: number; vehicle_id?: number | null; depart_time?: number | null; mitfahrende: number }>,
+  plaetze: Map<number, number>,
+): Map<number, FahrtBefund[]> {
+  const befunde = new Map<number, FahrtBefund[]>()
+  const dazu = (id: number, b: FahrtBefund) => befunde.set(id, [...(befunde.get(id) ?? []), b])
+  for (const f of fahrten) {
+    if (f.vehicle_id == null) continue
+    const doppelt = fahrten.some((g) => g.id !== f.id && g.vehicle_id === f.vehicle_id && g.depart_time != null && g.depart_time === f.depart_time)
+    if (doppelt) dazu(f.id, { art: 'doppelt', abfahrt: Number(f.depart_time) })
+    const p = plaetze.get(Number(f.vehicle_id))
+    if (p !== undefined && f.mitfahrende > p) dazu(f.id, { art: 'plaetze', mitfahrende: f.mitfahrende, plaetze: p })
+  }
+  return befunde
+}
+
+/** Der deutsche Satz eines Befunds, wie ihn die Fahrdispo zeigt. */
+export function fahrtBefundText(b: FahrtBefund): string {
+  return b.art === 'doppelt'
+    ? `Das Fahrzeug fährt um ${uhr(b.abfahrt)} schon eine andere Fahrt`
+    : `${b.mitfahrende} Mitfahrende, das Fahrzeug hat ${b.plaetze} Plätze`
+}
+
+/** Hinweise an den Fahrten als Sätze, je Fahrt. */
 export function fahrtHinweise(
   fahrten: Array<{ id: number; vehicle_id?: number | null; depart_time?: number | null; mitfahrende: number }>,
   plaetze: Map<number, number>,
 ): Map<number, string[]> {
-  const hinweise = new Map<number, string[]>()
-  const dazu = (id: number, text: string) => hinweise.set(id, [...(hinweise.get(id) ?? []), text])
-  for (const f of fahrten) {
-    if (f.vehicle_id == null) continue
-    const doppelt = fahrten.some((g) => g.id !== f.id && g.vehicle_id === f.vehicle_id && g.depart_time != null && g.depart_time === f.depart_time)
-    if (doppelt) dazu(f.id, `Das Fahrzeug fährt um ${uhr(Number(f.depart_time))} schon eine andere Fahrt`)
-    const p = plaetze.get(Number(f.vehicle_id))
-    if (p !== undefined && f.mitfahrende > p) dazu(f.id, `${f.mitfahrende} Mitfahrende, das Fahrzeug hat ${p} Plätze`)
-  }
-  return hinweise
+  return new Map([...fahrtBefunde(fahrten, plaetze)].map(([id, b]) => [id, b.map(fahrtBefundText)]))
 }
 
 /**
