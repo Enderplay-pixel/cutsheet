@@ -7,13 +7,14 @@
  * Kein `lift` und kein Drückeffekt auf der Fläche: Sie trägt eigene Knöpfe
  * (Falle 2 im Kino-Ausbau).
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatTime } from '@/lib/utils'
 import { useT, aktuellesGebietsschema } from '@/lib/useT'
-import { dashboardT } from '@/lib/texte/Dashboard'
+import { dashboardT, fuellen } from '@/lib/texte/Dashboard'
 
 export function Kachel({ id, titel, rechts, fehler, onNochmal, children, className }: {
   id: string
@@ -48,6 +49,73 @@ export function Kachel({ id, titel, rechts, fehler, onNochmal, children, classNa
         </div>
       ) : children}
     </section>
+  )
+}
+
+/** Eine Zeile der Kacheln 3, 4, 6 und 8: Text, Ziel und wahlweise leise */
+export type Zeile = {
+  key: string
+  text: ReactNode
+  /** Pfad unter dem Projekt ("drehplan") oder ab der Wurzel ("/firma/…") */
+  zu?: string
+  /** Rechts in der Zeile, etwa "11 von 12" */
+  wert?: ReactNode
+  /** Balken 0 bis 1 unter dem Text (Länge, nie Farbe, Plan Q1) */
+  anteil?: number
+  /** Fertige Zeilen der Vorbereitung */
+  leise?: boolean
+}
+
+const SICHTBAR = 7
+
+/** Höchstens sieben Zeilen, dann "Alle n anzeigen" an Ort und Stelle (Plan, "Die Kacheln") */
+export function Zeilen({ zeilen, pid }: { zeilen: Zeile[]; pid: number }) {
+  const tt = useT()
+  const [alle, setAlle] = useState(false)
+  const gezeigt = alle ? zeilen : zeilen.slice(0, SICHTBAR)
+  const klasse = 'block py-1.5 sm:py-1 min-h-11 sm:min-h-0 text-[14px] leading-snug rounded-md -mx-1.5 px-1.5'
+  const inhalt = (z: Zeile) => (
+    <>
+      <span className="flex items-baseline gap-3">
+        <span className="flex-1 min-w-0">{z.text}</span>
+        {z.wert !== undefined && <span className="shrink-0 text-[13px] tabular-nums">{z.wert}</span>}
+      </span>
+      {z.anteil !== undefined && <Balken anteil={z.anteil} className="mt-1.5 h-1" />}
+    </>
+  )
+  return (
+    <>
+      <ul className="mt-2">
+        {gezeigt.map(z => (
+          <li key={z.key} className={cn(z.leise && 'text-muted-foreground')}>
+            {z.zu ? (
+              <Link to={z.zu.startsWith('/') ? z.zu : `/projects/${pid}/${z.zu}`} className={cn(klasse, 'hover:bg-foreground/[0.025]')}>{inhalt(z)}</Link>
+            ) : (
+              <div className={klasse}>{inhalt(z)}</div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!alle && zeilen.length > SICHTBAR && (
+        <button
+          type="button"
+          className="mt-2 text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground min-h-11 sm:min-h-0"
+          onClick={() => setAlle(true)}
+        >
+          {fuellen(tt(dashboardT.alleAnzeigen), { n: zeilen.length })}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** Ein Balken für eine Menge: Länge statt Farbe (Plan, Q1) */
+export function Balken({ anteil, className }: { anteil: number; className?: string }) {
+  const breite = Math.max(0, Math.min(1, anteil)) * 100
+  return (
+    <span aria-hidden className={cn('block rounded-full bg-foreground/[0.08] overflow-hidden', className)}>
+      <span className="block h-full rounded-full bg-foreground/45" style={{ width: `${breite}%` }} />
+    </span>
   )
 }
 

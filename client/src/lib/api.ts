@@ -429,6 +429,8 @@ export const api = {
   conflicts: (projectId: number) => req<any[]>(`/projects/${projectId}/conflicts`),
   // Alle Kacheln des Film-Dashboards in einer Antwort (Dashboard-Plan, AP DA5 und DA7)
   dashboard: (projectId: number) => req<any>(`/projects/${projectId}/dashboard`),
+  // Kachel Geld, nur für die Produktion (403 für alle anderen)
+  dashboardGeld: (projectId: number) => req<any>(`/projects/${projectId}/dashboard/geld`),
 
   // ─── PDF Downloads ─────────────────────────────────────────────────────────
   pdf: {

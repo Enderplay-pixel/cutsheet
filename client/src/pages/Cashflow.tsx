@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { formatCurrency, cn } from '@/lib/utils'
+import { formatCurrency, cn, kalenderwoche } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AlertTriangle, Banknote, CheckCircle2, Flag } from 'lucide-react'
@@ -20,14 +20,6 @@ import { cashflowT as T } from '@/lib/texte/Cashflow'
 type Raster = 'woche' | 'monat'
 
 const datum = (iso: string) => new Date(`${iso}T12:00:00Z`)
-
-/** ISO-Kalenderwoche eines Montags "JJJJ-MM-TT". */
-function kalenderwoche(iso: string): number {
-  const d = datum(iso)
-  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7))
-  const jahr = d.getUTCFullYear()
-  return 1 + Math.floor((d.getTime() - Date.UTC(jahr, 0, 1)) / (7 * 86_400_000))
-}
 
 function CashflowSeite() {
   const { projectId } = useParams()

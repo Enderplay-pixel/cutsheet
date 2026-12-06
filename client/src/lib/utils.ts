@@ -69,6 +69,14 @@ export function formatCurrency(cents: number): string {
   return (cents / 100).toLocaleString(aktuellesGebietsschema(), { style: 'currency', currency: 'EUR' })
 }
 
+/** ISO-Kalenderwoche eines Datums "JJJJ-MM-TT" (Cashflow, Dashboard). */
+export function kalenderwoche(iso: string): number {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7))
+  const jahr = d.getUTCFullYear()
+  return 1 + Math.floor((d.getTime() - Date.UTC(jahr, 0, 1)) / (7 * 86_400_000))
+}
+
 export function eighthsToString(eighths: number): string {
   const full = Math.floor(eighths / 8)
   const remainder = eighths % 8

@@ -32,12 +32,20 @@ import { Kachel, KachelLaedt } from './Kachel'
 import { KachelTag } from './KachelTag'
 import { KachelZutun } from './KachelZutun'
 import { KachelVorschau } from './KachelVorschau'
+import { KachelDrehstand } from './KachelDrehstand'
+import { KachelVorbereitung } from './KachelVorbereitung'
+import { KachelPost } from './KachelPost'
+import { KachelGeld } from './KachelGeld'
 
 /** Titel je Kachel für die Leisten beim Anordnen */
 const TITEL: Partial<Record<KachelId, Record<'de' | 'en' | 'fr', string>>> = {
   tag: dashboardT.tag,
   zutun: dashboardT.zutun,
+  drehstand: dashboardT.drehstand,
+  vorbereitung: dashboardT.vorbereitung,
   vorschau: dashboardT.vorschau,
+  post: dashboardT.post,
+  geld: dashboardT.geld,
   arbeitsplatz: bloeckeT.arbeitsplatz,
 }
 
@@ -102,7 +110,14 @@ export function FilmDashboard({ projekt }: { projekt: any }) {
       <KachelZutun zutun={d.zutun} heute={d.heute} gruppe={gruppe} eigeneNamen={d.ich?.namen ?? []} stand={d.stand} pid={pid}
         fehler={fehler} onNochmal={nochmal} />
     ),
+    drehstand: d.drehstand && (
+      <KachelDrehstand drehstand={d.drehstand} phase={d.phase} pid={pid} darfSchreiben={darfSchreiben} fehler={fehler} onNochmal={nochmal} />
+    ),
+    vorbereitung: d.vorbereitung && <KachelVorbereitung vorbereitung={d.vorbereitung} pid={pid} fehler={fehler} onNochmal={nochmal} />,
     vorschau: d.vorschau && <KachelVorschau vorschau={d.vorschau} pid={pid} fehler={fehler} onNochmal={nochmal} />,
+    post: d.post && <KachelPost post={d.post} heute={d.heute} pid={pid} darfSchreiben={darfSchreiben} fehler={fehler} onNochmal={nochmal} />,
+    // Geld hat eine eigene Route, nur für die Produktion (Kachel 8)
+    geld: siehtGagen(rolle) && <KachelGeld pid={pid} phase={d.phase} />,
     arbeitsplatz: !einrichtung && platz.bereit && (
       <section aria-labelledby="arbeitsplatz-titel">
         {/* Kopf als Ziel der Einführung - die ganze Fläche ist höher als der Bildschirm */}
@@ -139,9 +154,9 @@ export function FilmDashboard({ projekt }: { projekt: any }) {
   }
 
   // Nur Kacheln, die es in Phase und Rolle gibt, die schon gebaut sind und
-  // deren Block die Route geliefert hat
+  // deren Block die Route geliefert hat (Geld kommt aus der eigenen Route)
   const bloecke: SeitenBlock[] = reihenfolge(d.phase)
-    .filter(id => id in sicht && TITEL[id] && (id === 'arbeitsplatz' || d[id] != null))
+    .filter(id => id in sicht && TITEL[id] && (id === 'arbeitsplatz' || (id === 'geld' ? siehtGagen(rolle) : d[id] != null)))
     .map(id => ({
       id,
       titel: TITEL[id]!,
