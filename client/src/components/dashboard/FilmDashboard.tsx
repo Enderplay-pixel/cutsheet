@@ -99,7 +99,7 @@ export function FilmDashboard({ projekt }: { projekt: any }) {
         darfSchreiben={darfSchreiben} fehler={fehler} onNochmal={nochmal} />
     ),
     zutun: d.zutun && (
-      <KachelZutun zutun={d.zutun} heute={d.heute} gruppe={gruppe} stand={d.stand} pid={pid}
+      <KachelZutun zutun={d.zutun} heute={d.heute} gruppe={gruppe} eigeneNamen={d.ich?.namen ?? []} stand={d.stand} pid={pid}
         fehler={fehler} onNochmal={nochmal} />
     ),
     vorschau: d.vorschau && <KachelVorschau vorschau={d.vorschau} pid={pid} fehler={fehler} onNochmal={nochmal} />,

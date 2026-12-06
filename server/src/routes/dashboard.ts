@@ -94,6 +94,15 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
   ]) as [any, any[], any[], any[], any[], any[], { crew: number[]; cast: number[] }, string[]]
   if (!projekt) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
 
+  // Die Namen der eigenen Personen: Die Abteilungsleitung sieht in "Zu tun"
+  // nur Radarmeldungen, die einen davon nennen (Florian, 06.12.2026: über
+  // Namen). Haken: Trägt jemand anders denselben Namen, zählt er mit.
+  const fragen = (ids: number[]) => ids.map(() => '?').join(', ')
+  const namen = [...new Set([
+    ...(personen.crew.length ? await db.all(`SELECT name FROM crew WHERE id IN (${fragen(personen.crew)})`, personen.crew) : []),
+    ...(personen.cast.length ? await db.all(`SELECT actor_name AS name FROM "cast" WHERE id IN (${fragen(personen.cast)})`, personen.cast) : []),
+  ].map((z: any) => String(z.name ?? '').trim()).filter(Boolean))]
+
   const { phase, hinweis } = phaseDes(projekt, tage as DrehTag[], heute)
   const stand = drehstand({ tage, szenen, zuordnungen, berichte, plaene, heute, zielMinuten: projekt.length_minutes })
   const szeneNach = new Map(szenen.map((s) => [Number(s.id), s]))
@@ -426,7 +435,7 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
       phase,
       hinweis,
       rolle,
-      ich: { crew: personen.crew, cast: personen.cast, abteilungen },
+      ich: { crew: personen.crew, cast: personen.cast, abteilungen, namen },
       projekt: {
         id: projekt.id, titel: projekt.title, format: projekt.format || null, laufzeit: projekt.length_minutes || null, status: projekt.status,
         szenen: szenen.filter((s) => !s.omitted).length, achtel: stand.seiten.gesamt, drehtage: stand.drehtage,

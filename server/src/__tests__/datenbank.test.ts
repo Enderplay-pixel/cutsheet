@@ -7427,7 +7427,7 @@ describe('Route des Dashboards (Dashboard-Plan, AP DA5)', () => {
     await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time, pickup_time) VALUES (?, 'crew', ?, 420, 375)", [dispo, kim])
 
     const alsKamera = (await hole(`/api/projects/${p}/dashboard`, kamera.token)).daten
-    expect(alsKamera.ich).toMatchObject({ crew: [kim], abteilungen: ['Kamera'] })
+    expect(alsKamera.ich).toMatchObject({ crew: [kim], abteilungen: ['Kamera'], namen: ['Kim Kamera'] })
     const tag = alsKamera.tag
     expect(tag.datum).toBe(plus(1))
     // Beide Units am selben Datum, die Haupteinheit zuerst, jede mit ihrer Unit
@@ -7444,8 +7444,11 @@ describe('Route des Dashboards (Dashboard-Plan, AP DA5)', () => {
 
     // Ein Konto ohne Eintrag im Stab bekommt keine fremden Zeiten
     const alsLeser = (await hole(`/api/projects/${p}/dashboard`, leser.token)).daten
-    expect(alsLeser.ich).toEqual({ crew: [], cast: [], abteilungen: [] })
+    expect(alsLeser.ich).toEqual({ crew: [], cast: [], abteilungen: [], namen: [] })
     expect(alsLeser.tag.tage.flatMap((t: any) => t.meine)).toEqual([])
+    // Die Namen der eigenen Personen kommen auch aus der Besetzung
+    const lea = await ein('INSERT INTO "cast" (project_id, actor_name, email) VALUES (?, ?, ?)', [p, 'Lea Leser', `lea-${p}@example.com`])
+    expect((await hole(`/api/projects/${p}/dashboard`, leser.token)).daten.ich).toEqual({ crew: [], cast: [lea], abteilungen: [], namen: ['Lea Leser'] })
   })
 
   it('im Abschluss: kein Tag, Postproduktion mit den blockierenden Punkten des Abschlusses', async () => {
