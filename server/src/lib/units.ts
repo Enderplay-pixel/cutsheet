@@ -47,6 +47,14 @@ export const drehtagNameSql = (tag: string, u: string) =>
   `(CASE WHEN ${u}.id IS NULL OR ${u}.is_main THEN 'Drehtag ' || ${tag}.day_number
          ELSE COALESCE(NULLIF(${u}.short, ''), ${u}.name) || ' Tag ' || ${tag}.day_number END)`
 
+/**
+ * SQL: Kürzel der Unit eines Tages ("2U", sonst ihr Name), NULL für die
+ * Haupteinheit - dieselbe Regel wie `drehtagNameSql`, aber als Wert, damit
+ * der Client den Namen des Tages in seiner Sprache baut (Dashboard-Plan, AP DA3).
+ */
+export const unitKuerzelSql = (u: string) =>
+  `(CASE WHEN ${u}.id IS NULL OR ${u}.is_main THEN NULL ELSE COALESCE(NULLIF(${u}.short, ''), ${u}.name) END)`
+
 /** Dasselbe in TypeScript, für Zeilen mit `unit_is_main`, `unit_short`, `unit_name`. */
 export function drehtagName(tag: { day_number: number | string; unit_is_main?: boolean | null; unit_short?: string | null; unit_name?: string | null }): string {
   if (tag.unit_is_main !== false || !tag.unit_name) return `Drehtag ${tag.day_number}`
