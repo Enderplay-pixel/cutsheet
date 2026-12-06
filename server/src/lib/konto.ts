@@ -29,6 +29,23 @@ export async function personenDesKontos(z: Lesen, projektId: number | string, us
 }
 
 /**
+ * Ist die Aufgabe eine eigene des Kontos (Aufgaben-Plan AU1)? Die verknüpfte
+ * Person gehört zum Konto (Stab über die E-Mail), oder die Aufgabe hängt am
+ * Konto selbst; ohne beides entscheidet die Abteilung, denn ein Name als
+ * bloßer Text lässt sich keinem Konto zuordnen. Aufgabenliste und offene
+ * Punkte (lib/offenePunkte.ts) lesen hier.
+ */
+export function istEigeneAufgabe(
+  t: { assignee_crew_id?: unknown; assignee_user_id?: unknown; department?: unknown },
+  konto: { userId: number | undefined | null; crew: number[]; abteilungen: string[] },
+): boolean {
+  if (t.assignee_crew_id != null) return konto.crew.includes(Number(t.assignee_crew_id))
+  if (t.assignee_user_id != null) return Number(t.assignee_user_id) === konto.userId
+  const abteilung = String(t.department ?? '')
+  return abteilung !== '' && konto.abteilungen.includes(abteilung)
+}
+
+/**
  * Die Abteilungen des Kontos in diesem Projekt: über die E-Mail im Stab. Ohne
  * Eintrag im Stab keine Abteilung - dann prüft eine Abteilungsleitung nichts.
  */

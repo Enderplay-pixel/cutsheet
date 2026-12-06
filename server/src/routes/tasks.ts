@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { requireAuth } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
-import { personenDesKontos, eigeneAbteilungen } from '../lib/konto'
+import { personenDesKontos, eigeneAbteilungen, istEigeneAufgabe } from '../lib/konto'
 import { personMitNamen } from '../lib/zustaendige'
 
 const router = Router()
@@ -36,9 +36,7 @@ async function aufgabenLesen(bedingung: string, werte: any[], projektId: number,
   return zeilen.map(({ stab_name, stab_abteilung, konto_name, ...t }) => {
     const crewId = t.assignee_crew_id == null ? null : Number(t.assignee_crew_id)
     const kontoId = t.assignee_user_id == null ? null : Number(t.assignee_user_id)
-    const eigene = crewId !== null ? personen.crew.includes(crewId)
-      : kontoId !== null ? kontoId === userId
-      : t.department !== '' && abteilungen.includes(t.department)
+    const eigene = istEigeneAufgabe(t, { userId, crew: personen.crew, abteilungen })
     return {
       ...t,
       zustaendig: {

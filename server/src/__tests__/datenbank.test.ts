@@ -7086,3 +7086,243 @@ describe('Radarmeldungen mit Code, Datum und Sprache (Dashboard-Plan, AP DA3)', 
     expect((await ladeKonflikte(db, p, { ohneGagen: true, heute: '2027-03-01' })).some((m) => m.code === 'keine_kalkulation')).toBe(false)
   })
 })
+
+describe('Offene Punkte aus einer Quelle (Dashboard-Plan, AP DA4)', () => {
+  /**
+   * Ein Projekt mit je einem Fall, der einen Code auslöst, und einem, der ihn
+   * knapp nicht auslöst. Feste Daten um H; die Grenzen prüft ein anderes
+   * "heute", nicht eine zweite Datenlage.
+   */
+  const H = '2027-05-10'
+  async function aufbau() {
+    const ein = async (sql: string, werte: any[]) => Number((await db.run(sql, werte)).id)
+    const p = await ein('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['DA4 Offene Punkte', nutzerId])
+    const tag = (nr: number, date: string, status = 'Geplant') =>
+      ein('INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, ?, ?, ?)', [p, nr, date, status])
+    const vorbei = await tag(1, '2027-05-07')              // ohne Bericht
+    const ungeklaert = await tag(2, '2027-05-08')          // Bericht, Status Geplant
+    const abgedreht = await tag(3, '2027-05-08', 'Abgedreht')
+    await tag(4, '2027-05-09', 'Reserve')                  // zählt nie
+    const naechster = await tag(5, '2027-05-12')           // ohne Dispo
+    for (const t of [ungeklaert, abgedreht]) await db.run('INSERT INTO daily_reports (shoot_day_id, date) VALUES (?, ?)', [t, '2027-05-08'])
+
+    const motiv = await ein('INSERT INTO locations (project_id, name, permit_required) VALUES (?, ?, true)', [p, 'Hafen'])
+    const motivMitGenehmigung = await ein('INSERT INTO locations (project_id, name) VALUES (?, ?)', [p, 'Deich'])
+    const szene = (nr: string, shot = 'offen', omitted = false, location: number | null = null) =>
+      ein('INSERT INTO scenes (project_id, scene_number, title, eighths, shot_status, omitted, location_id) VALUES (?, ?, ?, 8, ?, ?, ?)', [p, nr, `SZENE ${nr}`, shot, omitted, location])
+    const plane = (t: number, s: number) => db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [t, s])
+    await plane(vorbei, await szene('1', 'abgedreht'))
+    await plane(vorbei, await szene('2'))                  // liegen geblieben
+    await szene('3')                                       // nicht eingeplant
+    await szene('4', 'offen', true)                        // entfallen: nirgends
+    const kuenftig = await szene('5', 'offen', false, motiv)
+    await plane(naechster, kuenftig)
+    const kapitaenin = await ein('INSERT INTO characters (project_id, name) VALUES (?, ?)', [p, 'KAPITÄNIN'])
+    const lotse = await ein('INSERT INTO characters (project_id, name) VALUES (?, ?)', [p, 'LOTSE'])
+    for (const c of [kapitaenin, lotse]) await db.run('INSERT INTO scene_characters (scene_id, character_id) VALUES (?, ?)', [kuenftig, c])
+    await db.run('INSERT INTO "cast" (project_id, character_id, actor_name) VALUES (?, ?, ?)', [p, lotse, 'Ben Lotse'])
+
+    const kamera = await ein("INSERT INTO crew (project_id, name, department) VALUES (?, 'Kim Kamera', 'Kamera')", [p])
+    const ton = await ein("INSERT INTO crew (project_id, name, department) VALUES (?, 'Tom Ton', 'Ton')", [p])
+    const zettel = (t: number, crew: number, status: string) =>
+      db.run("INSERT INTO timesheets (project_id, shoot_day_id, person_type, person_id, status) VALUES (?, ?, 'crew', ?, ?)", [p, t, crew, status])
+    await zettel(vorbei, kamera, 'erfasst')
+    await zettel(vorbei, ton, 'erfasst')
+    await zettel(naechster, kamera, 'erfasst')             // Tag noch nicht vorbei
+    await zettel(ungeklaert, kamera, 'geprueft')
+    await zettel(abgedreht, ton, 'freigegeben')
+
+    const aufgabe = (titel: string, frist: string, felder: Record<string, unknown> = {}) =>
+      ein(`INSERT INTO project_tasks (project_id, title, due_date, status, department, assignee_crew_id, assignee_user_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [p, titel, frist, felder.status ?? 'offen', felder.department ?? '', felder.crew ?? null, felder.konto ?? null])
+    await aufgabe('Objektive prüfen', '2027-05-17', { crew: kamera })   // H + 7
+    await aufgabe('Später', '2027-05-18', { crew: kamera })             // H + 8
+    await aufgabe('Angeln besorgen', '2027-05-09', { crew: ton })       // überfällig
+    await aufgabe('Erledigt', '2027-05-09', { status: 'erledigt' })
+    await aufgabe('Funkstrecken', '2027-05-10', { department: 'Ton' })  // ohne Person: Abteilung
+
+    const vertrag = (titel: string, verschickt: string) =>
+      db.run("INSERT INTO contracts (project_id, person_type, person_id, kind, title, body, status, token, sent_at) VALUES (?, 'crew', 0, 'crew', ?, '', 'versendet', ?, ?)",
+        [p, titel, `da4-${p}-${titel}`, `${verschickt}T10:00:00+02:00`])
+    await vertrag('Fünf Tage', '2027-05-05')
+    await vertrag('Vier Tage', '2027-05-06')
+    await vertrag('Vierzehn Tage', '2027-04-26')
+
+    await db.run("INSERT INTO \"cast\" (project_id, actor_name, birthdate, permit_granted) VALUES (?, 'Mia', '2012-05-11', false)", [p])  // 14
+    await db.run("INSERT INTO extras (project_id, name, birthdate, permit_granted) VALUES (?, 'Ole', '2012-05-10', false)", [p])          // 15
+
+    const anfrage = (verschickt: string, frist: string | null) =>
+      db.run("INSERT INTO casting_requests (project_id, status, sent_at, deadline) VALUES (?, 'versendet', ?, ?)", [p, `${verschickt}T10:00:00+02:00`, frist])
+    await anfrage('2027-05-03', null)          // sieben Tage
+    await anfrage('2027-05-04', null)          // sechs
+    await anfrage('2027-05-09', '2027-05-09')  // Frist vorbei
+
+    const nachweis = (titel: string, bis: string) =>
+      db.run("INSERT INTO project_files (project_id, kind, filename, content, title, valid_until) VALUES (?, 'genehmigung', 'n.pdf', decode('00', 'hex'), ?, ?)", [p, titel, bis])
+    await nachweis('Abgelaufen', '2027-05-09')
+    await nachweis('Dreißig Tage', '2027-06-09')
+    await nachweis('Einunddreißig', '2027-06-10')
+    await db.run("INSERT INTO permits (project_id, location_id, title, status, valid_until) VALUES (?, ?, 'Deichgenehmigung', 'liegt vor', '2027-06-09')", [p, motivMitGenehmigung])
+
+    const plan = await ein('INSERT INTO financing_plan_versions (project_id) VALUES (?)', [p])
+    const geldgeber = await ein("INSERT INTO financing_entries (financing_version_id, source) VALUES (?, 'FFA')", [plan])
+    await db.run("INSERT INTO financing_installments (entry_id, label, due_on, amount_cents) VALUES (?, 'Drehbeginn', '2027-05-09', 400000)", [geldgeber])
+    await db.run("INSERT INTO financing_installments (entry_id, label, due_on, amount_cents) VALUES (?, 'Heute', '2027-05-10', 100000)", [geldgeber])
+
+    await db.run("INSERT INTO email_outbox (project_id, subject, recipient_email, purpose, status) VALUES (?, 'Dispo', 'a@demo.test', 'dispo', 'fehlgeschlagen')", [p])
+    await db.run("INSERT INTO email_outbox (project_id, subject, recipient_email, purpose, status) VALUES (?, 'Dispo', 'b@demo.test', 'dispo', 'versendet')", [p])
+    await db.run("INSERT INTO insurances (project_id, ins_type, end_date) VALUES (?, 'Filmversicherung', '2027-05-11')", [p])
+    await db.run("INSERT INTO insurances (project_id, ins_type, end_date) VALUES (?, 'Haftpflicht', '2027-05-12')", [p])
+    for (const [status, frist] of [['versendet', '2027-05-09'], ['versendet', '2027-05-10'], ['abgenommen', '2027-05-01']]) {
+      await db.run('INSERT INTO reviews (project_id, recipient_name, status, deadline) VALUES (?, ?, ?, ?)', [p, 'Sender', status, frist])
+    }
+    for (const [status, frist] of [['In Arbeit', '2027-05-09'], ['Finalisiert', '2027-05-01'], ['Offen', '2027-05-10']]) {
+      await db.run('INSERT INTO vfx_shots (project_id, shot_number, status, deadline) VALUES (?, ?, ?, ?)', [p, `V${frist}`, status, frist])
+    }
+    for (const [status, ende] of [['In Arbeit', '2027-05-09'], ['Abgeschlossen', '2027-05-01'], ['Ausstehend', '2027-05-10']]) {
+      await db.run('INSERT INTO post_phases (project_id, phase, status, end_date) VALUES (?, ?, ?, ?)', [p, `Phase ${status}`, status, ende])
+    }
+
+    // Ein zweites Projekt: Dispo morgen, einer von zwei hat bestätigt
+    const p2 = await ein('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['DA4 Dispo', nutzerId])
+    const morgen = await ein("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 1, '2027-05-11', 'Geplant')", [p2])
+    const dispo = await ein('INSERT INTO call_sheets (shoot_day_id) VALUES (?)', [morgen])
+    await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, confirmed_at) VALUES (?, 'crew', 1, NOW()), (?, 'crew', 2, NULL)", [dispo, dispo])
+    return { p, p2, vorbei, ungeklaert, naechster, morgen, kamera, ton }
+  }
+
+  it('je Code ein Fall, der ihn auslöst, und einer, der ihn knapp nicht auslöst', async () => {
+    const { offenePunkte, PUNKT_CODES } = await import('../lib/offenePunkte')
+    const a = await aufbau()
+    const am = (heute: string, mehr: Record<string, unknown> = {}) =>
+      offenePunkte(db, { projektIds: [a.p, a.p2], heute, ohneGagen: false, rolle: 'producer', ...mehr })
+    const punkte = await am(H)
+    const von = (code: string) => punkte.filter((x) => x.code === code)
+
+    // Jeder Code kommt vor (das Wetter kommt erst mit DA10)
+    expect([...new Set(punkte.map((x) => x.code))].sort()).toEqual([...PUNKT_CODES].sort())
+
+    expect(von('bericht_fehlt')).toMatchObject([{ stufe: 'bald', datum: '2027-05-07', werte: { tag: { nr: 1, unit: null }, drehtag_id: a.vorbei, tage: 3 }, pfad: `/projects/${a.p}/tagesbericht` }])
+    expect((await am('2027-05-09')).find((x) => x.code === 'bericht_fehlt')?.stufe).toBe('sofort')
+    expect((await am('2027-05-07')).some((x) => x.code === 'bericht_fehlt')).toBe(false)
+    expect(von('tag_ungeklaert')).toMatchObject([{ stufe: 'bald', werte: { drehtag_id: a.ungeklaert } }])
+
+    expect(von('dispo_fehlt')).toMatchObject([{ stufe: 'sofort', datum: '2027-05-12', werte: { drehtag_id: a.naechster, tage: 2, angelegt: false }, pfad: `/projects/${a.p}/tagesdispo/${a.naechster}` }])
+    expect((await am('2027-05-09')).some((x) => x.code === 'dispo_fehlt')).toBe(false)
+    expect(von('dispo_unbestaetigt')).toMatchObject([{ projekt_id: a.p2, werte: { drehtag_id: a.morgen, a: 1, b: 2, tage: 1 } }])
+    expect((await am('2027-05-09')).some((x) => x.code === 'dispo_unbestaetigt' || (x.code === 'dispo_fehlt' && x.projekt_id === a.p2))).toBe(false)
+
+    expect(von('rolle_unbesetzt')).toMatchObject([{ stufe: 'sofort', werte: { rolle: 'KAPITÄNIN', tage: 2, drehtag_id: a.naechster } }])
+    expect((await am('2027-04-21')).find((x) => x.code === 'rolle_unbesetzt')).toMatchObject({ stufe: 'bald', werte: { tage: 21 } })
+    expect((await am('2027-04-20')).some((x) => x.code === 'rolle_unbesetzt')).toBe(false)
+
+    expect(von('liegen_geblieben')).toMatchObject([{ stufe: 'bald', werte: { n: 1, szenen: ['2'] } }])
+    expect(von('nicht_eingeplant')).toMatchObject([{ stufe: 'bald', werte: { n: 1, szenen: ['3'] }, pfad: `/projects/${a.p}/staebchenplan` }])
+
+    expect(von('zettel_pruefen')).toMatchObject([{ werte: { drehtag_id: a.vorbei, n: 2 } }])
+    expect(von('zettel_freigeben')).toMatchObject([{ werte: { drehtag_id: a.ungeklaert, n: 1 } }])
+
+    expect(von('aufgabe').map((x) => [x.werte.titel, x.stufe])).toEqual([
+      ['Angeln besorgen', 'sofort'], ['Funkstrecken', 'bald'], ['Objektive prüfen', 'bald'],
+    ])
+    expect(von('aufgabe').find((x) => x.werte.titel === 'Objektive prüfen')?.werte).toMatchObject({ zustaendig: 'Kim Kamera', tage: 7 })
+
+    expect(von('vertrag_offen').map((x) => [x.werte.titel, x.stufe, x.werte.tage])).toEqual([['Vierzehn Tage', 'sofort', 14], ['Fünf Tage', 'bald', 5]])
+    expect(von('bewilligung')).toMatchObject([{ stufe: 'sofort', werte: { name: 'Mia', komparserie: false, alter: 14, tage: null }, datum: null }])
+    expect(von('casting').map((x) => [x.stufe, x.werte.tage])).toEqual([['sofort', 1], ['bald', 7]])
+    expect(von('nachweis').map((x) => [x.werte.titel, x.stufe])).toEqual([['Abgelaufen', 'sofort'], ['Dreißig Tage', 'bald']])
+    expect(von('genehmigung').map((x) => [x.werte.art, x.werte.motiv, x.stufe])).toEqual([['fehlt', 'Hafen', 'bald'], ['laeuft_ab', 'Deich', 'bald']])
+    expect((await am('2027-05-12')).find((x) => x.code === 'genehmigung' && x.werte.art === 'fehlt')?.stufe).toBe('sofort')
+    expect((await am('2027-04-27')).some((x) => x.code === 'genehmigung' && x.werte.art === 'fehlt')).toBe(false)
+    expect((await am('2027-04-28')).some((x) => x.code === 'genehmigung' && x.werte.art === 'fehlt')).toBe(true)
+    expect(von('rate')).toMatchObject([{ stufe: 'sofort', datum: '2027-05-09', werte: { geldgeber: 'FFA', label: 'Drehbeginn', tage: 1, betrag_cents: 400000 } }])
+    expect(von('mail')).toMatchObject([{ werte: { n: 1 }, pfad: `/projects/${a.p}/email` }])
+    expect(von('versicherung')).toMatchObject([{ stufe: 'bald', werte: { art: 'Filmversicherung', bis: '2027-05-11', letzter_drehtag: '2027-05-12' } }])
+    expect(von('abnahme')).toMatchObject([{ stufe: 'sofort', datum: '2027-05-09', werte: { tage: 1 } }])
+    expect(von('vfx')).toMatchObject([{ stufe: 'sofort', werte: { n: 1 }, datum: '2027-05-09' }])
+    expect(von('postphase')).toMatchObject([{ stufe: 'sofort', werte: { phase: 'Phase In Arbeit', tage: 1 } }])
+
+    // Sofort vor bald, darin nach Datum
+    const stufen = punkte.map((x) => x.stufe)
+    expect(stufen.indexOf('bald')).toBeGreaterThan(stufen.lastIndexOf('sofort'))
+
+    // Die Sätze des Clients finden ihre Werte: jeder Platzhalter ist ein Wert des Punkts oder sein Datum
+    const { offenePunkteT } = await import('../../../client/src/lib/texte/OffenePunkte')
+    const fehlend: string[] = []
+    for (const x of punkte) {
+      const eintrag = (offenePunkteT as any)[x.code]
+      const text = x.code === 'genehmigung' && x.werte.art === 'laeuft_ab' ? eintrag.laeuftAb : eintrag.text
+      for (const name of [...String(text.de).matchAll(/\{(\w+)\}/g)].map((m) => m[1])) {
+        if (name !== 'datum' && !(name in x.werte)) fehlend.push(`${x.code}: ${name}`)
+      }
+    }
+    expect(fehlend).toEqual([])
+  })
+
+  it('Rollen: Regie ohne Geld und Verträge, Abteilung nur Eigenes, Nur-lesen nichts; ohne Gagen kein Betrag', async () => {
+    const { offenePunkte } = await import('../lib/offenePunkte')
+    const a = await aufbau()
+    const als = (rolle: string, mehr: Record<string, unknown> = {}) =>
+      offenePunkte(db, { projektIds: [a.p], heute: H, ohneGagen: rolle !== 'producer', rolle, ...mehr })
+    const codes = (liste: any[]) => [...new Set(liste.map((x) => x.code))].sort()
+
+    const regie = await als('director', { konto: { userId: nutzerId, crew: [a.kamera] } })
+    for (const geld of ['rate', 'vertrag_offen', 'versicherung', 'zettel_freigeben', 'zettel_pruefen']) expect(codes(regie)).not.toContain(geld)
+    expect(codes(regie)).toContain('dispo_fehlt')
+    expect(regie.filter((x) => x.code === 'aufgabe').map((x) => x.werte.titel)).toEqual(['Objektive prüfen'])
+
+    const abteilung = await als('dept_head', { abteilungen: ['Ton'], konto: { userId: nutzerId, crew: [a.ton] } })
+    expect(codes(abteilung)).toEqual(['aufgabe', 'zettel_pruefen'])
+    expect(abteilung.filter((x) => x.code === 'aufgabe').map((x) => x.werte.titel)).toEqual(['Angeln besorgen', 'Funkstrecken'])
+    expect(abteilung.find((x) => x.code === 'zettel_pruefen')?.werte.n).toBe(1)
+    // Ohne Stabeintrag keine Abteilung: nichts Eigenes
+    expect(await als('dept_head', { abteilungen: [], konto: { userId: nutzerId, crew: [] } })).toEqual([])
+
+    expect(await als('read_only')).toEqual([])
+    expect(await als('admin').then(codes)).toContain('rate')
+
+    // Ohne Gagen bleibt die Rate (für Rollen ohne Filter, wie den Abschluss), aber ohne Betrag
+    const ohne = await offenePunkte(db, { projektIds: [a.p], heute: H, ohneGagen: true, rolle: null, nur: ['rate'] })
+    expect(ohne.map((x) => x.code)).toEqual(['rate'])
+    expect(ohne[0].werte).not.toHaveProperty('betrag_cents')
+  })
+
+  it('eine Abfrage je Quelle, nicht je Projekt', async () => {
+    const { offenePunkte } = await import('../lib/offenePunkte')
+    const eins = await aufbau()
+    const zwei = await aufbau()
+    const zaehle = async (projektIds: number[]) => {
+      let n = 0
+      const zaehlend = { all: (sql: string, werte?: any[]) => { n++; return db.all(sql, werte) } }
+      await offenePunkte(zaehlend, { projektIds, heute: H, ohneGagen: false, rolle: null })
+      return n
+    }
+    expect(await zaehle([eins.p, eins.p2, zwei.p, zwei.p2])).toBe(await zaehle([eins.p]))
+  })
+
+  it('Abschluss zählt Kinder und Raten aus derselben Quelle; "Was anliegt" lässt Abgeschlossenes weg', async () => {
+    const firma = Number((await db.run("INSERT INTO companies (name, owner_id) VALUES ('DA4 GmbH', ?)", [nutzerId])).id)
+    const laufend = Number((await db.run('INSERT INTO projects (title, owner_id, company_id) VALUES (?, ?, ?)', ['DA4 Laufend', nutzerId, firma])).id)
+    const fertig = Number((await db.run('INSERT INTO projects (title, owner_id, company_id, archived) VALUES (?, ?, ?, 1)', ['DA4 Fertig', nutzerId, firma])).id)
+    for (const p of [laufend, fertig]) {
+      await db.run("INSERT INTO extras (project_id, name, birthdate, permit_granted) VALUES (?, 'Kind', CURRENT_DATE - INTERVAL '9 years', false)", [p])
+      const plan = Number((await db.run('INSERT INTO financing_plan_versions (project_id) VALUES (?)', [p])).id)
+      const eintrag = Number((await db.run("INSERT INTO financing_entries (financing_version_id, source) VALUES (?, 'Land')", [plan])).id)
+      await db.run("INSERT INTO financing_installments (entry_id, label, due_on, amount_cents) VALUES (?, 'Rate', CURRENT_DATE - 3, 250000)", [eintrag])
+    }
+    const abschluss = (await hole(`/api/projects/${fertig}/abschluss`, tokenInhaber)).daten
+    const zeile = (s: string) => abschluss.punkte.find((x: any) => x.schluessel === s)
+    expect(zeile('bewilligungen')).toMatchObject({ anzahl: 1, blockiert: true })
+    expect(zeile('raten')).toMatchObject({ anzahl: 1, blockiert: true })
+    expect(zeile('raten').text).toMatch(/^2\.500,00\s€ fällig und noch nicht eingegangen\./)
+    const zu = await hole(`/api/projects/${fertig}/abschluss`, tokenInhaber, { method: 'POST', body: JSON.stringify({}) })
+    expect(zu.status).toBe(400)
+
+    const anliegen = (await hole(`/api/companies/${firma}/anliegen`, tokenInhaber)).daten.punkte as any[]
+    // Kinder aus beiden Projekten, wie vorher; Raten nur aus dem laufenden
+    expect(anliegen.filter((x) => x.art === 'bewilligung')).toHaveLength(2)
+    const raten = anliegen.filter((x) => x.art === 'rate')
+    expect(raten).toHaveLength(1)
+    expect(raten[0].text).toMatch(/^2\.500,00\s€ \(Rate\), seit 3 Tagen fällig\. DA4 Laufend\.$/)
+  })
+})

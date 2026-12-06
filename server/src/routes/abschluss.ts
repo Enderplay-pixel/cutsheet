@@ -28,30 +28,23 @@ import { requireMember } from '../middleware/projectAuth'
 import { logAudit } from './audit'
 import { euro } from '../lib/rechnung'
 import { heuteISO } from '../lib/datum'
-import { massgeblicherFinanzierungsplan } from '../lib/kalkulation'
+import { offenePunkte, type PunktCode } from '../lib/offenePunkte'
 import { genehmigungsMeldungen } from '../lib/genehmigungen'
 import { ohneGagen } from '../lib/gagenschutz'
 
 const router = Router()
 
 /**
- * Kinder ohne Bewilligung nach Paragraf 6 JArbSchG - Kind ist, wer noch nicht
- * 15 ist (Paragraf 2).
- *
- * Besetzung und Komparserie, wie die Jugendschutz-Seite. Bis zum 24.10.2026
- * zaehlte der Abschluss nur die Besetzung: Eine elfjaehrige Komparsin ohne
- * Bewilligung stand auf der Jugendschutz-Seite, der Abschluss meldete 0 und
- * liess das Projekt schliessen. Eine Abfrage fuer Anzeige und Abschluss,
- * damit die beiden nicht wieder auseinanderlaufen.
+ * Kinder ohne Bewilligung und überfällige Raten kommen aus
+ * lib/offenePunkte.ts (Dashboard-Plan, AP DA4), mit derselben Regel wie "Was
+ * anliegt" und die Jugendschutz-Seite. Bis zum 24.10.2026 zählte der
+ * Abschluss nur die Besetzung: Eine elfjährige Komparsin ohne Bewilligung
+ * stand auf der Jugendschutz-Seite, der Abschluss meldete 0 und ließ das
+ * Projekt schließen. Die übrigen Punkte zählen bewusst alles, was am Ende noch
+ * offen ist, nicht nur das Fällige - sie bleiben hier.
  */
-const KINDER_OHNE_BEWILLIGUNG = `
-  SELECT (SELECT COUNT(*) FROM "cast"
-           WHERE project_id = ? AND birthdate IS NOT NULL AND permit_granted = false
-             AND birthdate > (CURRENT_DATE - INTERVAL '15 years'))
-       + (SELECT COUNT(*) FROM extras
-           WHERE project_id = ? AND birthdate IS NOT NULL AND permit_granted = false
-             AND birthdate > (CURRENT_DATE - INTERVAL '15 years'))
-       AS anzahl`
+const ausOffenenPunkten = (projectId: number, heute: string, ohneBetraege: boolean, nur: readonly PunktCode[]) =>
+  offenePunkte(db, { projektIds: [projectId], heute, ohneGagen: ohneBetraege, rolle: null, nur })
 
 export type Punkt = {
   schluessel: string
@@ -82,7 +75,7 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
   )) as any
   if (!projekt) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
 
-  const [rechnungen, vertraege, abnahmen, reisen, bewilligungen, ksk, anfragen, fristen] =
+  const [rechnungen, vertraege, abnahmen, reisen, ausPunkten, ksk, anfragen, fristen] =
     await Promise.all([
       db.get(
         `SELECT COUNT(*) AS anzahl, COALESCE(SUM(gross_cents - paid_cents), 0) AS offen
@@ -105,7 +98,7 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
         "SELECT COUNT(*) AS anzahl FROM trips WHERE project_id = ? AND status = 'entwurf'",
         [projectId]
       ) as Promise<any>,
-      db.get(KINDER_OHNE_BEWILLIGUNG, [projectId, projectId]) as Promise<any>,
+      ausOffenenPunkten(projectId, heute, ohneGagen(req), ['bewilligung', 'rate']),
       db.get(
         `SELECT (SELECT COUNT(*) FROM crew WHERE project_id = ? AND ksk_relevant IS NULL AND fee_per_day > 0)
               + (SELECT COUNT(*) FROM "cast" WHERE project_id = ? AND ksk_relevant IS NULL AND fee_per_day > 0)
@@ -126,13 +119,11 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
   const zahl = (z: any) => Number(z?.anzahl ?? 0)
   const offenCents = Number(rechnungen?.offen ?? 0)
 
-  // Überfällige Raten der Finanzierung (AP B2): fällig vor heute, nicht eingegangen
-  const plan = await massgeblicherFinanzierungsplan(projectId)
-  const raten = plan ? (await db.get(
-    `SELECT COUNT(*) AS anzahl, COALESCE(SUM(fi.amount_cents), 0) AS summe
-       FROM financing_installments fi JOIN financing_entries fe ON fi.entry_id = fe.id
-      WHERE fe.financing_version_id = ? AND fi.due_on IS NOT NULL AND fi.due_on < ? AND fi.received_on IS NULL`,
-    [plan.id, heute])) as any : null
+  // Überfällige Raten der Finanzierung (AP B2): fällig vor heute, nicht
+  // eingegangen, aus dem Plan, der gilt
+  const raten = ausPunkten.filter((p) => p.code === 'rate')
+  const ratenSumme = raten.reduce((n, p) => n + (Number(p.werte.betrag_cents) || 0), 0)
+  const bewilligungen = ausPunkten.filter((p) => p.code === 'bewilligung').length
 
   // Gedrehte Tage ohne vorliegende Drehgenehmigung (AP C3)
   const ohneGenehmigung = ((await genehmigungsMeldungen([projectId], heute)).get(projectId) ?? []).filter((g) => g.tage_bis < 0)
@@ -152,10 +143,10 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
     {
       schluessel: 'raten',
       titel: 'Raten der Finanzierung überfällig',
-      anzahl: zahl(raten),
+      anzahl: raten.length,
       // Den Betrag sieht nur, wer die Finanzierung sehen darf (lib/gagenschutz.ts)
-      text: zahl(raten) > 0
-        ? `${ohneGagen(req) ? 'Fällig und' : `${euro(Number(raten?.summe ?? 0))} fällig und`} noch nicht eingegangen. Bei den Geldgebern nachfassen.`
+      text: raten.length > 0
+        ? `${ohneGagen(req) ? 'Fällig und' : `${euro(ratenSumme)} fällig und`} noch nicht eingegangen. Bei den Geldgebern nachfassen.`
         : 'Keine Rate überfällig.',
       pfad: `/projects/${projectId}/budget`,
       // Offenes Geld steht einem Abschluss entgegen
@@ -181,7 +172,7 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
     {
       schluessel: 'bewilligungen',
       titel: 'Kinder ohne Bewilligung',
-      anzahl: zahl(bewilligungen),
+      anzahl: bewilligungen,
       text: 'Nach § 6 JArbSchG darf ohne Bewilligung nicht gedreht werden. Für die Akte gehört sie nachgereicht.',
       pfad: `/projects/${projectId}/vertraege`,
       blockiert: true,
@@ -314,7 +305,7 @@ router.post('/projects/:projectId/abschluss', requireAuth, requireMember, async 
   if (req.body?.trotzdem !== true) {
     // Dieselbe Rechnung wie oben, nur die blockierenden Punkte. Doppelt
     // geprüft, weil zwischen Ansehen und Abschließen Zeit vergeht.
-    const [rechnungen, vertraege, abnahmen, bewilligungen] = await Promise.all([
+    const [rechnungen, vertraege, abnahmen, kinder] = await Promise.all([
       db.get(
         `SELECT COUNT(*) AS anzahl FROM invoices
           WHERE project_id = ? AND kind = 'rechnung'
@@ -329,10 +320,10 @@ router.post('/projects/:projectId/abschluss', requireAuth, requireMember, async 
           WHERE project_id = ? AND status IN ('entwurf', 'versendet', 'nachbesserung')`,
         [projectId]
       ) as Promise<any>,
-      db.get(KINDER_OHNE_BEWILLIGUNG, [projectId, projectId]) as Promise<any>,
+      ausOffenenPunkten(projectId, heuteISO(), true, ['bewilligung']),
     ])
-    const summe = [rechnungen, vertraege, abnahmen, bewilligungen]
-      .reduce((s, z) => s + Number(z?.anzahl ?? 0), 0)
+    const summe = [rechnungen, vertraege, abnahmen]
+      .reduce((s, z) => s + Number(z?.anzahl ?? 0), 0) + kinder.length
     if (summe > 0) {
       return res.status(400).json({
         data: { blockierend: summe },
