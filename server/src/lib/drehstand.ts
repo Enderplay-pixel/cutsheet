@@ -68,6 +68,8 @@ export type Drehstand = {
    * kein Vorstopp, alles aus den Seiten
    */
   filmlaenge: { sekunden: number; geschaetzt: boolean; ziel: number | null; mitFilmzeit: number; tage: number }
+  /** Z9, Z11: "gestern" ist der letzte gedrehte Tag (Kennung), bei zwei Units am selben Datum die Haupteinheit */
+  gestern: number | null
   /** Z11 */
   setups: { schnitt: number | null; berichte: number; gestern: number | null }
 }
@@ -207,6 +209,7 @@ export function drehstand(e: {
       mitFilmzeit: mitFilmzeit.length,
       tage: berichte.length,
     },
+    gestern: letzter ? Number(letzter.id) : null,
     setups: {
       schnitt: mitSetups.length ? mitSetups.reduce((n, b) => n + Number(b.total_setups), 0) / mitSetups.length : null,
       berichte: mitSetups.length,

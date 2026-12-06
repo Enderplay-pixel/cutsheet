@@ -48,6 +48,8 @@ const NUR_PRODUKTION: RegExp[] = [
   /^\/projects\/\d+\/backup\b/,
   /^\/projects\/\d+\/pdf\/(kalkulation|cashflow)\b/,
   /^\/projects\/\d+\/(vertraege|vertragsvorlagen)\b/,
+  // Kachel Geld des Dashboards (Dashboard-Plan, AP DA5)
+  /^\/projects\/\d+\/dashboard\/geld\b/,
 ]
 
 export const GESPERRT = 'Gagen, Kalkulation und Verträge sieht nur die Produktion.'

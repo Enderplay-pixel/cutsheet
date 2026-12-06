@@ -220,6 +220,9 @@ beforeAll(async () => {
   // Zuständige aus dem Stab (Aufgaben-Plan AU1)
   const { default: aufgabenRouter } = await import('../routes/tasks')
   app.use('/api', optionalAuth, aufgabenRouter)
+  // Route des Dashboards (Dashboard-Plan, AP DA5)
+  const { default: dashboardRouter } = await import('../routes/dashboard')
+  app.use('/api', optionalAuth, dashboardRouter)
   const { default: projekteRouter } = await import('../routes/projects')
   app.use('/api/projects', optionalAuth, projekteRouter)
   const { uebersetzeDatenbankfehler } = await import('../middleware/eingabe')
@@ -7324,5 +7327,153 @@ describe('Offene Punkte aus einer Quelle (Dashboard-Plan, AP DA4)', () => {
     const raten = anliegen.filter((x) => x.art === 'rate')
     expect(raten).toHaveLength(1)
     expect(raten[0].text).toMatch(/^2\.500,00\s€ \(Rate\), seit 3 Tagen fällig\. DA4 Laufend\.$/)
+  })
+})
+
+describe('Route des Dashboards (Dashboard-Plan, AP DA5)', () => {
+  const ein = async (sql: string, werte: any[]) => Number((await db.run(sql, werte)).id)
+  let plus: (n: number) => string
+  beforeAll(async () => {
+    const { heuteISO } = await import('../lib/datum')
+    const { plusTage } = await import('../lib/board')
+    plus = (n: number) => plusTage(heuteISO(), n)
+  })
+
+  async function konto(name: string, email: string) {
+    const { signToken } = await import('../middleware/auth')
+    const id = await ein("INSERT INTO users (email, password_hash, name, role) VALUES (?, 'x', ?, 'user')", [email, name])
+    return { id, token: signToken({ id, email, name, role: 'user' }) }
+  }
+
+  /**
+   * Ein Projekt im Dreh: ein gedrehter Tag vor drei Tagen, morgen ein Tag der
+   * Haupteinheit und einer der 2. Unit, danach `weitere` Tage. Jeder Tag mit
+   * Szene, Dispo und einem Eintrag - damit die Zahl der Abfragen an der Zahl
+   * der Tage hängen müsste, wenn sie es täte.
+   */
+  async function projektImDreh(weitere = 3) {
+    const p = await ein("INSERT INTO projects (title, owner_id, length_minutes) VALUES (?, ?, 100)", [`DA5 ${weitere}`, nutzerId])
+    await db.run("INSERT INTO units (project_id, name, is_main, sort_order) VALUES (?, 'Haupteinheit', true, 0)", [p])
+    const zweite = await ein("INSERT INTO units (project_id, name, short, is_main, sort_order) VALUES (?, '2. Unit', '2U', false, 1)", [p])
+    // Westerhever: Koordinaten aus dem Plan (öffentlich), das andere Motiv ohne
+    const mitPunkt = await ein("INSERT INTO locations (project_id, name, lat, lng) VALUES (?, 'Leuchtturm', 54.3727, 8.6402)", [p])
+    const ohnePunkt = await ein("INSERT INTO locations (project_id, name) VALUES (?, 'Hafen')", [p])
+    const fremd = await ein("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Tom Ton', 'Ton', 'tom@example.com')", [p])
+    const tagMit = async (nr: number, datum: string, status: string, unit: number | null, motiv: number) => {
+      const t = await ein('INSERT INTO shoot_days (project_id, day_number, date, status, unit_id) VALUES (?, ?, ?, ?, ?)', [p, nr, datum, status, unit])
+      const s = await ein("INSERT INTO scenes (project_id, scene_number, title, int_ext, eighths, location_id) VALUES (?, ?, 'SZENE', 'EXT', 8, ?)", [p, `${nr}${unit ? 'U' : ''}`, motiv])
+      await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [t, s])
+      return t
+    }
+    const gedreht = await tagMit(1, plus(-3), 'Abgedreht', null, mitPunkt)
+    await db.run('INSERT INTO daily_reports (shoot_day_id, date, pages_shot) VALUES (?, ?, 8)', [gedreht, plus(-3)])
+    const morgen = await tagMit(2, plus(1), 'Geplant', null, mitPunkt)
+    const morgen2U = await tagMit(1, plus(1), 'Geplant', zweite, ohnePunkt)
+    const dispo = await ein('INSERT INTO call_sheets (shoot_day_id, general_call, location_id) VALUES (?, 420, ?)', [morgen, mitPunkt])
+    await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time) VALUES (?, 'crew', ?, 450)", [dispo, fremd])
+    for (let i = 0; i < weitere; i++) {
+      const t = await tagMit(3 + i, plus(2 + i), 'Geplant', null, ohnePunkt)
+      const d = await ein('INSERT INTO call_sheets (shoot_day_id, general_call) VALUES (?, 400)', [t])
+      await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time) VALUES (?, 'crew', ?, 400)", [d, fremd])
+    }
+    return { p, morgen, morgen2U, dispo, mitPunkt }
+  }
+
+  it('jede Rolle bekommt die Blöcke ihrer Kacheln, Geld nur die Produktion, fremdes Konto nichts', async () => {
+    const { p } = await projektImDreh()
+    const rollen: Record<string, { id: number; token: string }> = {}
+    for (const r of ['producer', 'director', 'dept_head', 'read_only']) {
+      rollen[r] = await konto(`DA5 ${r}`, `da5-${r}-${p}@example.com`)
+      await db.run('INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)', [p, rollen[r].id, r])
+    }
+    const bloecke = ['tag', 'vorschau', 'drehstand', 'zutun', 'vorbereitung', 'post', 'termine', 'abteilung', 'neues']
+    for (const [r, { token }] of Object.entries(rollen)) {
+      const a = await hole(`/api/projects/${p}/dashboard`, token)
+      expect(a.status, r).toBe(200)
+      expect(a.daten.phase, r).toBe('dreh')
+      expect(a.daten.rolle, r).toBe(r)
+      // Im Dreh gibt es alle Blöcke; "Deine Abteilung" nicht für Nur-lesen
+      const da = bloecke.filter((b) => a.daten[b] !== null)
+      expect(da, r).toEqual(r === 'read_only' ? bloecke.filter((b) => b !== 'abteilung') : bloecke)
+      for (const b of da) expect(a.daten[b]?.fehler, `${r} ${b}`).toBeUndefined()
+      // Unterhalb der Produktion kein Feld mit einem Betrag
+      if (r !== 'producer') expect(JSON.stringify(a.daten), r).not.toMatch(/cents/)
+      const geld = await hole(`/api/projects/${p}/dashboard/geld`, token)
+      expect(geld.status, r).toBe(r === 'producer' ? 200 : 403)
+    }
+    expect((await hole(`/api/projects/${p}/dashboard/geld`, tokenInhaber)).status).toBe(200)
+    expect((await hole(`/api/projects/${p}/dashboard`, tokenFremd)).status).toBe(403)
+    expect((await hole(`/api/projects/${p}/dashboard/geld`, tokenFremd)).status).toBe(403)
+  })
+
+  it('zwei Units am selben Tag, eigene Zeiten nur für das eigene Konto, Sonne nur mit Koordinaten', async () => {
+    const { p, morgen, morgen2U, dispo } = await projektImDreh()
+    const kamera = await konto('Kim Kamera', `kim-${p}@example.com`)
+    const leser = await konto('Lea Leser', `lea-${p}@example.com`)
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'dept_head')", [p, kamera.id])
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'read_only')", [p, leser.id])
+    const kim = await ein("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Kim Kamera', 'Kamera', ?)", [p, `KIM-${p}@example.com`])
+    await db.run("INSERT INTO call_sheet_entries (call_sheet_id, person_type, person_id, call_time, pickup_time) VALUES (?, 'crew', ?, 420, 375)", [dispo, kim])
+
+    const alsKamera = (await hole(`/api/projects/${p}/dashboard`, kamera.token)).daten
+    expect(alsKamera.ich).toMatchObject({ crew: [kim], abteilungen: ['Kamera'] })
+    const tag = alsKamera.tag
+    expect(tag.datum).toBe(plus(1))
+    // Beide Units am selben Datum, die Haupteinheit zuerst, jede mit ihrer Unit
+    expect(tag.tage.map((t: any) => [t.id, t.unit.haupt, t.unit.kuerzel])).toEqual([[morgen, true, null], [morgen2U, false, '2U']])
+    expect(tag.tage[0].meine).toEqual([{ art: 'crew', call: 420, abholung: 375, maske: null, kostuem: null, am_set: null, schluss: null, bestaetigt: false }])
+    expect(tag.tage[1].meine).toEqual([])
+    // Motiv mit Koordinaten: Sonne aus dem Motiv; ohne: keine (nicht München)
+    expect(tag.tage[0].sonne).toMatchObject({ quelle: 'motiv' })
+    expect(tag.tage[0].sonne.auf).toMatch(/^\d{2}:\d{2}$/)
+    expect(tag.tage[1].sonne).toBeNull()
+    expect(tag.tage[1].dispo).toBeNull()
+    // Die Abteilung liest ihre Zeilen der Dispo
+    expect(alsKamera.abteilung.zuordnung.Kamera).toEqual(['KAMERA'])
+
+    // Ein Konto ohne Eintrag im Stab bekommt keine fremden Zeiten
+    const alsLeser = (await hole(`/api/projects/${p}/dashboard`, leser.token)).daten
+    expect(alsLeser.ich).toEqual({ crew: [], cast: [], abteilungen: [] })
+    expect(alsLeser.tag.tage.flatMap((t: any) => t.meine)).toEqual([])
+  })
+
+  it('im Abschluss: kein Tag, Postproduktion mit den blockierenden Punkten des Abschlusses', async () => {
+    const { p } = await projektImDreh()
+    await db.run("UPDATE projects SET status = 'Abgeschlossen' WHERE id = ?", [p])
+    await db.run("INSERT INTO reviews (project_id, recipient_name, status) VALUES (?, 'Sender', 'versendet')", [p])
+    const a = (await hole(`/api/projects/${p}/dashboard`, tokenInhaber)).daten
+    expect(a.phase).toBe('abschluss')
+    expect([a.tag, a.vorschau, a.vorbereitung, a.termine, a.abteilung, a.neues]).toEqual([null, null, null, null, null, null])
+    // Nur Schlüssel, Anzahl und Pfad - keine deutschen Sätze aus dem Server
+    expect(a.post.abschluss).toContainEqual({ schluessel: expect.any(String), anzahl: 1, pfad: `/projects/${p}/abnahme` })
+    for (const x of a.post.abschluss) expect(Object.keys(x).sort()).toEqual(['anzahl', 'pfad', 'schluessel'])
+  })
+
+  it('gleich viele Abfragen bei 5 und bei 45 Drehtagen', async () => {
+    const modul = await import('../db')
+    const zaehle = async (pfad: string) => {
+      const echtesAll = modul.db.all.bind(modul.db)
+      const echtesGet = modul.db.get.bind(modul.db)
+      let abfragen = 0
+      ;(modul.db as any).all = (...args: any[]) => { abfragen++; return (echtesAll as any)(...args) }
+      ;(modul.db as any).get = (...args: any[]) => { abfragen++; return (echtesGet as any)(...args) }
+      try { expect((await hole(pfad, tokenInhaber)).status).toBe(200) } finally {
+        ;(modul.db as any).all = echtesAll
+        ;(modul.db as any).get = echtesGet
+      }
+      return abfragen
+    }
+    const klein = await projektImDreh(2)
+    const gross = await projektImDreh(42)
+    expect((await db.get('SELECT COUNT(*)::int AS n FROM shoot_days WHERE project_id = ?', [gross.p])).n).toBe(45)
+    // Der erste Aufruf füllt einen Zwischenspeicher (gemessen: 126, danach 125
+    // für 5 und für 45 Tage) - erst danach zählen
+    await zaehle(`/api/projects/${klein.p}/dashboard`)
+    await zaehle(`/api/projects/${klein.p}/dashboard/geld`)
+    const bei5 = await zaehle(`/api/projects/${klein.p}/dashboard`)
+    // Der Zähler sieht die Abfragen der Route (sonst prüfte der Vergleich nichts)
+    expect(bei5).toBeGreaterThan(20)
+    expect(await zaehle(`/api/projects/${gross.p}/dashboard`)).toBe(bei5)
+    expect(await zaehle(`/api/projects/${gross.p}/dashboard/geld`)).toBe(await zaehle(`/api/projects/${klein.p}/dashboard/geld`))
   })
 })

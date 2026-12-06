@@ -53,6 +53,7 @@ beforeAll(async () => {
     '/api/projects/7/budget-versions/vergleich', '/api/projects/7/pdf/kalkulation-vergleich',
     '/api/projects/7/cashflow', '/api/projects/7/pdf/cashflow',
     '/api/projects/7/regionen', '/api/regionen/3',
+    '/api/projects/7/dashboard/geld',
   ]) app.get(pfad, (_req, res) => res.json({ data: 'offen', error: null }))
   app.get('/api/projects/7/jugendschutz', (_req, res) => res.json({ data: 'offen', error: null }))
   server = http.createServer(app)
@@ -144,6 +145,8 @@ describe('Regie', () => {
       '/api/projects/7/cashflow', '/api/projects/7/pdf/cashflow',
       // Regionaleffekt (AP E3)
       '/api/projects/7/regionen', '/api/regionen/3',
+      // Kachel Geld des Dashboards (Dashboard-Plan, AP DA5)
+      '/api/projects/7/dashboard/geld',
     ]) {
       const { status } = await hole(pfad)
       expect(status, pfad).toBe(403)

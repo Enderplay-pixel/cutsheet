@@ -547,6 +547,28 @@ export const BREAKDOWN_ABTEILUNG: Record<string, string> = {
 }
 
 /**
+ * Welche Abteilungszeilen der Dispo eine Abteilung des Stabs angehen
+ * (Dashboard-Plan, Kachel "Deine Abteilung", AP DA5). Eine Abteilung ohne
+ * Eintrag liest die Zeile mit ihrem Namen in Großbuchstaben (`zeilenDerAbteilung`).
+ */
+export const ABTEILUNG_ZEILEN: Record<string, string[]> = {
+  Kamera: ['KAMERA'],
+  Licht: ['BÜHNE/LICHT'],
+  Ton: ['TON'],
+  Kostüm: ['KOSTÜM'],
+  Maske: ['MASKE/HAARE'],
+  Requisite: ['PROPS'],
+  Ausstattung: ['SET DRESS', 'PROPS'],
+  Szenenbild: ['SET DRESS', 'PROPS'],
+  Aufnahmeleitung: ['MOTIV', 'FAHRDIENST'],
+  Fahrer: ['FAHRDIENST', 'FAHRZEUGE'],
+  VFX: ['VFX'],
+}
+
+export const zeilenDerAbteilung = (abteilung: string): string[] =>
+  ABTEILUNG_ZEILEN[abteilung] ?? [abteilung.trim().toLocaleUpperCase('de-DE')]
+
+/**
  * Je Abteilung, was die Szenen des Tages brauchen: "Sturmlaterne (Sz. 12),
  * Sandsäcke ×40 (Sz. 13, 13A)". Dasselbe Ding in mehreren Szenen steht
  * einmal, mit allen Szenen und der größten Menge. Abteilungen ohne Eintrag

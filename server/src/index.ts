@@ -39,6 +39,7 @@ import budgetRouter from './routes/budget'
 import equipmentRouter from './routes/equipment'
 import searchRouter from './routes/search'
 import conflictsRouter from './routes/conflicts'
+import dashboardRouter from './routes/dashboard'
 import calendarRouter from './routes/calendar'
 import pdfRouter from './routes/pdf'
 import authRouter from './routes/auth'
@@ -309,6 +310,8 @@ app.use('/api', budgetRouter)
 app.use('/api', equipmentRouter)
 app.use('/api', searchRouter)
 app.use('/api', conflictsRouter)
+// Dashboard: eine Antwort für alle Kacheln, Geld getrennt (Dashboard-Plan, AP DA5)
+app.use('/api', dashboardRouter)
 app.use('/api', calendarRouter)
 app.use('/api', pdfRouter)
 // Fünf Fehlversuche je Adresse und E-Mail, dann fünfzehn Minuten Pause.

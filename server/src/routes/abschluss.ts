@@ -60,21 +60,12 @@ export type Punkt = {
 }
 
 /**
- * Was vor dem Abschluss noch offen ist.
- *
- * Alles in einer Abfrage je Quelle. Ein Projekt mit vierzig Drehtagen und
- * hundert Beteiligten darf diese Seite nicht langsam machen - sonst sieht sie
- * niemand an.
+ * Die Punkte des Abschlusses eines Projekts, für die Route und für die
+ * Kachel Postproduktion des Dashboards (AP DA5, dort nur Schlüssel, Anzahl
+ * und Pfad).
  */
-router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (req: Request, res: Response) => {
-  const projectId = Number(req.params.projectId)
-  const heute = heuteISO()
-
-  const projekt = (await db.get(
-    'SELECT id, title, status, archived, company_id FROM projects WHERE id = ?', [projectId]
-  )) as any
-  if (!projekt) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
-
+export async function abschlussPunkte(projekt: { id: number; company_id: number | null }, heute: string, ohneBetraege: boolean): Promise<Punkt[]> {
+  const projectId = Number(projekt.id)
   const [rechnungen, vertraege, abnahmen, reisen, ausPunkten, ksk, anfragen, fristen] =
     await Promise.all([
       db.get(
@@ -98,7 +89,7 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
         "SELECT COUNT(*) AS anzahl FROM trips WHERE project_id = ? AND status = 'entwurf'",
         [projectId]
       ) as Promise<any>,
-      ausOffenenPunkten(projectId, heute, ohneGagen(req), ['bewilligung', 'rate']),
+      ausOffenenPunkten(projectId, heute, ohneBetraege, ['bewilligung', 'rate']),
       db.get(
         `SELECT (SELECT COUNT(*) FROM crew WHERE project_id = ? AND ksk_relevant IS NULL AND fee_per_day > 0)
               + (SELECT COUNT(*) FROM "cast" WHERE project_id = ? AND ksk_relevant IS NULL AND fee_per_day > 0)
@@ -146,7 +137,7 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
       anzahl: raten.length,
       // Den Betrag sieht nur, wer die Finanzierung sehen darf (lib/gagenschutz.ts)
       text: raten.length > 0
-        ? `${ohneGagen(req) ? 'Fällig und' : `${euro(ratenSumme)} fällig und`} noch nicht eingegangen. Bei den Geldgebern nachfassen.`
+        ? `${ohneBetraege ? 'Fällig und' : `${euro(ratenSumme)} fällig und`} noch nicht eingegangen. Bei den Geldgebern nachfassen.`
         : 'Keine Rate überfällig.',
       pfad: `/projects/${projectId}/budget`,
       // Offenes Geld steht einem Abschluss entgegen
@@ -221,6 +212,26 @@ router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (
     },
   ]
 
+  return punkte
+}
+
+/**
+ * Was vor dem Abschluss noch offen ist.
+ *
+ * Alles in einer Abfrage je Quelle. Ein Projekt mit vierzig Drehtagen und
+ * hundert Beteiligten darf diese Seite nicht langsam machen - sonst sieht sie
+ * niemand an.
+ */
+router.get('/projects/:projectId/abschluss', requireAuth, requireMember, async (req: Request, res: Response) => {
+  const projectId = Number(req.params.projectId)
+  const heute = heuteISO()
+
+  const projekt = (await db.get(
+    'SELECT id, title, status, archived, company_id FROM projects WHERE id = ?', [projectId]
+  )) as any
+  if (!projekt) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
+
+  const punkte = await abschlussPunkte(projekt, heute, ohneGagen(req))
   const offen = punkte.filter((p) => p.anzahl > 0)
   const blockierend = offen.filter((p) => p.blockiert)
 
