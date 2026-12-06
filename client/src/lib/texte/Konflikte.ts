@@ -218,7 +218,7 @@ const GEBIETSSCHEMA: Record<Lang, string> = { de: 'de-DE', en: 'en-GB', fr: 'fr-
 const einsetzen = (text: string, werte: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, k) => werte[k] ?? '')
 
 /** "04.11.2026", "04/11/2026" */
-function datum(iso: unknown, lang: Lang): string {
+export function datum(iso: unknown, lang: Lang): string {
   const d = String(iso ?? '')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return konfliktWorteT.ohneDatum[lang]
   const [j, m, t] = d.split('-')
@@ -226,7 +226,7 @@ function datum(iso: unknown, lang: Lang): string {
 }
 
 /** "Drehtag 4", "2U Day 1"; ein Text (Jugendschutz) bleibt, wie er ist */
-function tagName(tag: unknown, lang: Lang): string {
+export function tagName(tag: unknown, lang: Lang): string {
   if (typeof tag === 'string') return tag
   const t = tag as { nr?: number; unit?: string | null } | null
   if (!t) return ''

@@ -53,6 +53,9 @@ const queryClient = new QueryClient({
     // meta: { stumm: true } schaltet sie für einzelne Mutationen ab.
     onSuccess: (_daten, _variablen, _kontext, mutation) => {
       if (!mutation.meta?.stumm) gespeichert()
+      // Jede Eingabe gilt sofort auch auf dem Dashboard (Dashboard-Plan, AP
+      // DA7): eine Stelle statt eines Schlüssels in jeder Seite
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
     onError: (fehler, _variablen, _kontext, mutation) => {
       if (mutation.options.onError) return

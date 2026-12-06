@@ -427,6 +427,8 @@ export const api = {
 
   // ─── Conflicts ─────────────────────────────────────────────────────────────
   conflicts: (projectId: number) => req<any[]>(`/projects/${projectId}/conflicts`),
+  // Alle Kacheln des Film-Dashboards in einer Antwort (Dashboard-Plan, AP DA5 und DA7)
+  dashboard: (projectId: number) => req<any>(`/projects/${projectId}/dashboard`),
 
   // ─── PDF Downloads ─────────────────────────────────────────────────────────
   pdf: {

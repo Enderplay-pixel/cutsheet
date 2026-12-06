@@ -1,4 +1,5 @@
 import type { Lang } from '@/lib/i18n'
+import { datum, konfliktWorteT, tagName } from './Konflikte'
 
 /**
  * Die Sätze der offenen Punkte je Code (Dashboard-Plan, AP DA4), gebaut aus
@@ -9,8 +10,9 @@ import type { Lang } from '@/lib/i18n'
  * `eins` gilt, wenn `n` gleich 1 ist; `laeuftAb` für eine Genehmigung, die
  * vorliegt und bald abläuft (`werte.art`).
  *
- * Rein und ohne Laufzeit-Import: Der Servertest (offenePunkteTexte.test.ts)
- * hält die Codes gegen den Server und die Platzhalter gegen die Werte.
+ * Rein, Laufzeit-Import nur aus texte/Konflikte.ts (ebenso rein): Der
+ * Servertest (offenePunkteTexte.test.ts) hält die Codes gegen den Server und
+ * die Platzhalter gegen die Werte. `punktText` baut den Satz (seit DA7).
  */
 type Text = Record<Lang, string>
 type Eintrag = { text: Text; eins?: Text; laeuftAb?: Text }
@@ -86,3 +88,31 @@ export const offenePunkteT = {
     text: { de: '{phase}: Ende am {datum} überschritten', en: '{phase}: end date {datum} passed', fr: '{phase} : date de fin du {datum} dépassée' },
   },
 } satisfies Record<string, Eintrag>
+
+type PunktEingabe = { code: string; werte?: Record<string, any>; datum: string | null }
+
+/**
+ * Der Satz eines Punkts in der Sprache der Oberfläche (Dashboard, Kachel "Zu
+ * tun"): Daten als "07.12.2026", Drehtage als "Drehtag 4" oder "2U Tag 1",
+ * Szenennummern mit Komma. Unbekannter Code (älterer Server): der Code selbst.
+ */
+export function punktText(p: PunktEingabe, lang: Lang): string {
+  const eintrag = (offenePunkteT as Record<string, Eintrag>)[p.code]
+  if (!eintrag) return p.code
+  const w = p.werte ?? {}
+  const text: Record<string, string> = {}
+  for (const [k, v] of Object.entries(w)) if (typeof v === 'string' || typeof v === 'number') text[k] = String(v)
+  text.datum = datum(p.datum, lang)
+  if ('tag' in w) text.tag = tagName(w.tag, lang)
+  if ('bis' in w) text.bis = datum(w.bis, lang)
+  if ('letzter_drehtag' in w) text.letzter_drehtag = datum(w.letzter_drehtag, lang)
+  // Höchstens fünf Nummern, dann "und n weitere" (gemessen in Projekt 4: über hundert in einer Zeile)
+  if (Array.isArray(w.szenen)) {
+    text.szenen = w.szenen.slice(0, 5).join(', ')
+      + (w.szenen.length > 5 ? konfliktWorteT.undWeitere[lang].replace('{n}', String(w.szenen.length - 5)) : '')
+  }
+  const satz = w.art === 'laeuft_ab' && eintrag.laeuftAb ? eintrag.laeuftAb
+    : Number(w.n) === 1 && eintrag.eins ? eintrag.eins
+      : eintrag.text
+  return satz[lang].replace(/\{(\w+)\}/g, (_, k) => text[k] ?? '')
+}

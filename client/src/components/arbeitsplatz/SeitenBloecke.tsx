@@ -12,7 +12,7 @@
  * Zum Anordnen klappen die Abschnitte zu Leisten zusammen: Einen Block von
  * Bildschirmhöhe zieht niemand gern, eine Leiste mit Namen schon.
  */
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter,
@@ -103,12 +103,57 @@ export function SeitenBloecke({ seite, bloecke, className }: {
     )
   }
 
+  const sichtbar = reihenfolge
+    .map(id => bloecke.find(b => b.id === id)!)
+    .filter(block => block.inhalt && istSichtbar(block, sicht))
+  if (bloecke.some(b => b.spalte)) return <Spalten bloecke={sichtbar} className={className} />
+
   return (
     <div className={className}>
-      {reihenfolge.map(id => {
-        const block = bloecke.find(b => b.id === id)!
-        return block.inhalt && istSichtbar(block, sicht) ? <Fragment key={id}>{block.inhalt}</Fragment> : null
-      })}
+      {sichtbar.map(b => <Fragment key={b.id}>{b.inhalt}</Fragment>)}
+    </div>
+  )
+}
+
+/** Ab dieser Inhaltsbreite stehen "breit" und "schmal" nebeneinander (Dashboard-Plan, "Kacheln und Standard"). */
+const SPALTEN_AB = 1100
+
+/**
+ * Anzeige in Spalten (seit AP DA7): ab 1100 Pixel Inhaltsbreite links die
+ * breiten Abschnitte (2/3), rechts die schmalen (1/3, mindestens 340), darunter
+ * die vollen. Schmaler eine Spalte in der gespeicherten Reihenfolge, die vollen
+ * zuletzt - wie beim Anordnen, wo sie einen eigenen Abschnitt haben.
+ *
+ * Gemessen wird die eigene Breite, nicht das Fenster: Die Seitenleiste nimmt
+ * je nach Zustand verschieden viel weg.
+ */
+function Spalten({ bloecke, className }: { bloecke: SeitenBlock[]; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [nebeneinander, setNebeneinander] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const messen = () => setNebeneinander(el.clientWidth >= SPALTEN_AB)
+    messen()
+    const beobachter = new ResizeObserver(messen)
+    beobachter.observe(el)
+    return () => beobachter.disconnect()
+  }, [])
+
+  const breit = bloecke.filter(b => b.spalte === 'breit')
+  const schmal = bloecke.filter(b => b.spalte === 'schmal')
+  const voll = bloecke.filter(b => (b.spalte ?? 'voll') === 'voll')
+  const zeigen = (liste: SeitenBlock[]) => liste.map(b => <Fragment key={b.id}>{b.inhalt}</Fragment>)
+
+  return (
+    <div ref={ref} className={cn('flex flex-col gap-6', className)}>
+      {nebeneinander && breit.length > 0 && schmal.length > 0 ? (
+        <div className="grid items-start gap-6 grid-cols-[minmax(0,2fr)_minmax(340px,1fr)]">
+          <div className="flex flex-col gap-6 min-w-0">{zeigen(breit)}</div>
+          <div className="flex flex-col gap-6 min-w-0">{zeigen(schmal)}</div>
+        </div>
+      ) : zeigen(bloecke.filter(b => (b.spalte ?? 'voll') !== 'voll'))}
+      {zeigen(voll)}
     </div>
   )
 }
