@@ -209,6 +209,17 @@ Je Datei:
 
 ## Deploy-Prüfung
 
+**Deploy v1.8 alpha am 07.12.2026** (Seitenaufbau Dashboard DA1 bis DA11,
+dazu ST1, AU1 und Funde 362 bis 375). Push `817088e..b489e65` um 17:49
+(Florian: "Erst Quellenvermerk", danach pushen), 20 Commits; `sw.js` live mit
+Last-Modified 17:01 UTC, also 18:01 (vorher 30.11. 00:56 UTC). Vorher auf dem
+Stand des Codes (`b489e65`): die vier Läufe grün laut Bausitzung. Geprüft ohne
+Anmeldung um 18:03: Titel v1.8 alpha, `/api/health` 200 mit `db: true`, der
+Quellenvermerk "über Bright Sky · Orte: GeoNames (CC BY 4.0)" im Bündel
+`wetter-*.js`. **Nicht gemessen:** Dashboard, Wetter und Tagesblatt hinter der
+Anmeldung auf der Live-Seite, das braucht Florians Anmeldung. Offen: Rechtstexte
+zu DWD und GeoNames im Impressum und in der Datenschutzerklärung (F1).
+
 **Deploy Fund 361 am 30.11.2026**, Version bleibt v1.7 alpha. Push
 `d869a37..817088e` um 01:46 (Florian: "Ja, pushen"), zwei Commits; `sw.js` live
 mit Last-Modified 00:56 UTC, also 01:56 (vorher 00:38 UTC). Vorher auf dem
