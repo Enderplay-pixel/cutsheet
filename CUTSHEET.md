@@ -7,7 +7,7 @@ Dieses Dokument beschreibt, was CutSheet ist, wofür es da ist und was es
 abdeckt. Es ist kein Handbuch und keine Installationsanleitung - technische
 Einzelheiten stehen in `README.md`.
 
-- **Version:** v1.0 alpha - steht in `client/src/lib/version.ts` und geht bei jedem
+- **Version:** v1.8 alpha - steht in `client/src/lib/version.ts` und geht bei jedem
   großen Wechsel hoch
 - **Stand:** 21. Oktober 2026
 - **Läuft unter:** https://cutsheet.onrender.com
@@ -110,6 +110,14 @@ nächsten Daten weiter.
 ---
 
 ## Die Module im Einzelnen
+
+### Hauptseite
+
+Das Dashboard eines Filmprojekts richtet sich nach Phase und Rolle; die Phase
+folgt aus den Drehtagen. Oben der Tag mit Zeiten, Ort, Wetter und Szenen,
+daneben, was zu tun ist, darunter Stand des Drehs, Vorbereitung oder
+Postproduktion, für die Produktion das Geld. Jeder ordnet und blendet die
+Kacheln selbst aus; das Tagesblatt bringt den Tag auf Papier.
 
 ### Stammdaten und Drehbuch
 
@@ -361,6 +369,7 @@ weil dreimal ein Eintrag vergessen wurde und der Fehler jedes Mal still war.
 | Datenbank | PostgreSQL |
 | PDF | Puppeteer (Chromium wird beim Serverstart vorgewärmt) |
 | Mail | SMTP über eigene Warteschlange |
+| Wetter | Bright Sky (offene Daten des Deutschen Wetterdienstes), vom Server gefragt mit gerundetem Punkt und Datum, drei Stunden zwischengespeichert; der Ort kommt aus Koordinaten oder der Postleitzahl (GeoNames) |
 | Betrieb | Render, freier Plan |
 | Mehrsprachig | Deutsch vollständig; Englisch und Französisch auf 74 von 87 Seiten angebunden, davon 46 ohne Rest (gemessen 21.10.2026 mit `scripts/texte-pruefen.py`) |
 | Offline | PWA mit Service Worker, Auto-Update |

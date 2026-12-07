@@ -5,8 +5,6 @@ export const uebersicht: Record<string, Schritt[]> = {
   // Dashboard der Filmprojekte (Plan "CutSheet Seitenaufbau - Dashboard",
   // Abschnitt Einführung): Ziele sind die Anker der Kacheln; fehlt eine, fällt
   // der Schritt weg. einfuehrungDashboard.test.ts hält die Ziele gegen die Anker.
-  // Der Satz zur Vorhersage beim Tag ("Steht dort kein Wetter, kommt die
-  // Vorhersage für das Motiv.") kommt erst mit DA10: Die Seite holt noch keine.
   '': [
     {
       ziel: 'titel',
