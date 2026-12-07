@@ -9,7 +9,9 @@
  */
 import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { FileText } from 'lucide-react'
 import { api } from '@/lib/api'
+import { useDownload } from '@/lib/useDownload'
 import { Button } from '@/components/ui/button'
 import { rueckfrage } from '@/components/ui/rueckfrage'
 import { eighthsToString } from '@/lib/utils'
@@ -40,14 +42,17 @@ export type KopfDaten = {
   stab: number
 }
 
-export function Kopf({ projekt, phase, stand, hinweis, darfSchreiben }: {
+export function Kopf({ projekt, phase, stand, hinweis, darfSchreiben, tagesblatt }: {
   projekt: KopfDaten
   phase: Phase
   stand: string | null
   hinweis: { code: 'status_veraltet'; letzter_drehtag: string; status: string } | null
   darfSchreiben: boolean
+  /** Der Tag der Kachel "Der Tag" (Haupteinheit zuerst); ohne Tag kein Knopf (AP DA8) */
+  tagesblatt: { id: number; nr: number } | null
 }) {
   const tt = useT()
+  const download = useDownload()
   const queryClient = useQueryClient()
   const pid = projekt.id
   const zu = (pfad: string) => `/projects/${pid}/${pfad}`
@@ -92,10 +97,25 @@ export function Kopf({ projekt, phase, stand, hinweis, darfSchreiben }: {
       <div className="flex items-center gap-3 min-w-0">
         <h1 className="font-display text-[28px] leading-tight truncate min-w-0" title={projekt.titel}>{projekt.titel}</h1>
         <span className="chip-primary shrink-0">{tt(PHASE_TEXT[phase])}</span>
-        {standZeit && (
-          <span className="ml-auto shrink-0 text-[12px] text-muted-foreground tabular-nums">
-            {fuellen(tt(dashboardT.stand), { zeit: standZeit })}
-          </span>
+        {(standZeit || tagesblatt) && (
+          <div className="ml-auto shrink-0 flex items-center gap-3">
+            {standZeit && (
+              <span className="text-[12px] text-muted-foreground tabular-nums">
+                {fuellen(tt(dashboardT.stand), { zeit: standZeit })}
+              </span>
+            )}
+            {/* Das Dashboard auf Papier (Plan, N6): dasselbe PDF wie der Knopf im
+                Drehplan. Am Telefon nur das Zeichen, der Name bleibt für Vorleser */}
+            {tagesblatt && (
+              <Button
+                variant="outline" size="sm" className="h-11 w-11 px-0 sm:h-8 sm:w-auto sm:px-3"
+                onClick={() => void download(api.morningBrief.pdf(tagesblatt.id), `tagesblatt-drehtag-${tagesblatt.nr}.pdf`)}
+              >
+                <FileText className="w-3.5 h-3.5" aria-hidden />
+                <span className="max-sm:sr-only">{tt(dashboardT.tagesblatt)}</span>
+              </Button>
+            )}
+          </div>
         )}
       </div>
       {/* Am Telefon eine eigene Zeile ohne Format und Minuten, sonst stünde ein Trenner vorn */}

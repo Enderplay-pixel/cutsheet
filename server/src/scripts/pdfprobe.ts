@@ -126,6 +126,26 @@ async function main() {
       [runde?.id, i * 97, i % 3 === 0 ? LANG : `Anmerkung ${i + 1}: Farbe im Übergang prüfen`, 'Dörte'])
   }
 
+  // ─── Tagesblatt (Plan Dashboard, AP DA8) ───────────────────────────────────
+  // Ziel: eine Seite A4 bei bis zu neun Szenen. Zwei Tage nach dem letzten
+  // Tagesbericht bekommen genau 3 und 9 Szenen, damit "Stand" und "Morgen" dastehen.
+  const offeneTage = (await db.all(
+    `SELECT d.id FROM shoot_days d WHERE d.project_id = ? AND d.date IS NOT NULL
+        AND d.status NOT IN ('Sperrtag', 'Ausgefallen', 'Reserve', 'Drehfrei', 'Reisetag')
+        AND NOT EXISTS (SELECT 1 FROM daily_reports r WHERE r.shoot_day_id = d.id)
+      ORDER BY d.date, d.day_number`, [p])) as any[]
+  const szenenIds = ((await db.all('SELECT id FROM scenes WHERE project_id = ? AND NOT omitted ORDER BY sort_order, id', [p])) as any[]).map((s) => s.id)
+  const tagesblaetter: Array<[string, number]> = []
+  for (const [i, anzahl] of [3, 9].entries()) {
+    const id = offeneTage[i]?.id
+    if (!id) continue
+    await db.run('DELETE FROM shoot_day_scenes WHERE shoot_day_id = ?', [id])
+    for (const [k, sid] of szenenIds.slice(i * 3, i * 3 + anzahl).entries()) {
+      await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id, sort_order) VALUES (?, ?, ?)', [id, sid, k])
+    }
+    tagesblaetter.push([`tagesblatt-${anzahl}`, id])
+  }
+
   // ─── Abrufen ───────────────────────────────────────────────────────────────
   const tag = (await db.get('SELECT MIN(id) AS id FROM shoot_days WHERE project_id = ?', [p])) as any
   const version = (await db.get('SELECT MIN(id) AS id FROM budget_versions WHERE project_id = ?', [p])) as any
@@ -144,6 +164,7 @@ async function main() {
     ['kalkulation', `/projects/${p}/pdf/kalkulation/${version?.id}`],
     ['shotlist', `/projects/${p}/pdf/shotlist`],
     ['equipment', `/projects/${p}/pdf/equipment`],
+    ...tagesblaetter.map(([name, id]): [string, string] => [name, `/shoot-days/${id}/morning-brief/pdf`]),
   ]
   const ziel = path.join(os.tmpdir(), 'cutsheet-pdfs')
   fs.mkdirSync(ziel, { recursive: true })

@@ -35,7 +35,7 @@ import { KACHELN, gruppeDer, reihenfolge, standardSicht, type KachelId } from '@
 import { useT } from '@/lib/useT'
 import { navT } from '@/lib/i18n'
 import { Kopf } from './Kopf'
-import { Kachel, KachelLaedt } from './Kachel'
+import { Kachel, KachelLaedt, gescheitert } from './Kachel'
 import { KachelTag } from './KachelTag'
 import { KachelZutun } from './KachelZutun'
 import { KachelVorschau } from './KachelVorschau'
@@ -119,6 +119,8 @@ export function FilmDashboard({ projekt }: { projekt: any }) {
   const radarZahl = radar.filter((k: any) => k.severity === 'error' || k.severity === 'warning').length
   const kategorien = sichtbareKategorien(platz.kategorien, siehtGagen(rolle))
   const anzahlBereiche = kategorien.reduce((n, k) => n + k.bereiche.length, 0)
+  // Das Tagesblatt druckt den Tag der Kachel "Der Tag", bei zwei Units die Haupteinheit
+  const tagesblatt = d.tag && !gescheitert(d.tag) ? d.tag.tage?.[0] ?? null : null
 
   const inhalt: Partial<Record<KachelId, ReactNode>> = {
     tag: d.tag && (
@@ -222,7 +224,10 @@ export function FilmDashboard({ projekt }: { projekt: any }) {
 
   return (
     <div className="px-5 py-6 sm:px-8 sm:py-9 max-w-[1360px] mx-auto" aria-label="Dashboard">
-      <Kopf projekt={d.projekt} phase={d.phase} stand={d.stand} hinweis={d.hinweis} darfSchreiben={darfSchreiben} />
+      <Kopf
+        projekt={d.projekt} phase={d.phase} stand={d.stand} hinweis={d.hinweis} darfSchreiben={darfSchreiben}
+        tagesblatt={tagesblatt ? { id: tagesblatt.id, nr: tagesblatt.nr } : null}
+      />
 
       <SeitenBloecke seite="dashboard" className="mt-6" bloecke={bloecke} />
     </div>

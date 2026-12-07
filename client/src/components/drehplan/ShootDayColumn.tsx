@@ -106,10 +106,10 @@ export function ShootDayColumn({ day, onRemoveScene, onDeleteDay, onStatusChange
           {totalEighths > 80 && <span title={totalEighths > 96 ? tt(shootDayColumnT.ueberladen) : tt(shootDayColumnT.vorsicht)}>⚠</span>}
           <button
             type="button"
-            onClick={() => download(api.morningBrief.pdf(day.id), `morning-brief-drehtag-${day.day_number}.pdf`)}
+            onClick={() => download(api.morningBrief.pdf(day.id), `tagesblatt-drehtag-${day.day_number}.pdf`)}
             className="ml-auto flex items-center gap-0.5 text-muted-foreground/60 hover:text-primary transition-colors"
-            title={tt(shootDayColumnT.morningBriefPdf)}
-            aria-label={tt(shootDayColumnT.morningBriefDl).replace('{n}', tagNummer(day))}
+            title={tt(shootDayColumnT.tagesblatt)}
+            aria-label={tt(shootDayColumnT.tagesblattDl).replace('{n}', tagNummer(day))}
           >
             <FileText className="w-2.5 h-2.5" aria-hidden="true" />
           </button>

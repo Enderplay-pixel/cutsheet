@@ -17,6 +17,7 @@ export const dashboardT = {
   stand:             { de: 'Stand {zeit}', en: 'As of {zeit}', fr: 'État à {zeit}' },
   statusVeraltet:    { de: 'Letzter Drehtag war am {datum}, der Status steht auf {status}.', en: 'The last shoot day was {datum}, the status is {status}.', fr: 'Le dernier jour de tournage était le {datum}, le statut est {status}.' },
   statusSetzen:      { de: 'Auf Postproduktion setzen', en: 'Set to post-production', fr: 'Passer en postproduction' },
+  tagesblatt:        { de: 'Tagesblatt', en: 'Day sheet', fr: 'Feuille du jour' },
   statusFrage:       { de: 'Status des Projekts auf Postproduktion setzen? Das ändert die Stammdaten.', en: 'Set the project status to post-production? This changes the project details.', fr: 'Passer le statut du projet en postproduction ? Cela modifie les données du projet.' },
   minuten:           { de: '{n} Min.', en: '{n} min', fr: '{n} min' },
   szenen:            { de: '{n} Szenen', en: '{n} scenes', fr: '{n} scènes' },

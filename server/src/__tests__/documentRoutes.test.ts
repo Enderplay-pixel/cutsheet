@@ -7,7 +7,7 @@
  * `${row.email}` schrieb bei einem leeren Feld das Wort "null" ins PDF, und
  * ein "&" im Namen landete unmaskiert im Markup.
  */
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest'
 import express from 'express'
 import http from 'http'
 
@@ -129,7 +129,20 @@ function fakeGet(sql: string): any {
   return null
 }
 
+// Tagesblatt (AP DA8): Szenen des Tages, Berichte und Plan stellen die Tests
+let tagesSzenen = scenes.slice(0, 6)
+let briefBerichte: any[] = []
+let briefPlaene: any[] = []
+// Tag 2 (06.08., der Kalendertag nach Tag 1) bekommt die Szenen 13 bis 16
+const morgenZuordnungen = [13, 14, 15, 16].map((id) => ({ shoot_day_id: 2, scene_id: id, eighths: 4 }))
+
 function fakeAll(sql: string): any[] {
+  if (sql.includes('sds.shoot_day_id, sds.scene_id')) {
+    return [...tagesSzenen.map((s) => ({ shoot_day_id: 1, scene_id: s.id, eighths: s.eighths })), ...morgenZuordnungen]
+  }
+  if (sql.includes('FROM daily_reports dr')) return briefBerichte
+  if (sql.includes('FROM shoot_day_plan')) return briefPlaene
+  if (sql.includes('general_call FROM call_sheets')) return [{ shoot_day_id: 2, general_call: 450 }]
   // Shotlist leitet den Drehtag per Unterabfrage aus shoot_day_scenes ab
   if (sql.includes('FROM shots sh')) return shots
   if (sql.includes('call_sheet_entries')) return callEntries
@@ -139,7 +152,7 @@ function fakeAll(sql: string): any[] {
   if (sql.includes('budget_versions')) return [{ id: 1, name: 'Fassung 3 "final"', total_cents: 1409000 }]
   if (sql.includes('financing_plan_versions')) return [{ id: 1, total_cents: 900000 }]
   if (sql.includes('FROM shoot_days')) return days
-  if (sql.includes('FROM shoot_day_scenes')) return scenes.slice(0, 6)
+  if (sql.includes('FROM shoot_day_scenes')) return tagesSzenen
   if (sql.includes('NOT EXISTS')) return scenes.slice(6, 12)
   if (sql.includes('FROM scenes')) return scenes
   if (sql.includes('FROM crew')) return crew
@@ -333,6 +346,64 @@ describe('Dokumentrouten', () => {
     const { html } = await hole('morning-brief', '/api/shoot-days/1/morning-brief/pdf')
     const abschnitt = html.slice(html.indexOf('>Motive<'), html.indexOf('>Call-Zeiten<'))
     expect(abschnitt.split('Altbauwohnung').length - 1).toBe(1)
+  })
+
+  describe('Tagesblatt (AP DA8)', () => {
+    const url = '/api/shoot-days/1/morning-brief/pdf'
+    // Nur der sichtbare Text: Schriften und Stile tragen Ziffern und Kommas
+    const text = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+    afterEach(() => { tagesSzenen = scenes.slice(0, 6); briefBerichte = []; briefPlaene = [] })
+
+    for (const n of [3, 9]) {
+      it(`setzt alle ${n} Szenen in den Szenenplan, mit Stand und Morgen, ohne Betrag`, async () => {
+        tagesSzenen = scenes.slice(0, n)
+        briefBerichte = [{ shoot_day_id: 1, pages_shot: 19, total_setups: 14, screen_seconds_shot: null, scenes_completed: '[]' }]
+        const { html, r } = await hole('morning-brief', url)
+        const t = text(html)
+        expect(t).toContain('Tagesblatt')
+        for (const s of tagesSzenen) expect(t).toContain(s.title)
+        expect(t).toContain('Stand des Drehs')
+        expect(t).toContain('Morgen')
+        // Keine Beträge (Plan, AP DA8)
+        expect(t).not.toMatch(/€|EUR|\d,\d\d\b/)
+        expect(String(r.headers.get('content-disposition'))).toContain('tagesblatt-drehtag-1.pdf')
+      })
+    }
+
+    it('hat ohne Tagesbericht keinen Abschnitt "Stand des Drehs"', async () => {
+      const { html } = await hole('morning-brief', url)
+      expect(text(html)).not.toContain('Stand des Drehs')
+      expect(text(html)).toContain('Morgen')
+    })
+
+    it('rechnet den Stand wie die Kachel: Tempo, letzter Tag gegen seinen Plan, Filmlänge', async () => {
+      briefBerichte = [{ shoot_day_id: 1, pages_shot: 19, total_setups: 14, screen_seconds_shot: null, scenes_completed: '[]' }]
+      briefPlaene = [{ shoot_day_id: 1, eighths: 30 }]
+      const t = text((await hole('morning-brief', url)).html)
+      expect(t).toContain('bisher 2 3/8 je Tag aus 1 Tagesbericht')
+      // Beide Tage liegen vor heute: kein Tag mehr, also kein "nötig"
+      expect(t).toContain('kein Drehtag mehr, 24 Szenen nicht abgedreht')
+      expect(t).toContain('Zuletzt: Drehtag 1, 05.08.')
+      expect(t).toContain('geplant 3 6/8, gedreht 2 3/8, 1 3/8 hinten, 14 Setups')
+      // Unter drei Berichten keine Aussage, ob die Tage reichen (Z6)
+      expect(t).not.toContain('Drehtage')
+      expect(t).toMatch(/Filmlänge [\d:]+, Ziel 24:00, geschätzt aus den Seiten/)
+    })
+
+    it('nennt den nächsten Tag mit Call, Szenen, Seiten und Motiv', async () => {
+      const t = text((await hole('morning-brief', url)).html)
+      expect(t).toContain('Morgen Drehtag 2 · Do., 06.08.2026')
+      expect(t).toContain('Call 07:30 · 4 Szenen (13, 14, 15, 16), 2 Seiten · Altbauwohnung')
+    })
+
+    it('heißt "Morgen" nur, wenn der nächste Drehtag der folgende Kalendertag ist', async () => {
+      const { morgenAbschnitt } = await import('../routes/morningBrief')
+      const tag = { name: 'Drehtag 3', datum: '2026-08-10', call: null, szenen: [], motive: [] }
+      expect(morgenAbschnitt('2026-08-09', [tag])).toContain('<h2>Morgen</h2>')
+      expect(morgenAbschnitt('2026-08-06', [tag])).toContain('<h2>Nächster Drehtag</h2>')
+      expect(morgenAbschnitt('2026-08-06', [tag])).toContain('noch keine Dispo · noch keine Szenen')
+      expect(morgenAbschnitt('2026-08-06', [])).toContain('Kein weiterer Drehtag geplant.')
+    })
   })
 
   it('setzt die Sides im Drehbuchsatz', async () => {
