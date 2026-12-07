@@ -6,6 +6,7 @@ import { requireMember, getUserProjectRole, requireMemberVia, projectIdFromTable
 import { nettoDrehzeit } from '../lib/drehzeit'
 import { planFesthalten } from '../lib/tagesplan'
 import { heuteISO } from '../lib/datum'
+import { istWebadresse } from '../lib/webadresse'
 
 const router = Router()
 
@@ -69,6 +70,19 @@ function filmzeitFehler(body: any): string | null {
     return 'Die gedrehte Filmzeit liegt zwischen 0:00 und 10:00:00'
   }
   return null
+}
+
+/**
+ * Muster-Link (AP DA9, E7): mitgeschickt gesetzt, leer löscht ihn, sonst
+ * bleibt er. Nur http und https: Der Link steht als Knopf auf dem Dashboard
+ * aller Mitglieder, "javascript:" darf dort nie ankommen (dieselbe Lücke war
+ * am 24.10.2026 an zwei anderen Links gemessen, siehe lib/webadresse.ts).
+ */
+function musterAus(body: any): { wert?: string | null; fehler?: string } {
+  if (body?.dailies_url === undefined) return {}
+  const roh = String(body.dailies_url ?? '').trim()
+  if (!roh) return { wert: null }
+  return istWebadresse(roh) ? { wert: roh } : { fehler: 'Der Muster-Link braucht http:// oder https://' }
 }
 
 // GET /api/projects/:projectId/time-analysis
@@ -227,6 +241,8 @@ router.post('/shoot-days/:dayId/daily-report', async (req, res) => {
 
   const zeitFehler = filmzeitFehler(req.body)
   if (zeitFehler) return res.status(400).json({ data: null, error: zeitFehler })
+  const muster = musterAus(req.body)
+  if (muster.fehler) return res.status(400).json({ data: null, error: muster.fehler })
 
   const existing = await db.get('SELECT id, scenes_completed FROM daily_reports WHERE shoot_day_id = ?', [req.params.dayId]) as any
 
@@ -247,6 +263,7 @@ router.post('/shoot-days/:dayId/daily-report', async (req, res) => {
   if (req.body?.screen_seconds_shot !== undefined) {
     await db.run('UPDATE daily_reports SET screen_seconds_shot = ? WHERE id = ?', [sekundenAus(req.body.screen_seconds_shot) ?? null, reportId])
   }
+  if (muster.wert !== undefined) await db.run('UPDATE daily_reports SET dailies_url = ? WHERE id = ?', [muster.wert, reportId])
 
   // Gemessene Minuten je Szene liegen an der Verbindung Drehtag-Szene, nicht
   // am Bericht: eine Szene kann ueber mehrere Tage gedreht werden.
@@ -283,10 +300,13 @@ router.put('/daily-reports/:id', async (req, res) => {
   const { date, call_time, first_shot, lunch_in, lunch_out, wrap, scenes_completed, scenes_partial, pages_shot, total_setups, camera_rolls, sound_rolls, notes, production_notes } = req.body
   const zeitFehler = filmzeitFehler(req.body)
   if (zeitFehler) return res.status(400).json({ data: null, error: zeitFehler })
+  const muster = musterAus(req.body)
+  if (muster.fehler) return res.status(400).json({ data: null, error: muster.fehler })
   await db.run(`UPDATE daily_reports SET date=?, call_time=?, first_shot=?, lunch_in=?, lunch_out=?, wrap=?, scenes_completed=?, scenes_partial=?, pages_shot=?, total_setups=?, camera_rolls=?, sound_rolls=?, notes=?, production_notes=?, updated_at=datetime('now') WHERE id=?`, [date, call_time, first_shot, lunch_in, lunch_out, wrap, JSON.stringify(scenes_completed || []), JSON.stringify(scenes_partial || []), pages_shot, total_setups, camera_rolls, sound_rolls, notes, production_notes, req.params.id])
   if (req.body?.screen_seconds_shot !== undefined) {
     await db.run('UPDATE daily_reports SET screen_seconds_shot = ? WHERE id = ?', [sekundenAus(req.body.screen_seconds_shot) ?? null, req.params.id])
   }
+  if (muster.wert !== undefined) await db.run('UPDATE daily_reports SET dailies_url = ? WHERE id = ?', [muster.wert, req.params.id])
   await abgedrehtAbgleichen(db, Number(bisher.project_id), Number(bisher.id), bisher.scenes_completed, scenes_completed || [])
   res.json({ data: await getReport(parseInt(req.params.id)), error: null })
 })

@@ -95,7 +95,7 @@ export function KachelAbteilung({ abteilung, pid, fehler, onNochmal }: {
       eintraege.push({
         key: `${t.id}-einstellungen`,
         inhalt: (
-          <Link to={`/projects/${pid}/shotlist`} className="block hover:underline underline-offset-2 min-h-11 sm:min-h-0">
+          <Link to={`/projects/${pid}/shotlist?tag=${t.id}`} className="block hover:underline underline-offset-2 min-h-11 sm:min-h-0">
             {fuellen(tt(dashboardT.einstellungen), { a: t.einstellungen.fertig, b: t.einstellungen.gesamt })}
           </Link>
         ),

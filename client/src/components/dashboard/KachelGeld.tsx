@@ -123,7 +123,8 @@ export function KachelGeld({ pid, phase }: { pid: number; phase: Phase }) {
     const tag = tagName({ nr: h.tag.nr, unit: h.tag.unit }, lang)
     const bisher = <>{fuellen(tt(dashboardT.zuschlaegeBisher), { betrag: formatCurrency(h.aufgelaufen_cents) })} · {tt(dashboardT.nachRegel)}</>
     zeilen.push({
-      key: 'gestern', zu: 'timesheets',
+      // Mit dem Tag: die Stundenzettel öffnen genau ihn (AP DA9)
+      key: 'gestern', zu: `timesheets?tag=${h.tag.id}`,
       text: phase === 'dreh' ? (
         <>
           {fuellen(tt(h.ueberstunden === 1 ? dashboardT.gesternKostenEins : dashboardT.gesternKosten), { tag, n: h.ueberstunden, betrag: formatCurrency(h.zuschlaege_cents) })}

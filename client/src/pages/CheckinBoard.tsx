@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { komparsenT as KP } from '@/lib/texte/Komparsen'
 import { useParams } from 'react-router-dom'
+import { useTagWahl } from '@/lib/useTagWahl'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -87,7 +88,6 @@ export function Component() {
   const pid = Number(id)
   const { toast } = useToast()
   const queryClient = useQueryClient()
-  const [selectedDayId, setSelectedDayId] = useState<number | null>(null)
   const tt = useT()
   const gs = useGebietsschema()
   const { darfSchreiben } = useSchreibrecht()
@@ -104,6 +104,8 @@ export function Component() {
       return (await res.json()).data
     },
   })
+  // ?tag={id} vom Dashboard, sonst heute oder der letzte Tag davor (AP DA9)
+  const [selectedDayId, setSelectedDayId] = useTagWahl(shootDays)
 
   // Call sheet for selected day
   const { data: callSheet, isLoading: loadingSheet } = useQuery<CallSheet | null>({

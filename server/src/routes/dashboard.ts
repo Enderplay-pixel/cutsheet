@@ -39,6 +39,7 @@ import { ladeCashflow } from '../lib/cashflowProjekt'
 import { zettelDesProjekts } from '../lib/arbeitszeitProjekt'
 import { abschlussPunkte } from './abschluss'
 import { bloeckeRechnen, gibtEs } from '../lib/dashboard'
+import { istWebadresse } from '../lib/webadresse'
 
 const router = Router()
 router.use('/projects/:projectId/dashboard', requireMember)
@@ -86,7 +87,7 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
       `SELECT sds.shoot_day_id, sds.scene_id, ${TEIL_SPALTEN}
          FROM shoot_day_scenes sds JOIN scenes s ON s.id = sds.scene_id WHERE s.project_id = ? ORDER BY sds.sort_order, sds.id`, [pid]),
     db.all(
-      `SELECT dr.shoot_day_id, dr.pages_shot, dr.total_setups, dr.screen_seconds_shot, dr.scenes_completed
+      `SELECT dr.shoot_day_id, dr.pages_shot, dr.total_setups, dr.screen_seconds_shot, dr.scenes_completed, dr.dailies_url
          FROM daily_reports dr JOIN shoot_days sd ON sd.id = dr.shoot_day_id WHERE sd.project_id = ?`, [pid]),
     db.all('SELECT shoot_day_id, eighths FROM shoot_day_plan WHERE project_id = ?', [pid]),
     personenDesKontos(db, pid, user?.id),
@@ -152,7 +153,18 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
 
   const rechner = {
     tag: gibtEs('tag', phase, rolle) && (phase !== 'post' || tagesTage.length > 0) ? async () => {
-      if (!tagesTage.length) return { datum: null, tage: [], neu: [], letzter: [] }
+      // Muster (AP DA9, E7): der jüngste Link eines Tages bis heute - die
+      // Muster eines Tages sieht man an seinem Abend oder am Morgen danach.
+      // Nochmals geprüft, weil eine eingespielte Sicherung alles bringen kann
+      const tagNach = new Map(tage.map((t) => [Number(t.id), t]))
+      const mitMuster = berichte
+        .map((b) => ({ url: String(b.dailies_url ?? '').trim(), t: tagNach.get(Number(b.shoot_day_id)) }))
+        .filter(({ url, t }) => istWebadresse(url) && t && tag(t.date) && tag(t.date) <= heute)
+        .sort((x, y) => tag(y.t.date).localeCompare(tag(x.t.date)))[0]
+      const muster = mitMuster
+        ? { url: mitMuster.url, tag: { id: Number(mitMuster.t.id), nr: mitMuster.t.day_number, datum: tag(mitMuster.t.date), unit: unitWerte(mitMuster.t) } }
+        : null
+      if (!tagesTage.length) return { datum: null, tage: [], neu: [], letzter: [], muster }
       const ids = tagesTage.map((t) => Number(t.id))
       const meine = [...personen.crew, ...personen.cast].length
       const [d, dood, cover, eintraege] = await Promise.all([
@@ -209,7 +221,7 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
           radar: await radarJeTag(id),
         }
       }))
-      return { datum: tagDatum, tage: ergebnis, neu: codeAm(['SW', 'SWF', 'SWD']), letzter: codeAm(['WF', 'SWF', 'PWF']) }
+      return { datum: tagDatum, tage: ergebnis, neu: codeAm(['SW', 'SWF', 'SWD']), letzter: codeAm(['WF', 'SWF', 'PWF']), muster }
     } : null,
 
     vorschau: gibtEs('vorschau', phase, rolle) ? async () => {

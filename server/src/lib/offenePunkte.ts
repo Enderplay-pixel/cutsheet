@@ -148,7 +148,7 @@ export async function offenePunkte(z: Lesen, o: Optionen): Promise<OffenerPunkt[
       if (d < heute) {
         const seit = tageZwischen(d, heute)
         if (!t.bericht && will('bericht_fehlt')) {
-          neu(t.project_id, 'bericht_fehlt', seit <= 2 ? 'sofort' : 'bald', d, 'tagesbericht', { tag: tagWert(t), drehtag_id: Number(t.id), tage: seit })
+          neu(t.project_id, 'bericht_fehlt', seit <= 2 ? 'sofort' : 'bald', d, `tagesbericht?tag=${Number(t.id)}`, { tag: tagWert(t), drehtag_id: Number(t.id), tage: seit })
         } else if (t.bericht && t.status !== 'Abgedreht' && will('tag_ungeklaert')) {
           neu(t.project_id, 'tag_ungeklaert', 'bald', d, 'drehplan', { tag: tagWert(t), drehtag_id: Number(t.id), status: t.status })
         }
@@ -263,7 +263,8 @@ export async function offenePunkte(z: Lesen, o: Optionen): Promise<OffenerPunkt[
       jeTag.set(schluessel, eintrag)
     }
     for (const { code, t, n } of jeTag.values()) {
-      neu(t.project_id, code, 'bald', tag(t.date), 'timesheets', { tag: tagWert(t), drehtag_id: Number(t.shoot_day_id), n })
+      // Mit dem Tag in der Adresse: die Seite öffnet genau ihn (AP DA9)
+      neu(t.project_id, code, 'bald', tag(t.date), `timesheets?tag=${Number(t.shoot_day_id)}`, { tag: tagWert(t), drehtag_id: Number(t.shoot_day_id), n })
     }
   })
 

@@ -30,6 +30,10 @@ export const tagesberichtT = {
   setups:            { de: 'Setups', en: 'Set-ups', fr: 'Installations' },
   anzahlSetups:      { de: 'Anzahl Setups', en: 'Number of set-ups', fr: "Nombre d'installations" },
   kamerarollen:      { de: 'Kamerarollen', en: 'Camera rolls', fr: 'Bobines caméra' },
+  // Muster des Tages (AP DA9, E7): ein Link, kein Player im Haus
+  musterLink:        { de: 'Muster-Link', en: 'Dailies link', fr: 'Lien des rushes' },
+  muster:            { de: 'Muster', en: 'Dailies', fr: 'Rushes' },
+  musterUngueltig:   { de: 'Der Muster-Link braucht http:// oder https://.', en: 'The dailies link needs http:// or https://.', fr: 'Le lien des rushes doit commencer par http:// ou https://.' },
   tonrollen:         { de: 'Tonrollen / Dateien', en: 'Sound rolls / files', fr: 'Bobines son / fichiers' },
   mehrSeiten:        { de: 'Mehr Seiten gedreht als geplant - Drehabweichung prüfen.', en: 'More pages shot than planned - check the schedule deviation.', fr: 'Plus de pages tournées que prévu - vérifier l\'écart de tournage.' },
   szenenHeute:       { de: 'Szenen heute', en: 'Scenes today', fr: "Scènes d'aujourd'hui" },

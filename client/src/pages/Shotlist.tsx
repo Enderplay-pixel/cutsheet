@@ -1,5 +1,6 @@
 import { useState, useRef, useLayoutEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { tagNummer } from '@/lib/units'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
@@ -227,6 +228,25 @@ export function Component() {
     queryFn: () => api.shots.list(pid),
   })
 
+  // ?tag={id} vom Dashboard ("a von b Einstellungen" in Deine Abteilung): nur
+  // die Szenen dieses Drehtags, in seiner Reihenfolge (AP DA9, Florian
+  // 07.12.2026: "nur dieser Drehtag"). Ohne Parameter, mit Unsinn oder einer
+  // fremden Kennung bleibt die Shotlist, wie sie war: alle Szenen.
+  const [suchParameter, setSuchParameter] = useSearchParams()
+  const tagRoh = suchParameter.get('tag')
+  const { data: drehtage } = useQuery({
+    queryKey: ['shoot-days', pid],
+    queryFn: () => api.drehplan.listDays(pid),
+    enabled: !!tagRoh,
+  })
+  const filterTag = tagRoh && /^\d+$/.test(tagRoh.trim())
+    ? (drehtage ?? []).find((d: any) => Number(d.id) === Number(tagRoh.trim())) ?? null
+    : null
+  const tagSzenen: number[] | null = filterTag
+    ? [...new Set<number>((filterTag.scenes ?? []).map((s: any) => Number(s.scene_id)))]
+    : null
+  const alleSzenenZeigen = () => setSuchParameter(p => { const n = new URLSearchParams(p); n.delete('tag'); return n })
+
   const createShot = useMutation({
     mutationFn: (sceneId: number) => {
       const existingShots = (shots || []).filter((s: any) => s.scene_id === sceneId)
@@ -274,9 +294,12 @@ export function Component() {
   // Szenen rendern ihren Inhalt nicht.
   const [offen, setOffen] = useState<string[] | null>(null)
   const [suche, setSuche] = useState('')
-  const vieleSzenen = (scenes?.length ?? 0) > 20
-  const offeneSzenen = offen ?? (vieleSzenen ? [] : (scenes || []).map((s: any) => String(s.id)))
-  const sichtbareSzenen = (scenes || []).filter((s: any) => {
+  const szenenDesTags = tagSzenen
+    ? tagSzenen.map(id => (scenes || []).find((s: any) => Number(s.id) === id)).filter(Boolean)
+    : (scenes || [])
+  const vieleSzenen = szenenDesTags.length > 20
+  const offeneSzenen = offen ?? (vieleSzenen ? [] : szenenDesTags.map((s: any) => String(s.id)))
+  const sichtbareSzenen = szenenDesTags.filter((s: any) => {
     const q = suche.trim().toLowerCase()
     return !q || String(s.scene_number).toLowerCase() === q || String(s.title || '').toLowerCase().includes(q)
   })
@@ -284,7 +307,8 @@ export function Component() {
   const totalShots = shots?.length || 0
   const totalDuration = (shots || []).reduce((sum: number, s: any) => sum + (s.duration_seconds || 0), 0)
   const totalDone = (shots || []).filter((s: any) => s.done).length
-  const scenesWithNoShots = (scenes || []).filter((s: any) => !shotsByScene[s.id]?.length)
+  // Mit Drehtag nur dessen Szenen: der Hinweis gilt dem, was man sieht
+  const scenesWithNoShots = szenenDesTags.filter((s: any) => !shotsByScene[s.id]?.length)
 
   return (
     <div className="px-5 py-6 sm:p-6 max-w-5xl mx-auto space-y-4">
@@ -303,6 +327,16 @@ export function Component() {
           </div>
         }
       />
+
+      {filterTag && (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm">
+          <span className="font-medium">{tt(st.nurDrehtag).replace('{n}', tagNummer(filterTag))}</span>
+          <span className="text-muted-foreground" aria-hidden>·</span>
+          <button type="button" onClick={alleSzenenZeigen} className="text-muted-foreground underline underline-offset-2 hover:text-foreground min-h-11 sm:min-h-0">
+            {tt(st.alleSzenen)}
+          </button>
+        </p>
+      )}
 
       {scenesWithNoShots.length > 0 && (
         <div className="flex items-center gap-2 p-3 bg-warning/10 border border-warning/30 rounded-lg text-sm text-warning">

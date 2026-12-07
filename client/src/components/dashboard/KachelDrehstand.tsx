@@ -30,11 +30,13 @@ type Stand = {
   nichtEingeplant: number[]
   liegen_nummern: string[]
   planGegenIst: {
-    gestern: { geplant: number; gedreht: number; differenz: number } | null
+    gestern: { shoot_day_id: number; geplant: number; gedreht: number; differenz: number } | null
     aufgelaufen: { differenz: number; tage: number }
   }
   filmlaenge: { sekunden: number; geschaetzt: boolean; ziel: number | null; mitFilmzeit: number; tage: number }
   setups: { schnitt: number | null; gestern: number | null }
+  /** der letzte gedrehte Tag (Z9, Z11) */
+  gestern_tag: { id: number } | null
 }
 export type DrehstandDaten = Stand | { fehler: true }
 
@@ -92,7 +94,8 @@ export function KachelDrehstand({ drehstand, phase, pid, darfSchreiben, fehler, 
     const g = s.planGegenIst.gestern
     if (g) {
       zeilen.push({
-        key: 'gestern', zu: 'tagesbericht',
+        // Mit dem Tag: der Bericht öffnet genau ihn (AP DA9)
+        key: 'gestern', zu: `tagesbericht?tag=${g.shoot_day_id}`,
         text: <>{fuellen(tt(dashboardT.gestern), { a: eighthsToString(g.geplant), b: eighthsToString(g.gedreht) })} · {abweichung(g.differenz)}</>,
       })
     }
@@ -123,7 +126,7 @@ export function KachelDrehstand({ drehstand, phase, pid, darfSchreiben, fehler, 
   if (imDreh && s.setups.schnitt !== null) {
     const schnitt = zahlText(s.setups.schnitt, 1)
     zeilen.push({
-      key: 'setups', zu: 'tagesbericht',
+      key: 'setups', zu: s.setups.gestern !== null && s.gestern_tag ? `tagesbericht?tag=${s.gestern_tag.id}` : 'tagesbericht',
       text: s.setups.gestern !== null ? fuellen(tt(dashboardT.setups), { a: s.setups.gestern, b: schnitt }) : fuellen(tt(dashboardT.setupsSchnitt), { b: schnitt }),
     })
   }

@@ -1790,6 +1790,9 @@ export async function initDatabase() {
   await db.exec(`ALTER TABLE scenes ADD COLUMN IF NOT EXISTS story_day TEXT NOT NULL DEFAULT ''`)
   await db.exec(`ALTER TABLE scenes ADD COLUMN IF NOT EXISTS pretimed_seconds INTEGER`)
   await db.exec(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS screen_seconds_shot INTEGER`)
+  // Muster-Link je Drehtag (Plan Dashboard, AP DA9, E7): nur http und https
+  // (lib/webadresse.ts), geprüft in routes/dailyreports.ts
+  await db.exec(`ALTER TABLE daily_reports ADD COLUMN IF NOT EXISTS dailies_url TEXT`)
   // Szene teilen (Plan Kino-Ausbau, AP E6, 24.11.2026): der Anteil eines
   // Teils in Achteln, leer heißt die ganze Szene (lib/board.ts)
   await db.exec(`ALTER TABLE shoot_day_scenes ADD COLUMN IF NOT EXISTS eighths INTEGER`)

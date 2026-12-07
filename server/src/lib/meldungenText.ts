@@ -442,6 +442,7 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Ein Erzähltag hat höchstens 12 Zeichen': { en: 'A story day has at most 12 characters', fr: 'Un jour de récit compte au plus 12 caractères' },
   'Der Vorstopp liegt zwischen 0:00 und 10:00:00': { en: 'The pre-timing is between 0:00 and 10:00:00', fr: 'Le pré-minutage est compris entre 0:00 et 10:00:00' },
   'Die gedrehte Filmzeit liegt zwischen 0:00 und 10:00:00': { en: 'The screen time shot is between 0:00 and 10:00:00', fr: 'La durée tournée est comprise entre 0:00 et 10:00:00' },
+  'Der Muster-Link braucht http:// oder https://': { en: 'The dailies link needs http:// or https://', fr: 'Le lien des rushes doit commencer par http:// ou https://' },
   // Szene teilen, Tage tauschen (AP E6, 24.11.2026)
   'Die Szene steht nicht an diesem Drehtag': { en: 'The scene is not on this shoot day', fr: 'La scène n’est pas sur ce jour de tournage' },
   'Der zweite Teil kommt an einen anderen Drehtag': { en: 'The second part goes on another shoot day', fr: 'La deuxième partie va sur un autre jour de tournage' },

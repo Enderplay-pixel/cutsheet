@@ -39,7 +39,7 @@ function zeilenText(z: Zeile, lang: Lang): string {
     }
     case 'sammel': {
       const bereich = z.quelle === 'punkt'
-        ? bereichFuer('film', z.pfad.split('/')[0])?.text[lang] ?? z.code
+        ? bereichFuer('film', z.pfad.split(/[/?]/)[0])?.text[lang] ?? z.code
         : konfliktText(z.erste as Meldung, lang).kategorie
       return fuellen(dashboardT.sammel[lang], { bereich, n: z.n })
     }

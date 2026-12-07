@@ -69,6 +69,8 @@ export const dashboardT = {
   dispoOeffnen:      { de: 'Tagesdispo öffnen', en: 'Open call sheet', fr: 'Ouvrir la feuille de service' },
   checkin:           { de: 'Check-in', en: 'Check-in', fr: 'Présence' },
   bericht:           { de: 'Tagesbericht', en: 'Daily report', fr: 'Rapport journalier' },
+  // Muster (AP DA9, E7): der Tag steht dabei, weil es selten der Tag der Kachel ist
+  musterVon:         { de: 'Muster {tag}', en: 'Dailies {tag}', fr: 'Rushes {tag}' },
   keinDrehtag:       { de: 'Noch kein Drehtag geplant.', en: 'No shoot day planned yet.', fr: 'Aucun jour de tournage prévu.' },
   drehplanAnlegen:   { de: 'Drehplan anlegen', en: 'Create schedule', fr: 'Créer le plan de tournage' },
 

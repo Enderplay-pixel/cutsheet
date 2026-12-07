@@ -169,7 +169,8 @@ export function zutunZeilen({ punkte, radar, heute, gruppe, eigeneNamen = [] }: 
     const sortiert = [...liste].sort(nachStufeUndDatum)
     const erste = sortiert[0] as Extract<Zeile, { art: 'punkt' | 'radar' }>
     const pfade = new Set(liste.map(z => z.pfad))
-    const bereich = erste.pfad.split('/')[0]
+    // "tagesbericht?tag=12" gehört zum Bereich "tagesbericht" (AP DA9)
+    const bereich = erste.pfad.split(/[/?]/)[0]
     zusammen.push({
       art: 'sammel', quelle: erste.art, code: erste.art === 'punkt' ? erste.punkt.code : erste.meldung.code ?? erste.meldung.category,
       n: liste.length, stufe: erste.stufe, datum: erste.datum,

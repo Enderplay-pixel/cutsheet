@@ -31,6 +31,9 @@ export const shotlistT = {
   aufklappen:      { de: 'Alle aufklappen', en: 'Expand all', fr: 'Tout déplier' },
   zuklappen:       { de: 'Alle zuklappen', en: 'Collapse all', fr: 'Tout replier' },
   szenenN:         { de: '{n} Szenen', en: '{n} scenes', fr: '{n} scènes' },
+  // Sprung vom Dashboard auf einen Drehtag (AP DA9, Florian 07.12.2026: "nur dieser Drehtag")
+  nurDrehtag:      { de: 'Drehtag {n}', en: 'Shoot day {n}', fr: 'Jour de tournage {n}' },
+  alleSzenen:      { de: 'Alle Szenen', en: 'All scenes', fr: 'Toutes les scènes' },
   spalteNr:        { de: 'Nr.', en: 'No.', fr: 'N°' },
   spalteGroesse:   { de: 'Größe', en: 'Size', fr: 'Valeur' },
   spalteBewegung:  { de: 'Bewegung', en: 'Movement', fr: 'Mouvement' },

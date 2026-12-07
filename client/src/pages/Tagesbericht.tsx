@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { useTagWahl } from '@/lib/useTagWahl'
 import { useAutosave } from '@/lib/speicherstand'
 import { vorstoppT } from '@/lib/texte/Vorstopp'
 import { zeitText, zeitLesen } from '@/lib/vorstopp'
@@ -14,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/use-toast'
 import { useDownload } from '@/lib/useDownload'
 import { formatDate, cn, dauer } from '@/lib/utils'
-import { ChevronLeft, ChevronRight, FileText, Clock, Camera, AlertTriangle, Save, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileText, Clock, Camera, AlertTriangle, Save, Download, ExternalLink } from 'lucide-react'
 import { TimeInput } from '@/components/ui/time-input'
 import { useT } from '@/lib/useT'
 import { tagNummer } from '@/lib/units'
@@ -29,14 +30,17 @@ export function Component() {
   const download = useDownload()
   const tt = useT()
   const { darfSchreiben } = useSchreibrecht()
-  const [selectedDayIdx, setSelectedDayIdx] = useState(0)
-
   const { data: allDays } = useQuery({
     queryKey: ['shoot-days', pid],
     queryFn: () => api.drehplan.listDays(pid),
   })
 
+  // ?tag={id} vom Dashboard, sonst der letzte Tag bis heute. Vorher stand hier
+  // immer Drehtag 1 (gemessen am 30.11.2026, 767: Tag 1 statt Tag 20, AP DA9)
+  const [selectedDayId, setSelectedDayId] = useTagWahl(allDays)
+  const selectedDayIdx = Math.max(0, (allDays ?? []).findIndex((d: any) => Number(d.id) === selectedDayId))
   const selectedDay = allDays?.[selectedDayIdx]
+  const blaettern = (i: number) => { const d = allDays?.[i]; if (d) setSelectedDayId(Number(d.id)) }
 
   const { data: project } = useQuery({
     queryKey: ['project', pid],
@@ -126,6 +130,15 @@ export function Component() {
     setFilmzeitText(form?.screen_seconds_shot == null ? '' : zeitText(form.screen_seconds_shot))
   }, [selectedDay?.id, form === null])
 
+  // Muster-Link (AP DA9, E7): erst beim Verlassen des Felds und nur mit http
+  // oder https gespeichert - ein halb getippter Link hielte sonst jedes
+  // Speichern des Berichts mit 400 auf
+  const [musterText, setMusterText] = useState('')
+  useEffect(() => {
+    setMusterText(form?.dailies_url ?? '')
+  }, [selectedDay?.id, form === null])
+  const musterLink = /^https?:\/\/\S+$/i.test(String(form?.dailies_url ?? '').trim()) ? String(form.dailies_url).trim() : null
+
   const update = (key: string, value: any) => {
     if (!form) return
     const next = { ...form, [key]: value }
@@ -193,10 +206,10 @@ export function Component() {
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" className="w-8 h-8"
             aria-label={tt(tagesberichtT.vorheriger)} title={tt(tagesberichtT.vorheriger)}
-            disabled={selectedDayIdx <= 0} onClick={() => setSelectedDayIdx(i => i - 1)}>
+            disabled={selectedDayIdx <= 0} onClick={() => blaettern(selectedDayIdx - 1)}>
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <Select value={String(selectedDayIdx)} onValueChange={v => setSelectedDayIdx(Number(v))}>
+          <Select value={String(selectedDayIdx)} onValueChange={v => blaettern(Number(v))}>
             <SelectTrigger aria-label={tt(tagesberichtT.waehlen)} className="w-52 h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               {allDays.map((d: any, i: number) => (
@@ -208,7 +221,7 @@ export function Component() {
           </Select>
           <Button variant="outline" size="icon" className="w-8 h-8"
             aria-label={tt(tagesberichtT.folgender)} title={tt(tagesberichtT.folgender)}
-            disabled={selectedDayIdx >= allDays.length - 1} onClick={() => setSelectedDayIdx(i => i + 1)}>
+            disabled={selectedDayIdx >= allDays.length - 1} onClick={() => blaettern(selectedDayIdx + 1)}>
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
@@ -324,6 +337,25 @@ export function Component() {
                   </dl>
                 </div>
               )}
+            </div>
+            <div className="mt-4">
+              <Label className="text-xs text-muted-foreground">{tt(tagesberichtT.musterLink)}</Label>
+              <div className="mt-1.5 flex gap-2">
+                <Input type="url" value={musterText} placeholder="https://" aria-label={tt(tagesberichtT.musterLink)}
+                  onChange={e => setMusterText(e.target.value)}
+                  onBlur={() => {
+                    const wert = musterText.trim()
+                    if (wert && !/^https?:\/\/\S+$/i.test(wert)) { toast({ title: tt(tagesberichtT.musterUngueltig), variant: 'destructive' }); return }
+                    if ((wert || null) !== (form.dailies_url || null)) update('dailies_url', wert || null)
+                    setMusterText(wert)
+                  }}
+                  className="h-9 text-sm" />
+                {musterLink && (
+                  <Button variant="outline" size="sm" className="h-9 shrink-0" asChild>
+                    <a href={musterLink} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-4 h-4 mr-1.5" />{tt(tagesberichtT.muster)}</a>
+                  </Button>
+                )}
+              </div>
             </div>
             {shootRatioWarning && (
               <div className="mt-4 flex items-start gap-2 p-3 bg-warning/[0.08] border border-warning/20 rounded-lg">

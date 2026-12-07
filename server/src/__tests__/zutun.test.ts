@@ -53,6 +53,12 @@ describe('Zu tun: Zusammenfassen', () => {
     const { zeilen } = zutunZeilen({ punkte, radar: [], heute: HEUTE, gruppe: 'produktion' })
     expect(zeilen).toEqual([expect.objectContaining({ art: 'sammel', n: 4, pfad: 'tagesbericht' })])
   })
+
+  it('ein Ziel mit Tag in der Adresse führt gesammelt auf die Seite ohne Tag (AP DA9)', () => {
+    const punkte = [1, 2, 3, 4].map((i) => punkt('bericht_fehlt', 'bald', `2026-11-0${i}`, { tag: { nr: i, unit: null } }, `tagesbericht?tag=${i}`))
+    const { zeilen } = zutunZeilen({ punkte, radar: [], heute: HEUTE, gruppe: 'produktion' })
+    expect(zeilen).toEqual([expect.objectContaining({ art: 'sammel', n: 4, pfad: 'tagesbericht' })])
+  })
 })
 
 describe('Zu tun: Reihenfolge', () => {

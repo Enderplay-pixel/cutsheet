@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useTagWahl } from '@/lib/useTagWahl'
 import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -512,7 +513,6 @@ export function Component() {
   const { darfSchreiben, siehtGagen } = useSchreibrecht()
   const { toast } = useToast()
   const queryClient = useQueryClient()
-  const [selectedDayId, setSelectedDayId] = useState<number | null>(null)
   const [showAdd, setShowAdd] = useState(false)
   // Ansicht je Drehtag (alle Personen) oder je Person (alle Tage) - AP E8
   const [ansicht, setAnsicht] = useState<'tag' | 'person'>('tag')
@@ -532,6 +532,8 @@ export function Component() {
       return (await res.json()).data
     },
   })
+  // ?tag={id} vom Dashboard, sonst der letzte Tag bis heute (AP DA9)
+  const [selectedDayId, setSelectedDayId] = useTagWahl(shootDays)
 
   const { data: timesheets, isLoading } = useQuery<Timesheet[]>({
     queryKey: ['timesheets', selectedDayId],

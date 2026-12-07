@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useTagWahl } from '@/lib/useTagWahl'
 import { meldePapierkorb } from '@/lib/api'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -366,13 +367,16 @@ export function Component() {
   const gebietsschema = useGebietsschema()
   const { darfSchreiben } = useSchreibrecht()
 
-  const [selectedDayId, setSelectedDayId] = useState<string>('')
   const [newCameraLetter, setNewCameraLetter] = useState('A')
 
   const { data: shootDays, isLoading: daysLoading } = useQuery({
     queryKey: ['shoot-days', pid],
     queryFn: () => req<any[]>(`/projects/${pid}/shoot-days`),
   })
+  // ?tag={id} vom Dashboard, sonst der letzte Tag bis heute (AP DA9)
+  const [tagId, setTagId] = useTagWahl(shootDays)
+  const selectedDayId = tagId != null ? String(tagId) : ''
+  const setSelectedDayId = (v: string) => setTagId(Number(v))
 
   const { data: reports, isLoading: reportsLoading } = useQuery({
     queryKey: ['camera-reports', selectedDayId],

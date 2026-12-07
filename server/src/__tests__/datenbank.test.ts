@@ -7216,7 +7216,7 @@ describe('Offene Punkte aus einer Quelle (Dashboard-Plan, AP DA4)', () => {
     // Jeder Code kommt vor (das Wetter kommt erst mit DA10)
     expect([...new Set(punkte.map((x) => x.code))].sort()).toEqual([...PUNKT_CODES].sort())
 
-    expect(von('bericht_fehlt')).toMatchObject([{ stufe: 'bald', datum: '2027-05-07', werte: { tag: { nr: 1, unit: null }, drehtag_id: a.vorbei, tage: 3 }, pfad: `/projects/${a.p}/tagesbericht` }])
+    expect(von('bericht_fehlt')).toMatchObject([{ stufe: 'bald', datum: '2027-05-07', werte: { tag: { nr: 1, unit: null }, drehtag_id: a.vorbei, tage: 3 }, pfad: `/projects/${a.p}/tagesbericht?tag=${a.vorbei}` }])
     expect((await am('2027-05-09')).find((x) => x.code === 'bericht_fehlt')?.stufe).toBe('sofort')
     expect((await am('2027-05-07')).some((x) => x.code === 'bericht_fehlt')).toBe(false)
     expect(von('tag_ungeklaert')).toMatchObject([{ stufe: 'bald', werte: { drehtag_id: a.ungeklaert } }])
@@ -7233,7 +7233,7 @@ describe('Offene Punkte aus einer Quelle (Dashboard-Plan, AP DA4)', () => {
     expect(von('liegen_geblieben')).toMatchObject([{ stufe: 'bald', werte: { n: 1, szenen: ['2'] } }])
     expect(von('nicht_eingeplant')).toMatchObject([{ stufe: 'bald', werte: { n: 1, szenen: ['3'] }, pfad: `/projects/${a.p}/staebchenplan` }])
 
-    expect(von('zettel_pruefen')).toMatchObject([{ werte: { drehtag_id: a.vorbei, n: 2 } }])
+    expect(von('zettel_pruefen')).toMatchObject([{ werte: { drehtag_id: a.vorbei, n: 2 }, pfad: `/projects/${a.p}/timesheets?tag=${a.vorbei}` }])
     expect(von('zettel_freigeben')).toMatchObject([{ werte: { drehtag_id: a.ungeklaert, n: 1 } }])
 
     expect(von('aufgabe').map((x) => [x.werte.titel, x.stufe])).toEqual([
@@ -7489,5 +7489,53 @@ describe('Route des Dashboards (Dashboard-Plan, AP DA5)', () => {
     expect(bei5).toBeGreaterThan(20)
     expect(await zaehle(`/api/projects/${gross.p}/dashboard`)).toBe(bei5)
     expect(await zaehle(`/api/projects/${gross.p}/dashboard/geld`)).toBe(await zaehle(`/api/projects/${klein.p}/dashboard/geld`))
+  })
+})
+
+describe('Sprünge an die richtige Stelle (Dashboard-Plan, AP DA9)', () => {
+  const ein = async (sql: string, werte: any[]) => Number((await db.run(sql, werte)).id)
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  it('Muster-Link nur mit http oder https, leer löscht ihn, ohne das Feld bleibt er', async () => {
+    const p = await ein("INSERT INTO projects (title, owner_id) VALUES ('DA9 Muster', ?)", [nutzerId])
+    const t = await ein("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 1, '2027-03-01', 'Geplant')", [p])
+    const url = `/api/shoot-days/${t}/daily-report`
+    for (const falsch of ['javascript:alert(1)', 'ftp://muster.example/1', 'vimeo.com/123', 'https://a b']) {
+      const r = await sende(url, { dailies_url: falsch })
+      expect(r.status, falsch).toBe(400)
+      expect(r.fehler, falsch).toBe('Der Muster-Link braucht http:// oder https://')
+    }
+    // Die abgelehnten Versuche haben keinen Bericht angelegt
+    expect((await hole(url, tokenInhaber)).daten).toBeNull()
+    expect((await sende(url, { dailies_url: ' https://vimeo.com/123 ' })).daten.dailies_url).toBe('https://vimeo.com/123')
+    expect((await sende(url, { notes: 'Wind' })).daten.dailies_url).toBe('https://vimeo.com/123')
+    const bericht = (await hole(url, tokenInhaber)).daten
+    expect((await sende(`/api/daily-reports/${bericht.id}`, { ...bericht, dailies_url: 'data:text/html,x' }, 'PUT')).status).toBe(400)
+    expect((await sende(`/api/daily-reports/${bericht.id}`, { ...bericht, dailies_url: 'http://muster.example/tag1' }, 'PUT')).daten.dailies_url).toBe('http://muster.example/tag1')
+    expect((await sende(url, { dailies_url: '' })).daten.dailies_url).toBeNull()
+  })
+
+  it('das Dashboard nennt den jüngsten Muster-Link eines Tages bis heute, nie einen ungültigen', async () => {
+    const { heuteISO } = await import('../lib/datum')
+    const { plusTage } = await import('../lib/board')
+    const plus = (n: number) => plusTage(heuteISO(), n)
+    const p = await ein("INSERT INTO projects (title, owner_id) VALUES ('DA9 Dashboard', ?)", [nutzerId])
+    const tag = (nr: number, n: number) => ein("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, ?, ?, 'Geplant')", [p, nr, plus(n)])
+    const bericht = (t: number, n: number, link: string) =>
+      db.run('INSERT INTO daily_reports (shoot_day_id, date, dailies_url) VALUES (?, ?, ?)', [t, plus(n), link])
+    const t1 = await tag(1, -3)
+    const t2 = await tag(2, -1)
+    const t3 = await tag(3, 1)
+    await bericht(t1, -3, 'https://muster.example/1')
+    // Eine eingespielte Sicherung könnte so etwas bringen; die Route prüft nochmals
+    await bericht(t2, -1, 'javascript:alert(1)')
+    await bericht(t3, 1, 'https://muster.example/3')
+    const a = await hole(`/api/projects/${p}/dashboard`, tokenInhaber)
+    expect(a.status).toBe(200)
+    expect(a.daten.tag.muster).toMatchObject({ url: 'https://muster.example/1', tag: { id: t1, nr: 1, datum: plus(-3) } })
+
+    await db.run('UPDATE daily_reports SET dailies_url = ? WHERE shoot_day_id = ?', ['https://muster.example/2', t2])
+    expect((await hole(`/api/projects/${p}/dashboard`, tokenInhaber)).daten.tag.muster.tag.id).toBe(t2)
   })
 })

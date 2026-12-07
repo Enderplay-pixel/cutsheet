@@ -36,7 +36,9 @@ type Einheit = {
   meine: Eigene[]
   radar: { error: number; warning: number; info: number }
 }
-export type TagDaten = { datum: string | null; tage: Einheit[]; neu: { name: string }[]; letzter: { name: string }[] } | { fehler: true }
+/** Der jüngste Muster-Link eines Tages bis heute (AP DA9, E7) */
+type Muster = { url: string; tag: { id: number; nr: number; datum: string; unit: Unit } }
+export type TagDaten = { datum: string | null; tage: Einheit[]; neu: { name: string }[]; letzter: { name: string }[]; muster?: Muster | null } | { fehler: true }
 type Drehtage = { haupt: number; weitere: { unit_id: number | null; anzahl: number }[] }
 
 const SZENEN_SICHTBAR = 7
@@ -90,8 +92,9 @@ export function KachelTag({ tag, heute, phase, drehtage, pid, darfSchreiben, feh
       rechts={<span className="text-[13px] text-muted-foreground shrink-0">{kurzDatum(daten.datum)}</span>}
     >
       <div className="mt-3 space-y-5">
-        {daten.tage.map(e => (
-          <Abschnitt key={e.id} e={e} titel={einzig ? null : tagVon(e)} heute={heute} pid={pid} darfSchreiben={darfSchreiben} />
+        {daten.tage.map((e, i) => (
+          <Abschnitt key={e.id} e={e} titel={einzig ? null : tagVon(e)} heute={heute} pid={pid} darfSchreiben={darfSchreiben}
+            muster={i === 0 ? daten.muster ?? null : null} />
         ))}
         {(daten.neu.length > 0 || daten.letzter.length > 0) && (
           <div className="text-[13px] space-y-0.5">
@@ -104,10 +107,11 @@ export function KachelTag({ tag, heute, phase, drehtage, pid, darfSchreiben, feh
   )
 }
 
-function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
-  e: Einheit; titel: string | null; heute: string; pid: number; darfSchreiben: boolean
+function Abschnitt({ e, titel, heute, pid, darfSchreiben, muster }: {
+  e: Einheit; titel: string | null; heute: string; pid: number; darfSchreiben: boolean; muster: Muster | null
 }) {
   const tt = useT()
+  const lang = useProjectStore(s => s.language)
   const [alle, setAlle] = useState(false)
   const klein = useTelefon()
   const grenze = klein ? SZENEN_TELEFON : SZENEN_SICHTBAR
@@ -262,12 +266,20 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
         )}
         {istHeute && darfSchreiben && (
           <Button variant="outline" className="h-11 sm:h-9" asChild>
-            <Link to={zu('checkin')}>{tt(dashboardT.checkin)}</Link>
+            <Link to={zu(`checkin?tag=${e.id}`)}>{tt(dashboardT.checkin)}</Link>
           </Button>
         )}
         {istHeute && (
           <Button variant="outline" className="h-11 sm:h-9" asChild>
-            <Link to={zu('tagesbericht')}>{tt(dashboardT.bericht)}</Link>
+            <Link to={zu(`tagesbericht?tag=${e.id}`)}>{tt(dashboardT.bericht)}</Link>
+          </Button>
+        )}
+        {/* Nur http und https, wie der Server es prüft */}
+        {muster && /^https?:\/\/\S+$/i.test(muster.url) && (
+          <Button variant="outline" className="h-11 sm:h-9" asChild>
+            <a href={muster.url} target="_blank" rel="noopener noreferrer">
+              {fuellen(tt(dashboardT.musterVon), { tag: tagName({ nr: muster.tag.nr, unit: muster.tag.unit.haupt ? null : (muster.tag.unit.kuerzel ?? muster.tag.unit.name) }, lang) })}
+            </a>
           </Button>
         )}
       </div>
