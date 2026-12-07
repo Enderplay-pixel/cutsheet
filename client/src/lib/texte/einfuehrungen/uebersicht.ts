@@ -23,9 +23,9 @@ export const uebersicht: Record<string, Schritt[]> = {
       nurMitZiel: true,
       titel: { de: 'Der Tag', en: 'The day', fr: 'La journée' },
       text: {
-        de: 'Zeiten, Ort, Wetter und Szenen aus der Dispo. Stehst du selbst darauf, stehen deine Zeiten zuerst.',
-        en: 'Times, place, weather and scenes from the call sheet. If you are on it, your times come first.',
-        fr: 'Horaires, lieu, météo et scènes de la feuille de service. Si tu y figures, tes horaires viennent en premier.',
+        de: 'Zeiten, Ort, Wetter und Szenen aus der Dispo. Stehst du selbst darauf, stehen deine Zeiten zuerst. Steht dort kein Wetter, kommt die Vorhersage für das Motiv.',
+        en: 'Times, place, weather and scenes from the call sheet. If you are on it, your times come first. Without weather there, the forecast for the location is shown.',
+        fr: 'Horaires, lieu, météo et scènes de la feuille de service. Si tu y figures, tes horaires viennent en premier. Sans météo, la prévision pour le décor s’affiche.',
       },
     },
     {

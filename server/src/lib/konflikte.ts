@@ -185,7 +185,7 @@ export type DaemmerungsTag = {
   name: string
   tag: TagWert
   datum: string
-  /** `ort` null: Das Motiv hat keine Koordinaten, gerechnet ist für München */
+  /** `ort` null: Das Motiv hat weder Koordinaten noch Postleitzahl, gerechnet ist für München */
   sonne: { aufgang: string | null; untergang: string | null; ort: string | null }
   szenen: Array<{ nummer: string; day_night: string | null; minuten: number; day_for_night: boolean }>
 }
@@ -202,7 +202,7 @@ export function daemmerungsMeldungen(tage: DaemmerungsTag[]): Meldung[] {
     const daemmerung = t.szenen.filter((s) => !s.day_for_night && /^(DÄMMERUNG|MORGEN)/i.test(String(s.day_night ?? '').trim()))
     const minuten = daemmerung.reduce((n, s) => n + (Number(s.minuten) || 0), 0)
     if (minuten <= fenster) continue
-    const ort = t.sonne.ort ? `(${t.sonne.ort})` : '(für München, am Motiv fehlen Koordinaten)'
+    const ort = t.sonne.ort ? `(${t.sonne.ort})` : '(für München, am Motiv fehlen Koordinaten und Postleitzahl)'
     meldungen.push({
       severity: 'info', category: 'Drehplan', code: 'daemmerung',
       message: `${t.name} (${datumText(t.datum)}): ${dauerText(minuten)} Drehzeit in Dämmerungsszenen, das Lichtfenster hat ${dauerText(fenster)}`,

@@ -22,8 +22,9 @@ router.get('/locations/:id/sun', async (req: Request, res: Response) => {
   const parsed = new Date(`${String(req.query.date || '').slice(0, 10)}T12:00:00Z`)
   const date = isNaN(parsed.getTime()) ? new Date(`${heuteISO()}T12:00:00Z`) : parsed
 
-  // Ohne Koordinaten am Motiv rechnet sie für München und sagt es (lib/sonne.ts)
-  const { zeiten: times, lat, lng, koordinaten } = sonnenstand(date.toISOString().slice(0, 10), location.lat, location.lng)
+  // Koordinaten, sonst die Postleitzahl; ohne beides rechnet sie für München
+  // und sagt es (lib/sonne.ts, lib/ortPunkt.ts)
+  const { zeiten: times, lat, lng, koordinaten } = sonnenstand(date.toISOString().slice(0, 10), location)
 
   // Golden Hour: vom Sonnenaufgang, bis die Sonne 6 Grad hoch steht
   // (goldenHourEnd), und abends von 6 Grad (goldenHour) bis zum Untergang.

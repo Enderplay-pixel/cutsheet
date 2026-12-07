@@ -34,6 +34,8 @@ import { drehstand, istAktiv, type DrehTag } from './drehstand'
 import { effektiveUnit, unitKuerzelSql } from './units'
 import { istEigeneAufgabe } from './konto'
 import { gleicheAbteilung } from './zettelStand'
+import { coverSetsFuer, istAussen, offeneCoverSets, type CoverSet } from './coverSets'
+import { wetterDerTage } from '../services/wetter'
 
 type Lesen = { all: (sql: string, werte?: any[]) => Promise<any[]> }
 
@@ -41,7 +43,7 @@ export const PUNKT_CODES = [
   'dispo_fehlt', 'dispo_unbestaetigt', 'bericht_fehlt', 'tag_ungeklaert',
   'zettel_pruefen', 'zettel_freigeben', 'rolle_unbesetzt', 'liegen_geblieben', 'nicht_eingeplant',
   'aufgabe', 'vertrag_offen', 'bewilligung', 'casting', 'nachweis', 'genehmigung', 'rate', 'mail',
-  'versicherung', 'abnahme', 'vfx', 'postphase',
+  'versicherung', 'abnahme', 'vfx', 'postphase', 'wetter_aussen',
 ] as const
 export type PunktCode = (typeof PUNKT_CODES)[number]
 export type Stufe = 'sofort' | 'bald'
@@ -98,6 +100,7 @@ export const SICHT: Record<PunktCode, Gruppe[]> = {
   mail: PR,
   versicherung: ['produktion'],
   abnahme: PR, vfx: PR, postphase: PR,
+  wetter_aussen: PR,
 }
 
 /** Ab so vielen Tagen fragt man bei einem versendeten Vertrag nach, ab so vielen ist es dringend (wie bisher in Anliegen). */
@@ -105,6 +108,13 @@ const VERTRAG_OFFEN_AB = 5
 const VERTRAG_DRINGEND_AB = 14
 /** Eine Anfrage an eine Agentur ohne abgelaufene Frist zählt nach so vielen Tagen */
 const CASTING_OFFEN_AB = 7
+/**
+ * Regen an einem Außentag (AP DA10): ab dieser Wahrscheinlichkeit in einer
+ * Stunde der Drehzeit, in den nächsten drei Tagen. 60 % ist eine Vorgabe des
+ * Plans, keine Messung; deshalb steht die Zahl immer im Satz.
+ */
+const REGEN_AB = 60
+const WETTER_TAGE = 3
 
 const tag = (v: unknown) => String(v ?? '').slice(0, 10)
 const istDatum = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
@@ -170,6 +180,39 @@ export async function offenePunkte(z: Lesen, o: Optionen): Promise<OffenerPunkt[
       } else if (bis <= 1 && t.dispo_id && eintraege > 0 && bestaetigt < eintraege && will('dispo_unbestaetigt')) {
         neu(t.project_id, 'dispo_unbestaetigt', 'sofort', d, `tagesdispo/${t.id}`, { ...werte, a: bestaetigt, b: eintraege })
       }
+    }
+  })
+
+  // Regen an Außentagen (AP DA10). Nur aus dem Zwischenspeicher der
+  // Vorhersage, nie nach außen: Die Punkte laufen bei jedem Laden des
+  // Dashboards; gefüllt wird der Speicher von Dashboard, Dispo und Tagesblatt.
+  quelle(['wetter_aussen'], async () => {
+    const bis = plusTage(heute, WETTER_TAGE)
+    const tage = (await aktiv()).filter((t) => t.status !== 'Abgedreht' && tag(t.date) >= heute && tag(t.date) <= bis)
+    if (!tage.length) return
+    const szenen = await z.all(
+      `SELECT sds.shoot_day_id, s.id AS scene_id, s.int_ext, s.location_id
+         FROM shoot_day_scenes sds JOIN scenes s ON s.id = sds.scene_id AND NOT s.omitted
+        WHERE sds.shoot_day_id = ANY(?::int[])`, [tage.map((t) => Number(t.id))])
+    const szenenDes = (id: number) => szenen.filter((s) => Number(s.shoot_day_id) === id)
+    const aussen = tage.filter((t) => szenenDes(Number(t.id)).some((s) => istAussen(s.int_ext)))
+    if (!aussen.length) return
+    const wetter = await wetterDerTage(z, aussen.map((t) => Number(t.id)), heute, { nurSpeicher: true })
+    // "sofort" nur für den nächsten Drehtag des Projekts
+    const naechster = new Map<number, string>()
+    for (const t of tage) if (!naechster.has(Number(t.project_id))) naechster.set(Number(t.project_id), tag(t.date))
+    const cover = new Map<number, Promise<CoverSet[]>>()
+    for (const t of aussen) {
+      const regen = wetter.get(Number(t.id))?.werte?.regen
+      if (regen === null || regen === undefined || regen < REGEN_AB) continue
+      const pid = Number(t.project_id)
+      if (!cover.has(pid)) cover.set(pid, offeneCoverSets(z, pid))
+      const liste = szenenDes(Number(t.id)).map((s) => ({ scene_id: Number(s.scene_id), int_ext: s.int_ext, location_id: s.location_id }))
+      neu(pid, 'wetter_aussen', tag(t.date) === naechster.get(pid) ? 'sofort' : 'bald', tag(t.date), `tagesdispo/${Number(t.id)}`, {
+        tag: tagWert(t), drehtag_id: Number(t.id), regen,
+        n: liste.filter((s) => istAussen(s.int_ext)).length,
+        c: coverSetsFuer(liste, await cover.get(pid)!).length,
+      })
     }
   })
 

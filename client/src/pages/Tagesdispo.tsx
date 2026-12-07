@@ -31,7 +31,10 @@ import {
 import { TimeInput } from '@/components/ui/time-input'
 import { useT, useGebietsschema } from '@/lib/useT'
 import { dispoT, uiT, scenesT } from '@/lib/i18n'
-import { tagesdispoT as D, WETTERLAGE } from '@/lib/texte/Tagesdispo'
+import { tagesdispoT as D } from '@/lib/texte/Tagesdispo'
+import { dashboardT, fuellen, wetterLageT } from '@/lib/texte/Dashboard'
+import { grundText, standZeile, vorhersageZeile, type Vorhersage } from '@/lib/wetter'
+import { ToastAction } from '@/components/ui/toast'
 import { track } from '@/lib/analytics'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { SeitenBloecke } from '@/components/arbeitsplatz/SeitenBloecke'
@@ -1179,29 +1182,40 @@ export function Component() {
     }
   }
 
+  /**
+   * Wetter aus der Vorhersage (AP DA10). Vorher fragte der Browser Open-Meteo
+   * nach dem Namen des Motivs und trug den ersten Treffer ein, ohne ihn zu
+   * nennen ("Hafen" ergab den Kanton Aargau). Jetzt fragt der Server mit dem
+   * Punkt des Motivs (Koordinaten, sonst Postleitzahl) und nennt Ort, Stand
+   * und Quelle. Geschrieben wird nur auf diesen Klick: Die Dispo ist ein
+   * bestätigtes Dokument.
+   */
   const fetchWeather = async () => {
-    const city = locationName || (project as any)?.location || ''
-    if (!city || !currentDay?.date) {
-      toast({ title: tt(D.keinOrt), variant: 'destructive' }); return
-    }
+    if (!currentDay?.id) return
     setWeatherLoading(true)
     try {
-      const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=de&format=json`)
-      const geoData = await geoRes.json()
-      const loc = geoData.results?.[0]
-      if (!loc) { toast({ title: tt(D.ortNicht), variant: 'destructive' }); return }
-
-      const dateStr = currentDay.date.slice(0, 10)
-      const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&daily=weathercode,temperature_2m_max,temperature_2m_min&start_date=${dateStr}&end_date=${dateStr}&timezone=Europe%2FBerlin`)
-      const wData = await wRes.json()
-      const code = wData.daily?.weathercode?.[0]
-      const max = wData.daily?.temperature_2m_max?.[0]
-      const min = wData.daily?.temperature_2m_min?.[0]
-
-      const condition = WETTERLAGE[code] ? tt(WETTERLAGE[code]) : `Code ${code}`
-      const forecast = `${condition}, ${Math.round(min)}-${Math.round(max)}°C`
-      updateHeader('weather_forecast', forecast)
-      toast({ title: tt(D.wetter).replace('{f}', forecast) })
+      const v: Vorhersage = await api.wetter.tag(Number(currentDay.id))
+      if (!v.werte) {
+        toast({
+          title: grundText(v.grund ?? 'keine_werte', tt), variant: 'destructive',
+          ...(v.grund === 'kein_ort' ? {
+            action: <ToastAction altText={tt(dashboardT.motiveOeffnen)} onClick={() => navigate(`/projects/${pid}/motive`)}>{tt(dashboardT.motiveOeffnen)}</ToastAction>,
+          } : {}),
+        })
+        return
+      }
+      const w = v.werte
+      const lage = [w.lage ? tt(wetterLageT[w.lage]) : null, w.regen !== null ? fuellen(tt(dashboardT.wetterRegen), { regen: w.regen }) : null]
+        .filter(Boolean).join(', ')
+      aendereKopf({
+        ...(lage ? { weather_forecast: lage } : {}),
+        ...(w.max !== null ? { weather_high: `${w.max} °C` } : {}),
+        ...(w.min !== null ? { weather_low: `${w.min} °C` } : {}),
+      })
+      toast({
+        title: tt(D.wetter).replace('{f}', vorhersageZeile(w, tt)),
+        description: [standZeile(v, tt), v.grund === 'nicht_erreichbar' ? tt(dashboardT.wetterAusfall) : null].filter(Boolean).join(' · '),
+      })
     } catch {
       toast({ title: tt(D.wetterFehler), variant: 'destructive' })
     } finally {

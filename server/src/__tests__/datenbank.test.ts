@@ -179,7 +179,8 @@ beforeAll(async () => {
   app.use('/api', optionalAuth, stundenzettelRouter, lohnRouter, dispoRouter)
   const { default: konfliktRouter } = await import('../routes/conflicts')
   const { default: sonnenRouter } = await import('../routes/sun')
-  app.use('/api', optionalAuth, konfliktRouter, sonnenRouter)
+  const { default: wetterRouter } = await import('../routes/wetter')
+  app.use('/api', optionalAuth, konfliktRouter, sonnenRouter, wetterRouter)
   const { default: datenschutzRouter } = await import('../routes/datenschutz')
   app.use('/api', optionalAuth, datenschutzRouter)
   const { default: umweltRouter } = await import('../routes/umweltdaten')
@@ -1228,8 +1229,9 @@ describe('Tabellen ohne Spalte id', () => {
     `)
     const namen = ohneId.map((z: any) => z.table_name)
     // Wer hier etwas ergaenzt, muss im Code ein eigenes RETURNING setzen.
+    // wetter_vorhersagen (AP DA10): Schlüssel aus Punkt und Datum, RETURNING in services/wetter.ts
     expect(namen).toEqual(['creator_youtube_ignored', 'invoice_counters',
-      'notification_settings', 'quote_counters', 'user_totp'])
+      'notification_settings', 'quote_counters', 'user_totp', 'wetter_vorhersagen'])
   })
 })
 
@@ -7210,11 +7212,25 @@ describe('Offene Punkte aus einer Quelle (Dashboard-Plan, AP DA4)', () => {
     const a = await aufbau()
     const am = (heute: string, mehr: Record<string, unknown> = {}) =>
       offenePunkte(db, { projektIds: [a.p, a.p2], heute, ohneGagen: false, rolle: 'producer', ...mehr })
+    // Regen am nächsten Drehtag (AP DA10): Außenszene, Motiv mit Postleitzahl
+    // (25881), Vorhersage im Zwischenspeicher; die Punkte fragen nie nach außen
+    await db.run("UPDATE scenes SET int_ext = 'EXT' WHERE project_id = ? AND scene_number = '5'", [a.p])
+    await db.run("UPDATE locations SET zip = '25881' WHERE project_id = ? AND name = 'Hafen'", [a.p])
+    const regen = (prozent: number) => JSON.stringify([{ timestamp: '2027-05-12T12:00:00+02:00', temperature: 14, precipitation: 1,
+      precipitation_probability: prozent, wind_gust_speed: 30, condition: 'rain', icon: 'rain' }])
+    await db.all("INSERT INTO wetter_vorhersagen (lat_r, lng_r, datum, daten) VALUES (54.36, 8.70, '2027-05-12', ?::jsonb) RETURNING datum", [regen(80)])
     const punkte = await am(H)
     const von = (code: string) => punkte.filter((x) => x.code === code)
 
-    // Jeder Code kommt vor (das Wetter kommt erst mit DA10)
+    // Jeder Code kommt vor
     expect([...new Set(punkte.map((x) => x.code))].sort()).toEqual([...PUNKT_CODES].sort())
+
+    expect(von('wetter_aussen')).toMatchObject([{ stufe: 'sofort', datum: '2027-05-12', werte: { tag: { nr: 5, unit: null }, drehtag_id: a.naechster, regen: 80, n: 1, c: 0 }, pfad: `/projects/${a.p}/tagesdispo/${a.naechster}` }])
+    expect((await am('2027-05-09')).find((x) => x.code === 'wetter_aussen')?.stufe).toBe('sofort')
+    expect((await am('2027-05-08')).some((x) => x.code === 'wetter_aussen')).toBe(false)   // vier Tage vorher
+    await db.all("UPDATE wetter_vorhersagen SET daten = ?::jsonb WHERE datum = '2027-05-12' AND lat_r = 54.36 AND lng_r = 8.70", [regen(59)])
+    expect((await am(H)).some((x) => x.code === 'wetter_aussen')).toBe(false)
+    await db.all("DELETE FROM wetter_vorhersagen WHERE datum = '2027-05-12' AND lat_r = 54.36 AND lng_r = 8.70")
 
     expect(von('bericht_fehlt')).toMatchObject([{ stufe: 'bald', datum: '2027-05-07', werte: { tag: { nr: 1, unit: null }, drehtag_id: a.vorbei, tage: 3 }, pfad: `/projects/${a.p}/tagesbericht?tag=${a.vorbei}` }])
     expect((await am('2027-05-09')).find((x) => x.code === 'bericht_fehlt')?.stufe).toBe('sofort')
@@ -7537,5 +7553,86 @@ describe('Sprünge an die richtige Stelle (Dashboard-Plan, AP DA9)', () => {
 
     await db.run('UPDATE daily_reports SET dailies_url = ? WHERE shoot_day_id = ?', ['https://muster.example/2', t2])
     expect((await hole(`/api/projects/${p}/dashboard`, tokenInhaber)).daten.tag.muster.tag.id).toBe(t2)
+  })
+})
+
+describe('Wettervorhersage (AP DA10)', () => {
+  /** Ein Tag mit Motiv in einem eigenen Projekt der Inhaberin; Datum relativ zu heute */
+  async function tagMit(abstand: number, motiv: Record<string, unknown> | null) {
+    const { heuteISO } = await import('../lib/datum')
+    const { plusTage } = await import('../lib/board')
+    const ein = async (sql: string, werte: any[]) => Number((await db.run(sql, werte)).id)
+    const p = await ein('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['DA10 Wetter', nutzerId])
+    const datum = plusTage(heuteISO(), abstand)
+    const t = await ein("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 1, ?, 'Geplant')", [p, datum])
+    if (motiv) {
+      const m = await ein('INSERT INTO locations (project_id, name, city, zip, country, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [p, 'Leuchtturmwärterhaus', motiv.city ?? '', motiv.zip ?? '', motiv.country ?? 'Deutschland', motiv.lat ?? null, motiv.lng ?? null])
+      const s = await ein("INSERT INTO scenes (project_id, scene_number, title, int_ext, location_id) VALUES (?, '1', 'DEICH', 'EXT', ?)", [p, m])
+      await db.run('INSERT INTO shoot_day_scenes (shoot_day_id, scene_id) VALUES (?, ?)', [t, s])
+    }
+    return { p, t, datum, heute: heuteISO() }
+  }
+  /** 24 Stunden wie von Bright Sky; ohne Einstellungen dreht das Projekt von 08:00 bis 20:00 */
+  const stunden = (datum: string, regen: number) => Array.from({ length: 24 }, (_, i) => ({
+    timestamp: `${datum}T${String(i).padStart(2, '0')}:00:00+01:00`,
+    temperature: 4 + i / 4, precipitation: 0, precipitation_probability: regen, wind_gust_speed: 25, condition: 'dry', icon: 'cloudy',
+  }))
+
+  it('der Zwischenspeicher fragt erst nach drei Stunden wieder, ein Ausfall liefert den alten Stand mit seiner Zeit', async () => {
+    const { wetterDerTage } = await import('../services/wetter')
+    const { t, datum, heute } = await tagMit(2, { lat: 47.1111, lng: 8.1111 })
+    const adressen: string[] = []
+    let regen = 30
+    const abruf = (async (url: string) => {
+      adressen.push(String(url))
+      return new Response(JSON.stringify({ weather: stunden(datum, regen), sources: [] }), { status: 200 })
+    }) as unknown as typeof fetch
+    const ausfall = (async () => { throw new Error('abgeklemmt') }) as unknown as typeof fetch
+
+    const erst = (await wetterDerTage(db, [t], heute, { abruf })).get(t)!
+    expect(erst).toMatchObject({ grund: null, ort: 'Leuchtturmwärterhaus', punkt: { lat: 47.11, lng: 8.11, quelle: 'motiv' }, werte: { regen: 30, min: 6, max: 9 } })
+    // Nur zwei gerundete Zahlen und ein Datum, kein Name, kein Projekt
+    expect(adressen).toEqual([`https://api.brightsky.dev/weather?lat=47.11&lon=8.11&date=${datum}&tz=Europe%2FBerlin`])
+
+    regen = 90
+    expect((await wetterDerTage(db, [t], heute, { abruf })).get(t)!.werte!.regen).toBe(30)
+    expect(adressen).toHaveLength(1)
+
+    await db.all("UPDATE wetter_vorhersagen SET abgerufen = NOW() - INTERVAL '4 hours' WHERE lat_r = 47.11 AND lng_r = 8.11")
+    expect((await wetterDerTage(db, [t], heute, { abruf })).get(t)!.werte!.regen).toBe(90)
+    expect(adressen).toHaveLength(2)
+
+    const alt = (await db.all("UPDATE wetter_vorhersagen SET abgerufen = NOW() - INTERVAL '5 hours' WHERE lat_r = 47.11 AND lng_r = 8.11 RETURNING abgerufen"))[0].abgerufen
+    const weg = (await wetterDerTage(db, [t], heute, { abruf: ausfall })).get(t)!
+    expect(weg).toMatchObject({ grund: 'nicht_erreichbar', werte: { regen: 90 } })
+    expect(weg.stand).toBe(new Date(alt).toISOString())
+    // Nur aus dem Speicher: nie nach außen
+    expect((await wetterDerTage(db, [t], heute, { abruf: ausfall, nurSpeicher: true })).get(t)!.grund).toBeNull()
+    await db.all('DELETE FROM wetter_vorhersagen WHERE lat_r = 47.11 AND lng_r = 8.11')
+  })
+
+  it('ohne Ort, zu weit weg und vergangen fragen nicht nach außen und nennen den Grund', async () => {
+    const { wetterDerTage } = await import('../services/wetter')
+    const nie = (async () => { throw new Error('darf nicht gefragt werden') }) as unknown as typeof fetch
+    const ohne = await tagMit(1, { city: 'Nirgendwo' })
+    expect((await wetterDerTage(db, [ohne.t], ohne.heute, { abruf: nie })).get(ohne.t)!.grund).toBe('kein_ort')
+    const weit = await tagMit(10, { zip: '25881', city: 'Westerhever' })
+    expect((await wetterDerTage(db, [weit.t], weit.heute, { abruf: nie })).get(weit.t)).toMatchObject({ grund: 'zu_weit_weg', ort: 'Westerhever', punkt: { quelle: 'plz' } })
+    const vorbei = await tagMit(-1, { zip: '25881' })
+    expect((await wetterDerTage(db, [vorbei.t], vorbei.heute, { abruf: nie })).get(vorbei.t)!.grund).toBe('vergangen')
+  })
+
+  it('die Route: Mitglieder bekommen den Stand aus dem Speicher, Fremde 403', async () => {
+    const { t, datum } = await tagMit(1, { zip: '25881', city: 'Westerhever' })
+    // Frisch im Speicher: Die Route fragt nicht nach außen (kein Test geht ins Netz)
+    await db.all("INSERT INTO wetter_vorhersagen (lat_r, lng_r, datum, daten) VALUES (54.36, 8.70, ?, ?::jsonb) RETURNING datum",
+      [datum, JSON.stringify(stunden(datum, 70))])
+    const antwort = await hole(`/api/shoot-days/${t}/wetter`, tokenInhaber)
+    expect(antwort.status).toBe(200)
+    expect(antwort.daten).toMatchObject({ drehtag_id: t, datum, ort: 'Westerhever', punkt: { lat: 54.36, lng: 8.7, quelle: 'plz' }, grund: null, werte: { regen: 70 } })
+    expect(typeof antwort.daten.stand).toBe('string')
+    expect((await hole(`/api/shoot-days/${t}/wetter`, tokenFremd)).status).toBe(403)
+    await db.all('DELETE FROM wetter_vorhersagen WHERE lat_r = 54.36 AND lng_r = 8.70 AND datum = ?', [datum])
   })
 })

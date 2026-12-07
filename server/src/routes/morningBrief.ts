@@ -12,6 +12,8 @@ import { plusTage, TEIL_SPALTEN } from '../lib/board'
 import { effektiveUnit, drehtagName } from '../lib/units'
 import { drehstand, istAktiv, istHaupt, type Drehstand } from '../lib/drehstand'
 import { zeitText } from '../lib/vorstopp'
+import { wetterDerTage } from '../services/wetter'
+import { LAGE_DE, type Tageswetter } from '../lib/wetter'
 
 const router = Router()
 
@@ -209,6 +211,18 @@ export function standAbschnitt(s: Drehstand, e: { offeneSzenen: number; letzterT
   ]))
 }
 
+/** "Regen, 4 bis 9 °C, Regen 80 %" - deutsch wie alle Dokumente */
+export function vorhersageText(w: Tageswetter): string {
+  return [
+    w.lage ? LAGE_DE[w.lage] : null,
+    w.min !== null && w.max !== null ? `${w.min} bis ${w.max} °C` : null,
+    w.regen !== null ? `Regen ${w.regen} %` : null,
+  ].filter(Boolean).join(', ')
+}
+const standText = (iso: string | null) => iso
+  ? new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+  : '-'
+
 /** Ein folgender Drehtag im Abschnitt "Morgen" */
 export type MorgenTag = { name: string; datum: string; call: number | null; szenen: { nummer: string; achtel: number }[]; motive: string[] }
 
@@ -284,6 +298,15 @@ router.get('/shoot-days/:dayId/morning-brief/pdf', async (req: Request, res: Res
   const castZahl = entries.filter((e: any) => e.person_type === 'cast').length
   const komparsenZahl = entries.filter((e: any) => e.person_type === 'extra').length
 
+  // Wetter (AP DA10): Was in der Dispo steht, gewinnt; sonst die Vorhersage
+  // für die Drehzeit mit Ort, Stand und Quelle. In die Dispo schreibt das
+  // Blatt nichts - sie ist ein bestätigtes Dokument.
+  const dispoWetter = callSheet?.weather_forecast || callSheet?.weather_high || callSheet?.weather_low
+  const vorhersage = dispoWetter ? null : (await wetterDerTage(db, [Number(dayId)], heuteISO())).get(Number(dayId)) ?? null
+  const wetterZeile = dispoWetter
+    ? [callSheet.weather_forecast, [callSheet.weather_low, callSheet.weather_high].filter(Boolean).join(' bis ')].filter(Boolean).join(', ')
+    : vorhersage?.werte ? `${vorhersageText(vorhersage.werte)} (Vorhersage ${vorhersage.ort ?? ''}, Stand ${standText(vorhersage.stand)}, Quelle: Deutscher Wetterdienst)` : ''
+
   // Stand und Morgen (AP DA8): dieselbe Rechnung wie das Dashboard
   // (lib/drehstand.ts), je Quelle eine Abfrage
   const pid = shootDay.project_id
@@ -357,7 +380,7 @@ router.get('/shoot-days/:dayId/morning-brief/pdf', async (req: Request, res: Res
       (definitions([
         { label: 'Sonnenaufgang', value: callSheet?.sunrise },
         { label: 'Sonnenuntergang', value: callSheet?.sunset },
-        { label: 'Wetter', value: callSheet?.weather_forecast },
+        { label: 'Wetter', value: wetterZeile },
       ]) || '') +
       section('Szenenplan', table({
         columns: [

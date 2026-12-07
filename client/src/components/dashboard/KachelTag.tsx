@@ -15,6 +15,7 @@ import { useProjectStore } from '@/store/useProjectStore'
 import { tagName } from '@/lib/texte/Konflikte'
 import { dashboardT, fuellen } from '@/lib/texte/Dashboard'
 import type { Phase } from '@/lib/dashboardSicht'
+import { useVorhersage, vorhersageZeile, standZeile } from '@/lib/wetter'
 import { Kachel, gescheitert, kurzDatum, tageBis, uhrzeit, useTelefon } from './Kachel'
 
 type Unit = { id: number | null; kuerzel: string | null; name: string | null; farbe: string | null; haupt: boolean }
@@ -121,10 +122,13 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben, muster }: {
   const zeiten = (paare: [Record<'de' | 'en' | 'fr', string>, unknown][]) =>
     paare.map(([text, wert]) => (uhrzeit(wert) ? `${tt(text)} ${uhrzeit(wert)}` : null)).filter(Boolean).join(' · ')
   const ort = e.motiv ? [e.motiv.adresse, [e.motiv.plz, e.motiv.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : ''
+  // Was in der Dispo steht, gewinnt; sonst die Vorhersage mit Ort, Stand und
+  // Quelle (AP DA10). Ohne Ort und vor dem zehnten Tag: nichts
+  const vorhersage = useVorhersage(e.id, !d?.wetter).data
   const wetter = d?.wetter
     ? [d.wetter.lage, d.wetter.min && d.wetter.max ? fuellen(tt(dashboardT.temperatur), { min: d.wetter.min, max: d.wetter.max }) : d.wetter.max || d.wetter.min]
       .filter(Boolean).join(', ')
-    : ''
+    : vorhersage?.werte ? vorhersageZeile(vorhersage.werte, tt) : ''
   const sonne = e.sonne?.auf || e.sonne?.unter
     ? fuellen(tt(dashboardT.sonne), { auf: e.sonne?.auf ?? '-', unter: e.sonne?.unter ?? '-' }) : ''
   const szenen = alle ? e.szenen : e.szenen.slice(0, grenze)
@@ -187,6 +191,12 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben, muster }: {
 
       {(wetter || sonne) && (
         <p className="text-[14px] text-muted-foreground">{[wetter, sonne].filter(Boolean).join(' · ')}</p>
+      )}
+      {!d?.wetter && vorhersage && (vorhersage.werte || vorhersage.grund === 'nicht_erreichbar') && (
+        <p data-wetter-stand className="text-[12px] text-muted-foreground -mt-1.5">
+          {[vorhersage.werte ? standZeile(vorhersage, tt) : null, vorhersage.grund === 'nicht_erreichbar' ? tt(dashboardT.wetterAusfall) : null]
+            .filter(Boolean).join(' · ')}
+        </p>
       )}
 
       {e.szenen.length > 0 && (

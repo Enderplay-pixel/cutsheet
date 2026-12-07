@@ -653,6 +653,11 @@ export const api = {
     get: (locationId: number, date: string) => req<any>(`/locations/${locationId}/sun?date=${date}`),
   },
 
+  // ─── Wettervorhersage eines Drehtags (AP DA10, vom Server geholt) ─────────
+  wetter: {
+    tag: (dayId: number) => req<any>(`/shoot-days/${dayId}/wetter`),
+  },
+
   // ─── Location Release (B3) ─────────────────────────────────────────────────
   locationRelease: {
     get: (locationId: number) => req<any>(`/locations/${locationId}/release`),

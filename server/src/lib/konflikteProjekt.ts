@@ -27,7 +27,8 @@ import {
   VERTRAG_TAGE, type Gruppe, type DaemmerungsTag, type Meldung, type RuhezeitVerletzung,
 } from './konflikte'
 import { jugendschutzPersonen } from './jugendschutzProjekt'
-import { sonnenzeiten, hatKoordinaten } from './sonne'
+import { sonnenzeiten } from './sonne'
+import { punktDesMotivs } from './ortPunkt'
 import { auswertung } from './ffaSchema'
 
 /** Seiten in Achteln als "1 7/8". */
@@ -589,7 +590,8 @@ export async function ladeKonflikte(
       SELECT sd.id AS tag_id, sd.day_number, ${unitKuerzelSql('u')} AS unit, ${drehtagNameSql('sd', 'u')} AS tag, sd.date,
              s.scene_number, s.day_night, s.day_for_night,
              ${TEIL_SPALTEN},
-             l.name AS motiv, l.lat, l.lng, dl.name AS dispo_motiv, dl.lat AS dispo_lat, dl.lng AS dispo_lng
+             l.name AS motiv, l.lat, l.lng, l.zip, l.country,
+             dl.name AS dispo_motiv, dl.lat AS dispo_lat, dl.lng AS dispo_lng, dl.zip AS dispo_zip, dl.country AS dispo_country
         FROM shoot_days sd
         JOIN shoot_day_scenes sds ON sds.shoot_day_id = sd.id
         JOIN scenes s ON s.id = sds.scene_id AND NOT s.omitted
@@ -602,10 +604,13 @@ export async function ladeKonflikte(
     const tage = new Map<number, any[]>()
     for (const r of zeilen) tage.set(r.tag_id, [...(tage.get(r.tag_id) ?? []), r])
     const geprueft: DaemmerungsTag[] = [...tage.values()].map((eigene) => {
-      // Das Motiv des Tages: das der Dispo, sonst das erste seiner Szenen mit Koordinaten
-      const ort = [{ name: eigene[0].dispo_motiv, lat: eigene[0].dispo_lat, lng: eigene[0].dispo_lng }, ...eigene.map((r) => ({ name: r.motiv, lat: r.lat, lng: r.lng }))]
-        .find((o) => hatKoordinaten(o.lat, o.lng))
-      const { aufgang, untergang } = sonnenzeiten(String(eigene[0].date).slice(0, 10), ort?.lat, ort?.lng)
+      // Das Motiv des Tages: das der Dispo, sonst das erste seiner Szenen mit
+      // einem Punkt (Koordinaten oder Postleitzahl, lib/ortPunkt.ts, AP DA10)
+      const ort = [
+        { name: eigene[0].dispo_motiv, lat: eigene[0].dispo_lat, lng: eigene[0].dispo_lng, zip: eigene[0].dispo_zip, country: eigene[0].dispo_country },
+        ...eigene.map((r) => ({ name: r.motiv, lat: r.lat, lng: r.lng, zip: r.zip, country: r.country })),
+      ].find((o) => punktDesMotivs(o))
+      const { aufgang, untergang } = sonnenzeiten(String(eigene[0].date).slice(0, 10), ort)
       return {
         id: Number(eigene[0].tag_id), name: eigene[0].tag, tag: tagWert(eigene[0].day_number, eigene[0].unit),
         datum: String(eigene[0].date).slice(0, 10), sonne: { aufgang, untergang, ort: ort?.name ?? null },

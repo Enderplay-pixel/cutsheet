@@ -43,7 +43,7 @@ export const konfliktWorteT = {
   inTagen:      { de: ' in {n} Tagen', en: ' in {n} days', fr: ' dans {n} jours' },
   inEinemTag:   { de: ' in 1 Tag', en: ' in 1 day', fr: ' dans 1 jour' },
   heute:        { de: ', heute', en: ', today', fr: ", aujourd'hui" },
-  ohneKoordinaten: { de: '(für München, am Motiv fehlen Koordinaten)', en: '(for Munich, the location has no coordinates)', fr: '(pour Munich, le décor n’a pas de coordonnées)' },
+  ohneKoordinaten: { de: '(für München, am Motiv fehlen Koordinaten und Postleitzahl)', en: '(for Munich, the location has no coordinates or postcode)', fr: '(pour Munich, le décor n’a ni coordonnées ni code postal)' },
 } satisfies Record<string, Text>
 
 type Eintrag = {

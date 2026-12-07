@@ -49,6 +49,17 @@ export const dashboardT = {
   schluss:           { de: 'Drehschluss', en: 'Wrap', fr: 'Fin de journée' },
   sonne:             { de: 'Sonne {auf} bis {unter}', en: 'Sun {auf} to {unter}', fr: 'Soleil de {auf} à {unter}' },
   temperatur:        { de: '{min} bis {max}', en: '{min} to {max}', fr: '{min} à {max}' },
+  // Vorhersage (AP DA10). Die Zeile des Plans ("{lage}, {min} bis {max} °C, Regen {regen} %")
+  // in Teilen: Was der Dienst nicht nennt, fällt weg, statt leer im Satz zu stehen
+  wetterTemp:        { de: '{min} bis {max} °C', en: '{min} to {max} °C', fr: '{min} à {max} °C' },
+  wetterRegen:       { de: 'Regen {regen} %', en: 'rain {regen}%', fr: 'pluie {regen} %' },
+  wetterStand:       { de: '{ort}, Stand {zeit}, Quelle: Deutscher Wetterdienst', en: '{ort}, as of {zeit}, source: Deutscher Wetterdienst', fr: '{ort}, état à {zeit}, source : Deutscher Wetterdienst' },
+  wetterKeinOrt:     { de: 'Für das Wetter fehlt am Motiv die Postleitzahl oder die Koordinaten.', en: 'The location needs a postcode or coordinates for the weather.', fr: 'Il manque au décor un code postal ou des coordonnées pour la météo.' },
+  wetterAusfall:     { de: 'Der Wetterdienst antwortet gerade nicht.', en: 'The weather service is not responding right now.', fr: 'Le service météo ne répond pas pour le moment.' },
+  wetterZuWeit:      { de: 'Die Vorhersage reicht nur neun Tage weit.', en: 'The forecast only reaches nine days ahead.', fr: 'La prévision ne porte que sur neuf jours.' },
+  wetterVergangen:   { de: 'Der Tag ist vorbei, dafür gibt es keine Vorhersage.', en: 'This day is over, there is no forecast for it.', fr: 'Ce jour est passé, il n’y a pas de prévision.' },
+  wetterKeineWerte:  { de: 'Für diesen Tag liefert der Wetterdienst keine Werte.', en: 'The weather service has no values for this day.', fr: 'Le service météo ne fournit aucune valeur pour ce jour.' },
+  motiveOeffnen:     { de: 'Motive öffnen', en: 'Open locations', fr: 'Ouvrir les décors' },
   karte:             { de: 'Karte', en: 'Map', fr: 'Carte' },
   mehr:              { de: 'Krankenhaus und Parken', en: 'Hospital and parking', fr: 'Hôpital et stationnement' },
   krankenhaus:       { de: 'Krankenhaus', en: 'Hospital', fr: 'Hôpital' },
@@ -232,6 +243,20 @@ export const dashboardT = {
   alleBereiche:      { de: 'Alle Bereiche ({n})', en: 'All areas ({n})', fr: 'Tous les espaces ({n})' },
   einrichtenSatz:    { de: 'Ordne die Bereiche so, wie du arbeitest.', en: 'Arrange the areas the way you work.', fr: 'Organise les espaces selon ta façon de travailler.' },
   einrichten:        { de: 'Einrichten', en: 'Set up', fr: 'Configurer' },
+} satisfies Record<string, Text>
+
+/** Die Lage des Tages aus server/src/lib/wetter.ts (`Lage`) */
+export const wetterLageT = {
+  gewitter:    { de: 'Gewitter', en: 'Thunderstorm', fr: 'Orage' },
+  hagel:       { de: 'Hagel', en: 'Hail', fr: 'Grêle' },
+  schnee:      { de: 'Schnee', en: 'Snow', fr: 'Neige' },
+  schneeregen: { de: 'Schneeregen', en: 'Sleet', fr: 'Neige fondue' },
+  regen:       { de: 'Regen', en: 'Rain', fr: 'Pluie' },
+  nebel:       { de: 'Nebel', en: 'Fog', fr: 'Brouillard' },
+  wind:        { de: 'Windig', en: 'Windy', fr: 'Venteux' },
+  bedeckt:     { de: 'Bedeckt', en: 'Overcast', fr: 'Couvert' },
+  wolkig:      { de: 'Wolkig', en: 'Partly cloudy', fr: 'Nuageux' },
+  klar:        { de: 'Klar', en: 'Clear', fr: 'Dégagé' },
 } satisfies Record<string, Text>
 
 /** Platzhalter füllen: "{n} Szenen" mit { n: '160' } */

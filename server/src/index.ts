@@ -71,6 +71,7 @@ import cateringRouter from './routes/catering'
 import continuityRouter from './routes/continuity'
 import doodRouter from './routes/dood'
 import sunRouter from './routes/sun'
+import wetterRouter from './routes/wetter'
 import emailRoutesRouter from './routes/emailRoutes'
 import companiesRouter from './routes/companies'
 import invoicesRouter from './routes/invoices'
@@ -346,6 +347,7 @@ app.use('/api', cateringRouter)
 app.use('/api', continuityRouter)
 app.use('/api', doodRouter)
 app.use('/api', sunRouter)
+app.use('/api', wetterRouter)
 app.use('/api', emailRoutesRouter)
 app.use('/api', companiesRouter)
 app.use('/api', invoicesRouter)

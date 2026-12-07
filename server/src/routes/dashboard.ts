@@ -28,7 +28,8 @@ import { offenePunkte } from '../lib/offenePunkte'
 import { ladeKonflikte } from '../lib/konflikteProjekt'
 import { ladeDood } from '../lib/dood'
 import { coverSetsFuer, offeneCoverSets, istAussen } from '../lib/coverSets'
-import { hatKoordinaten, sonnenzeiten } from '../lib/sonne'
+import { sonnenzeiten } from '../lib/sonne'
+import { punktDesMotivs } from '../lib/ortPunkt'
 import { genehmigungsMeldungen } from '../lib/genehmigungen'
 import { abteilungszeilen, parseDeptNotes, zeilenDerAbteilung } from '../lib/callSheetLayout'
 import {
@@ -131,7 +132,7 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
     return new Map(zeilen.map((d) => [Number(d.shoot_day_id), d]))
   })
   const motive = einmal(async () => new Map(((await db.all(
-    'SELECT id, name, address, city, zip, lat, lng, permit_required FROM locations WHERE project_id = ? ORDER BY id', [pid])) as any[])
+    'SELECT id, name, address, city, zip, country, lat, lng, permit_required FROM locations WHERE project_id = ? ORDER BY id', [pid])) as any[])
     .map((m) => [Number(m.id), m])))
   const konflikte = einmal(() => ladeKonflikte(db, pid, { ohneGagen: ohne, heute }))
   const radarJeTag = async (tagId: number) => {
@@ -188,11 +189,13 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
         const dispo = d.get(id) ?? null
         const motiv = await motivDes(id, dispo)
         const liste = szenenDes(id)
+        // Ohne Punkt des Motivs (Koordinaten, sonst Postleitzahl, AP DA10)
+        // keine Sonne: sonst rechnete lib/sonne.ts München
+        const punkt = punktDesMotivs(motiv)
         const sonne = dispo?.sunrise || dispo?.sunset
           ? { auf: dispo.sunrise || null, unter: dispo.sunset || null, quelle: 'dispo' }
-          // Ohne Punkt des Motivs keine Sonne: sonst rechnete lib/sonne.ts München
-          : motiv && hatKoordinaten(motiv.lat, motiv.lng)
-            ? (({ aufgang, untergang }) => ({ auf: aufgang, unter: untergang, quelle: 'motiv' }))(sonnenzeiten(tagDatum!, motiv.lat, motiv.lng))
+          : punkt
+            ? (({ aufgang, untergang }) => ({ auf: aufgang, unter: untergang, quelle: punkt.quelle }))(sonnenzeiten(tagDatum!, motiv))
             : null
         return {
           id, nr: t.day_number, datum: tagDatum, status: t.status, abgedreht: t.status === 'Abgedreht', unit: unitWerte(t),
@@ -238,7 +241,12 @@ router.get('/projects/:projectId/dashboard', async (req: Request, res: Response)
           innen: liste.filter(({ s }) => /INT/i.test(String(s.int_ext ?? ''))).length,
           aussen: liste.filter(({ s }) => istAussen(s.int_ext)).length,
           nacht: tagesart(tag(t.date), [], liste.map(({ z, s }) => ({ day_night: s.day_night, day_for_night: s.day_for_night, estimated_minutes: z.estimated_minutes }))).nacht,
-          dispo: dispo ? { id: dispo.id, personen: dispo.personen, bestaetigt: dispo.bestaetigt } : null,
+          // Das Wetter der Dispo gewinnt; ohne es holt der Client die Vorhersage (AP DA10)
+          dispo: dispo ? {
+            id: dispo.id, personen: dispo.personen, bestaetigt: dispo.bestaetigt,
+            wetter: dispo.weather_forecast || dispo.weather_high || dispo.weather_low
+              ? { lage: dispo.weather_forecast || null, max: dispo.weather_high || null, min: dispo.weather_low || null } : null,
+          } : null,
           radar: await radarJeTag(id),
         }
       }))

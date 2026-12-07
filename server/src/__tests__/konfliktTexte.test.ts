@@ -78,7 +78,7 @@ describe('Sätze aus Code und Werten', () => {
     expect(en.map((t) => t.kategorie)).toEqual(['Child protection', 'Child protection', 'Schedule', 'Schedule', 'Contracts', 'Contracts', 'Budget', 'Rest period'])
     expect(en[0].detail).toBe('Drehtag 4 - Beginn um 07:15 liegt vor 8 Uhr. (§ 6 Abs. 1 Nr. 2 JArbSchG)')
     expect(en[1].detail).toBe('Die Bewilligung fehlt. (§ 6 Abs. 4 JArbSchG) Shoot days: 12/05/2027')
-    expect(en[2].detail).toBe('Sc. 3 - sunrise 05:34, sunset 21:07 (for Munich, the location has no coordinates), counting 60 minutes each. Split the scenes over two days or mark them as day for night.')
+    expect(en[2].detail).toBe('Sc. 3 - sunrise 05:34, sunset 21:07 (for Munich, the location has no coordinates or postcode), counting 60 minutes each. Split the scenes over two days or mark them as day for night.')
     expect(en[5].detail).toBe('A (01/05/2027), B (02/05/2027), C (03/05/2027), D (04/05/2027), E (05/05/2027) and 2 more')
     expect(en[7].detail).toBe('02/05/2027 → 03/05/2027: 9h; 03/05/2027 → 04/05/2027: 10h. Shortest rest 9h (minimum: 11h, § 5 ArbZG)')
   })

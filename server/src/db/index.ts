@@ -1843,6 +1843,20 @@ export async function initDatabase() {
       frozen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `)
+  // Zwischenspeicher der Wettervorhersage (Seitenaufbau Dashboard, AP DA10,
+  // services/wetter.ts): je auf zwei Stellen gerundetem Punkt und Datum die
+  // Stunden von Bright Sky. Ohne project_id und ohne id: nicht in der
+  // Sicherung, kein Papierkorb; das INSERT setzt sein eigenes RETURNING.
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS wetter_vorhersagen (
+      lat_r NUMERIC(5,2) NOT NULL,
+      lng_r NUMERIC(6,2) NOT NULL,
+      datum TEXT NOT NULL,
+      daten JSONB NOT NULL,
+      abgerufen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (lat_r, lng_r, datum)
+    )
+  `)
   // Wiederholbar beim Start: Jedes Projekt ohne Unit bekommt seine
   // Haupteinheit - benannt wie seine Tage, falls die nicht "Haupteinheit"
   // heißen (das Testprojekt "Nordlicht" führt "Hauptteam"); maßgeblich ist der

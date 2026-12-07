@@ -90,16 +90,28 @@ describe('Dämmerung', () => {
 
   it('ohne Koordinaten sagt sie, wofür gerechnet ist', () => {
     const m = daemmerungsMeldungen([tag([szene('3', 'DÄMMERUNG', 150)], { sonne: { ...sonne, ort: null } })])
-    expect(m[0].detail).toContain('(für München, am Motiv fehlen Koordinaten)')
+    expect(m[0].detail).toContain('(für München, am Motiv fehlen Koordinaten und Postleitzahl)')
     expect(m[0].message).toContain('2 Std. 30 Min.')
   })
 
-  it('die Sonnenzeiten stehen in deutscher Zeit, ohne Koordinaten für München', () => {
-    const hafen = sonnenzeiten('2027-05-12', 53.54, 9.98)
+  it('die Sonnenzeiten stehen in deutscher Zeit, ohne Koordinaten und Postleitzahl für München', () => {
+    const hafen = sonnenzeiten('2027-05-12', { lat: 53.54, lng: 9.98 })
     expect(hafen.koordinaten).toBe('motiv')
     expect(hafen.aufgang).toMatch(/^05:[23]\d$/)
     expect(hafen.untergang).toMatch(/^21:[01]\d$/)
-    expect(sonnenzeiten('2027-05-12', null, 0).koordinaten).toBe('standard')
+    expect(sonnenzeiten('2027-05-12', { lat: null, lng: 0 }).koordinaten).toBe('standard')
+  })
+
+  it('ohne Koordinaten rechnet die Sonne mit der Postleitzahl, nicht mit München (AP DA10)', () => {
+    // 25881 Westerhever an der Nordsee: die Sonne geht rund eine halbe Stunde
+    // später unter als in München
+    const nordsee = sonnenzeiten('2027-05-12', { zip: '25881', country: 'Deutschland' })
+    const muenchen = sonnenzeiten('2027-05-12', {})
+    expect(nordsee.koordinaten).toBe('plz')
+    expect(muenchen.koordinaten).toBe('standard')
+    expect(nordsee.untergang).not.toBe(muenchen.untergang)
+    // Koordinaten gewinnen vor der Postleitzahl
+    expect(sonnenzeiten('2027-05-12', { lat: 53.54, lng: 9.98, zip: '25881', country: 'Deutschland' }).koordinaten).toBe('motiv')
   })
 })
 

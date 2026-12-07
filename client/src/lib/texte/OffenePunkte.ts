@@ -87,6 +87,11 @@ export const offenePunkteT = {
   postphase: {
     text: { de: '{phase}: Ende am {datum} überschritten', en: '{phase}: end date {datum} passed', fr: '{phase} : date de fin du {datum} dépassée' },
   },
+  wetter_aussen: {
+    // Die Zahl der Cover-Sets hinter dem Doppelpunkt: so stimmt der Satz auch bei einem
+    text: { de: '{tag}: Regen {regen} %, {n} Außenszenen, Cover-Sets: {c}', en: '{tag}: rain {regen}%, {n} exterior scenes, cover sets: {c}', fr: '{tag} : pluie {regen} %, {n} scènes en extérieur, cover sets : {c}' },
+    eins: { de: '{tag}: Regen {regen} %, 1 Außenszene, Cover-Sets: {c}', en: '{tag}: rain {regen}%, 1 exterior scene, cover sets: {c}', fr: '{tag} : pluie {regen} %, 1 scène en extérieur, cover sets : {c}' },
+  },
 } satisfies Record<string, Eintrag>
 
 type PunktEingabe = { code: string; werte?: Record<string, any>; datum: string | null }
