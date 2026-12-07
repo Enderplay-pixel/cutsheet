@@ -15,7 +15,7 @@ import { useProjectStore } from '@/store/useProjectStore'
 import { tagName } from '@/lib/texte/Konflikte'
 import { dashboardT, fuellen } from '@/lib/texte/Dashboard'
 import type { Phase } from '@/lib/dashboardSicht'
-import { Kachel, gescheitert, kurzDatum, tageBis, uhrzeit } from './Kachel'
+import { Kachel, gescheitert, kurzDatum, tageBis, uhrzeit, useTelefon } from './Kachel'
 
 type Unit = { id: number | null; kuerzel: string | null; name: string | null; farbe: string | null; haupt: boolean }
 type Eigene = { art: string; call: unknown; abholung: unknown; maske: unknown; kostuem: unknown; am_set: unknown; schluss: unknown; bestaetigt: boolean }
@@ -40,6 +40,8 @@ export type TagDaten = { datum: string | null; tage: Einheit[]; neu: { name: str
 type Drehtage = { haupt: number; weitere: { unit_id: number | null; anzahl: number }[] }
 
 const SZENEN_SICHTBAR = 7
+/** Am Telefon drei Szenen, dann "+n" (Plan, Kachel 1 "Mobil") */
+const SZENEN_TELEFON = 3
 
 export function KachelTag({ tag, heute, phase, drehtage, pid, darfSchreiben, fehler, onNochmal }: {
   tag: TagDaten
@@ -107,6 +109,8 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
 }) {
   const tt = useT()
   const [alle, setAlle] = useState(false)
+  const klein = useTelefon()
+  const grenze = klein ? SZENEN_TELEFON : SZENEN_SICHTBAR
   const zu = (pfad: string) => `/projects/${pid}/${pfad}`
   const d = e.dispo
   const istHeute = e.datum === heute
@@ -119,7 +123,7 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
     : ''
   const sonne = e.sonne?.auf || e.sonne?.unter
     ? fuellen(tt(dashboardT.sonne), { auf: e.sonne?.auf ?? '-', unter: e.sonne?.unter ?? '-' }) : ''
-  const szenen = alle ? e.szenen : e.szenen.slice(0, SZENEN_SICHTBAR)
+  const szenen = alle ? e.szenen : e.szenen.slice(0, grenze)
   const anzahl = (zahl: number, mehr: Record<'de' | 'en' | 'fr', string>, eins: Record<'de' | 'en' | 'fr', string>) =>
     zahl === 1 ? tt(eins) : fuellen(tt(mehr), { n: zahl })
 
@@ -163,13 +167,13 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
 
       {e.motiv && (
         <p className="text-[14px] flex flex-wrap items-baseline gap-x-2">
-          <Link to={zu('motive')} className="font-medium hover:underline underline-offset-2">{e.motiv.name}</Link>
+          <Link to={zu('motive')} className="max-sm:min-h-11 max-sm:inline-flex max-sm:items-center font-medium hover:underline underline-offset-2">{e.motiv.name}</Link>
           {ort && <span className="text-muted-foreground">{ort}</span>}
           {ort && (
             <a
               href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(ort)}`}
               target="_blank" rel="noreferrer"
-              className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground"
+              className="inline-flex items-center gap-1 max-sm:min-h-11 underline underline-offset-2 hover:text-foreground"
             >
               <MapPin className="w-3.5 h-3.5" aria-hidden />{tt(dashboardT.karte)}
             </a>
@@ -185,7 +189,7 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
         <ul className="divide-y divide-border/60 border-y border-border/60">
           {szenen.map(s => (
             <li key={s.id}>
-              <Link to={zu('drehbuch')} className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5 text-[14px] hover:bg-foreground/[0.025]">
+              <Link to={zu('drehbuch')} className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-baseline max-sm:items-center max-sm:min-h-11 gap-x-3 py-1.5 text-[14px] hover:bg-foreground/[0.025]">
                 <span className="font-semibold tabular-nums">{s.nummer}</span>
                 <span className="min-w-0 truncate">
                   <span className="text-muted-foreground">{[s.int_ext, s.tageszeit].filter(Boolean).join(' ')}</span>
@@ -199,9 +203,14 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
           ))}
         </ul>
       )}
-      {!alle && e.szenen.length > SZENEN_SICHTBAR && (
-        <button type="button" className="text-[13px] underline underline-offset-2 hover:text-foreground text-muted-foreground min-h-11 sm:min-h-0" onClick={() => setAlle(true)}>
-          {fuellen(tt(dashboardT.alleAnzeigen), { n: e.szenen.length })}
+      {!alle && e.szenen.length > grenze && (
+        <button
+          type="button"
+          aria-label={fuellen(tt(dashboardT.alleAnzeigen), { n: e.szenen.length })}
+          className="text-[13px] underline underline-offset-2 hover:text-foreground text-muted-foreground min-h-11 sm:min-h-0"
+          onClick={() => setAlle(true)}
+        >
+          {klein ? `+${e.szenen.length - grenze}` : fuellen(tt(dashboardT.alleAnzeigen), { n: e.szenen.length })}
         </button>
       )}
 
@@ -218,17 +227,17 @@ function Abschnitt({ e, titel, heute, pid, darfSchreiben }: {
       {(e.cover_sets.length > 0 || e.radar.error > 0 || e.radar.warning > 0) && (
         <p className="text-[13px] flex flex-wrap gap-x-3">
           {e.cover_sets.length > 0 && (
-            <Link to={zu('drehplan')} className="hover:underline underline-offset-2">
+            <Link to={zu('drehplan')} className="max-sm:min-h-11 max-sm:inline-flex max-sm:items-center hover:underline underline-offset-2">
               {anzahl(e.cover_sets.length, dashboardT.coverSet, dashboardT.coverSetEins)}
             </Link>
           )}
           {e.radar.error > 0 && (
-            <Link to={zu('konfliktradar')} className="text-danger hover:underline underline-offset-2">
+            <Link to={zu('konfliktradar')} className="max-sm:min-h-11 max-sm:inline-flex max-sm:items-center text-danger hover:underline underline-offset-2">
               {anzahl(e.radar.error, dashboardT.fehlerN, dashboardT.fehlerEins)}
             </Link>
           )}
           {e.radar.warning > 0 && (
-            <Link to={zu('konfliktradar')} className="text-warning hover:underline underline-offset-2">
+            <Link to={zu('konfliktradar')} className="max-sm:min-h-11 max-sm:inline-flex max-sm:items-center text-warning hover:underline underline-offset-2">
               {anzahl(e.radar.warning, dashboardT.warnungenN, dashboardT.warnungenEins)}
             </Link>
           )}

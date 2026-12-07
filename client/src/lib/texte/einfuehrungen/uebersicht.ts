@@ -2,86 +2,145 @@ import type { Schritt } from '@/lib/einfuehrung'
 
 /** Einführungen: Hauptseite, Stammdaten, Aufgaben. */
 export const uebersicht: Record<string, Schritt[]> = {
+  // Dashboard der Filmprojekte (Plan "CutSheet Seitenaufbau - Dashboard",
+  // Abschnitt Einführung): Ziele sind die Anker der Kacheln; fehlt eine, fällt
+  // der Schritt weg. einfuehrungDashboard.test.ts hält die Ziele gegen die Anker.
+  // Der Satz zur Vorhersage beim Tag ("Steht dort kein Wetter, kommt die
+  // Vorhersage für das Motiv.") kommt erst mit DA10: Die Seite holt noch keine.
   '': [
     {
       ziel: 'titel',
-      titel: { de: 'Die Hauptseite deines Projekts', en: 'Your project’s main page', fr: 'La page principale de ton projet' },
+      nurMitZiel: true,
+      titel: { de: 'Die Hauptseite deines Projekts', en: "Your project's main page", fr: 'La page principale de ton projet' },
       text: {
-        de: 'Hier landest du, wenn du ein Projekt öffnest. Titel, Format, Genre, Laufzeit, Status und Kurzinhalt kommen aus den Stammdaten - ändern sie sich dort, stehen sie sofort auch hier.',
-        en: 'This is where you land when you open a project. Title, format, genre, runtime, status and synopsis come from the project details - change them there and they show here at once.',
-        fr: "C'est ici que tu arrives en ouvrant un projet. Titre, format, genre, durée, statut et synopsis viennent des données du projet - modifiés là-bas, ils apparaissent aussitôt ici.",
+        de: 'Sie zeigt, was jetzt zählt: in der Vorbereitung, was noch fehlt, im Dreh den Tag, danach die Fertigstellung. Die Phase ergibt sich aus den Drehtagen.',
+        en: 'It shows what matters now: what is missing in prep, the day while shooting, delivery after that. The phase follows from the shoot days.',
+        fr: 'Elle montre ce qui compte : ce qui manque en préparation, la journée pendant le tournage, la finition ensuite. La phase découle des jours de tournage.',
       },
-      wirktAuf: ['stammdaten'],
     },
     {
-      ziel: 'naechstes',
-      titel: { de: 'Was als Nächstes ansteht', en: 'What comes next', fr: 'Ce qui vient ensuite' },
+      ziel: 'tag',
+      nurMitZiel: true,
+      titel: { de: 'Der Tag', en: 'The day', fr: 'La journée' },
       text: {
-        de: 'Der nächste Drehtag aus dem Drehplan, mit Datum und den Tagen bis dahin. "Tagesdispo öffnen" springt direkt in die Dispo genau dieses Tages. Dieselbe Angabe steht oben in der Kopfleiste und führt von jeder Seite aus dorthin.',
-        en: 'The next shoot day from the schedule, with its date and the days left. "Open call sheet" jumps straight to that day’s call sheet. The same information sits in the header and leads there from every page.',
-        fr: "Le prochain jour de tournage du plan, avec sa date et les jours restants. « Ouvrir la feuille de service » mène directement à celle de ce jour. La même info figure dans l'en-tête et y mène depuis chaque page.",
+        de: 'Zeiten, Ort, Wetter und Szenen aus der Dispo. Stehst du selbst darauf, stehen deine Zeiten zuerst.',
+        en: 'Times, place, weather and scenes from the call sheet. If you are on it, your times come first.',
+        fr: 'Horaires, lieu, météo et scènes de la feuille de service. Si tu y figures, tes horaires viennent en premier.',
       },
-      wirktAuf: ['drehplan', 'tagesdispo'],
     },
     {
-      ziel: 'kennzahlen',
-      titel: { de: 'Die Zahlen des Projekts', en: 'The project’s figures', fr: 'Les chiffres du projet' },
+      ziel: 'zutun',
+      nurMitZiel: true,
+      titel: { de: 'Zu tun', en: 'To do', fr: 'À faire' },
       text: {
-        de: 'Szenen mit der Zahl der eingeplanten, Drehtage mit der Zahl der abgedrehten, Darsteller und Stab. Jede Kachel ist ein Sprung auf die Seite, aus der ihre Zahl kommt.',
-        en: 'Scenes with how many are scheduled, shoot days with how many are shot, cast and crew. Each tile jumps to the page its number comes from.',
-        fr: "Les scènes avec le nombre de planifiées, les jours avec le nombre de tournés, les acteurs et l'équipe. Chaque tuile mène à la page d'où vient son chiffre.",
+        de: 'Was überfällig ist, heute oder in den nächsten 14 Tagen dran ist. Jede Zeile führt an die Stelle, an der man es erledigt. Vergangenes zählt nicht mit.',
+        en: 'What is overdue, due today or within 14 days. Each line leads to where you fix it. Past items are not counted.',
+        fr: "Ce qui est en retard, dû aujourd'hui ou sous 14 jours. Chaque ligne mène là où on le règle. Le passé ne compte pas.",
       },
-      wirktAuf: ['drehbuch', 'drehplan', 'besetzung', 'stabliste'],
     },
     {
-      ziel: 'fortschritt',
-      titel: { de: 'Wie weit ihr seid', en: 'How far along you are', fr: 'Où vous en êtes' },
+      ziel: 'drehstand',
+      nurMitZiel: true,
+      titel: { de: 'Stand des Drehs', en: 'Shoot progress', fr: 'Avancement' },
       text: {
-        de: 'Drei Balken: wie viele Szenen schon einen Drehtag haben, wie viele Drehtage als abgedreht markiert sind und wie viele Szenen abgedreht sind - im Tagesbericht oder an der Szene abgehakt. Darunter Budget gegen Finanzierung, mit der Lücke, falls Geld fehlt.',
-        en: 'Three bars: how many scenes already have a shoot day, how many shoot days are marked as shot and how many scenes are shot - ticked in the daily report or on the scene. Below, budget against financing, with the gap if money is missing.',
-        fr: "Trois barres : combien de scènes ont déjà un jour de tournage, combien de jours sont marqués tournés et combien de scènes sont tournées - cochées dans le rapport journalier ou sur la scène. En dessous, le budget face au financement, avec l'écart s'il manque de l'argent.",
+        de: 'Seiten, Tempo und ob die Tage reichen. Gestern gegen den Plan, wie er morgens stand.',
+        en: 'Pages, pace and whether the days suffice. Yesterday against the plan as it stood that morning.',
+        fr: "Pages, rythme et si les jours suffisent. Hier face au plan tel qu'il était le matin.",
       },
-      wirktAuf: ['tagesbericht', 'budget'],
     },
     {
-      ziel: 'konflikte',
-      titel: { de: 'Der Konfliktradar', en: 'The conflict radar', fr: 'Le radar des conflits' },
+      ziel: 'vorbereitung',
+      nurMitZiel: true,
+      titel: { de: 'Vorbereitung', en: 'Preparation', fr: 'Préparation' },
       text: {
-        de: 'Er prüft laufend das ganze Projekt: Szenen nicht eingeplant, leere Drehtage, zu kurze Ruhezeiten, Jugendschutz, Besetzung an ihren Sperrtagen, fehlende Genehmigungen und mehr. Fehler sind rot, Warnungen gelb; beide zählt auch die Seitenleiste. "Details anzeigen" öffnet die ganze Liste.',
-        en: 'It keeps checking the whole project: unscheduled scenes, empty shoot days, rest periods too short, child protection, cast on blocked days, missing permits and more. Errors are red, warnings yellow; the sidebar counts both. "Show details" opens the full list.',
-        fr: "Il vérifie en continu tout le projet : scènes non planifiées, jours vides, repos trop courts, protection des mineurs, acteurs pendant leurs jours bloqués, autorisations manquantes, etc. Les erreurs sont rouges, les avertissements jaunes ; la barre latérale compte les deux. « Afficher les détails » ouvre la liste complète.",
+        de: 'Was bis zum ersten Drehtag fehlt, aus den Seiten gezählt, nicht von Hand abgehakt.',
+        en: 'What is missing before day one, counted from the pages, not ticked by hand.',
+        fr: 'Ce qui manque avant le premier jour, compté depuis les pages, pas coché à la main.',
       },
-      wirktAuf: ['konfliktradar'],
     },
     {
-      ziel: 'schnellzugriff',
-      titel: { de: 'Schnell dorthin, wo die Arbeit ist', en: 'Quickly to where the work is', fr: 'Vite là où est le travail' },
+      ziel: 'vorschau',
+      nurMitZiel: true,
+      titel: { de: 'Die nächsten Tage', en: 'The next days', fr: 'Les prochains jours' },
       text: {
-        de: 'Die Seiten, die man am häufigsten braucht. Mit der Tastatur geht es von überall noch schneller: D Drehplan, T Tagesdispo, S Szenen, B Besetzung, M Motive, G Budget. Strg+K öffnet die Suche, das Fragezeichen alle Tastenkürzel.',
-        en: 'The pages you need most often. With the keyboard it is even faster from anywhere: D schedule, T call sheet, S scenes, B cast, M locations, G budget. Ctrl+K opens search, the question mark all shortcuts.',
-        fr: "Les pages dont on a le plus souvent besoin. Au clavier, c'est encore plus rapide depuis partout : D plan, T feuille de service, S scènes, B distribution, M décors, G budget. Ctrl+K ouvre la recherche, le point d'interrogation tous les raccourcis.",
+        de: 'Szenen, Motive und ob die Dispo bestätigt ist.',
+        en: 'Scenes, locations and whether the call sheet is confirmed.',
+        fr: 'Scènes, décors et si la feuille est confirmée.',
+      },
+    },
+    {
+      ziel: 'post',
+      nurMitZiel: true,
+      titel: { de: 'Postproduktion', en: 'Post-production', fr: 'Postproduction' },
+      text: {
+        de: 'Die laufende Phase, die letzte Fassung und offene Abnahmen.',
+        en: 'The current phase, the latest cut and open approvals.',
+        fr: 'La phase en cours, la dernière version et les validations en attente.',
+      },
+    },
+    {
+      ziel: 'abteilung',
+      nurMitZiel: true,
+      titel: { de: 'Deine Abteilung', en: 'Your department', fr: 'Ton département' },
+      text: {
+        de: 'Was die Szenen des Tages laut Breakdown von dir brauchen. Deine Abteilung kommt aus dem Stab.',
+        en: "What the day's scenes need from you according to the breakdown. Your department comes from the crew list.",
+        fr: "Ce que les scènes du jour demandent d'après le dépouillement. Ton département vient de la liste équipe.",
+      },
+    },
+    {
+      ziel: 'geld',
+      nurMitZiel: true,
+      titel: { de: 'Geld', en: 'Money', fr: 'Budget' },
+      text: {
+        de: 'Endstand, Abweichung und die Zuschläge von gestern. Nur für die Produktion.',
+        en: "Estimated final cost, variance and yesterday's premiums. Production only.",
+        fr: "Coût final, écart et majorations d'hier. Réservé à la production.",
+      },
+    },
+    {
+      ziel: 'termine',
+      nurMitZiel: true,
+      titel: { de: 'Termine', en: 'Events', fr: 'Rendez-vous' },
+      text: {
+        de: 'Die nächsten 14 Tage aus dem Kalender, ohne Drehtage.',
+        en: 'The next 14 days from the calendar, without shoot days.',
+        fr: 'Les 14 prochains jours du calendrier, sans les jours de tournage.',
+      },
+    },
+    {
+      ziel: 'neues',
+      nurMitZiel: true,
+      titel: { de: 'Neues', en: "What's new", fr: 'Nouveautés' },
+      text: {
+        de: 'Was in den letzten sieben Tagen Wichtiges dazugekommen ist.',
+        en: 'Important additions in the last seven days.',
+        fr: 'Les ajouts importants des sept derniers jours.',
       },
     },
     {
       ziel: 'arbeitsplatz',
-      titel: { de: 'Dein Arbeitsplatz', en: 'Your workspace', fr: 'Ton espace de travail' },
+      nurMitZiel: true,
+      titel: { de: 'Alle Bereiche', en: 'All areas', fr: 'Tous les espaces' },
       text: {
-        de: 'Alle Bereiche des Projekts, in Kategorien und in deiner Reihenfolge. Mit "Anordnen" ziehst du Bereiche dorthin, wo sie für deine Arbeit hingehören - auch in eine andere Kategorie - und ganze Kategorien an ihrem Griff. Die Seitenleiste übernimmt das sofort, in allen deinen Projekten. Zurück zum Standard geht es jederzeit, auch in den Einstellungen.',
-        en: 'Every area of the project, in categories and in your order. With "Arrange" you drag areas to where they belong in your work - even into another category - and whole categories by their handle. The sidebar follows at once, in all your projects. You can return to the default at any time, also in the settings.',
-        fr: "Tous les espaces du projet, en catégories et dans ton ordre. Avec « Organiser », tu fais glisser les espaces là où ils ont leur place - même dans une autre catégorie - et des catégories entières par leur poignée. La barre latérale suit aussitôt, dans tous tes projets. Le retour à l'ordre par défaut est possible à tout moment, aussi dans les paramètres.",
+        de: 'Aufklappen und anordnen; die Seitenleiste folgt.',
+        en: 'Open and arrange; the sidebar follows.',
+        fr: 'Ouvre et organise ; la barre latérale suit.',
       },
     },
     {
       ziel: 'anordnen',
-      titel: { de: 'Abschnitte einer Seite umstellen', en: 'Rearrange the sections of a page', fr: "Réorganiser les sections d'une page" },
+      nurMitZiel: true,
+      titel: { de: 'Ordnen und auswählen', en: 'Arrange and choose', fr: 'Organiser et choisir' },
       text: {
-        de: 'Wo dieser Knopf erscheint, lassen sich die Abschnitte der Seite in eine eigene Reihenfolge bringen - hier Kennzahlen, Fortschritt und Arbeitsplatz, in der Tagesdispo Szenen, Besetzung und Hinweise. Am Telefon: gedrückt halten, dann ziehen.',
-        en: 'Wherever this button appears, the sections of the page can be put in your own order - here key figures, progress and workspace, on the call sheet scenes, cast and notes. On a phone: press and hold, then drag.',
-        fr: "Là où ce bouton apparaît, tu peux remettre les sections de la page dans ton propre ordre - ici chiffres clés, avancement et espace de travail, sur la feuille de service scènes, acteurs et consignes. Sur téléphone : maintiens appuyé, puis fais glisser.",
+        de: 'Hier bringst du die Kacheln in deine Reihenfolge und blendest aus, was du nicht brauchst. Gilt für alle deine Projekte.',
+        en: 'Put the tiles in your order here and hide what you do not need. Applies to all your projects.',
+        fr: "Mets les tuiles dans ton ordre et masque ce dont tu n'as pas besoin. Vaut pour tous tes projets.",
       },
     },
     {
       ziel: 'hilfe',
+      nurMitZiel: true,
       titel: { de: 'Jede Seite erklärt sich', en: 'Every page explains itself', fr: "Chaque page s'explique" },
       text: {
         de: 'Beim ersten Öffnen zeigt dir jede Seite so wie diese, wofür sie da ist, was ihre Teile tun und wohin deine Eingaben weiterwirken. Über das Fragezeichen holst du die Einführung jederzeit zurück; mit den Pfeiltasten blätterst du, Escape beendet sie.',
@@ -90,7 +149,6 @@ export const uebersicht: Record<string, Schritt[]> = {
       },
     },
   ],
-
   'creator:': [
     {
       ziel: 'titel',

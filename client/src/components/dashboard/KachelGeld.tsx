@@ -135,7 +135,8 @@ export function KachelGeld({ pid, phase }: { pid: number; phase: Phase }) {
 
   return (
     <Kachel id="geld" titel={tt(dashboardT.geld)}>
-      <Zeilen zeilen={zeilen} pid={pid} />
+      {/* Am Telefon Endstand, Abweichung, Lücke und gestern (Plan, Kachel 8 "Mobil") */}
+      <Zeilen zeilen={zeilen} pid={pid} telefon={['endstand', 'abweichung', ...(f.luecke_cents > 0 ? ['finanzierung'] : []), 'gestern']} />
     </Kachel>
   )
 }

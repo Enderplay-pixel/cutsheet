@@ -26,10 +26,17 @@ export type Schritt = {
    * Worauf der Pfeil zeigt: die Kennung eines Elements mit
    * `data-einfuehrung="…"`, oder "titel" für die Überschrift der Seite;
    * "a|b" heißt a, sonst b.
-   * Fehlt das Element gerade (leere Liste, schmaler Bildschirm), fällt der
-   * Schritt weg. Ohne Ziel steht der Schritt mittig.
+   * Fehlt das Element gerade (leere Liste, schmaler Bildschirm), steht die
+   * Karte mittig - außer mit `nurMitZiel`.
    */
   ziel?: string
+  /**
+   * Fehlt das Ziel beim Öffnen, fällt der Schritt weg, statt mittig zu stehen.
+   * Für das Dashboard: Eine ausgeblendete Kachel oder eine, die es in dieser
+   * Phase nicht gibt, hat keinen Anker (Plan "CutSheet Seitenaufbau -
+   * Dashboard", Einführung; entschieden am 07.12.2026).
+   */
+  nurMitZiel?: boolean
   titel: Text
   text: Text
   /** Bereiche, in die eine Eingabe hier weiterwirkt - als Pfade wie in lib/bereiche.ts. */

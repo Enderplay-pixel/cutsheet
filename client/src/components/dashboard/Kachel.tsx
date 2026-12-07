@@ -7,7 +7,7 @@
  * Kein `lift` und kein Drückeffekt auf der Fläche: Sie trägt eigene Knöpfe
  * (Falle 2 im Kino-Ausbau).
  */
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -68,11 +68,32 @@ export type Zeile = {
 
 const SICHTBAR = 7
 
-/** Höchstens sieben Zeilen, dann "Alle n anzeigen" an Ort und Stelle (Plan, "Die Kacheln") */
-export function Zeilen({ zeilen, pid }: { zeilen: Zeile[]; pid: number }) {
+/** Schmaler als die Stufe `sm` (640 Pixel): Telefon, die Kacheln kürzen ("Mobil" im Plan) */
+const TELEFON = '(max-width: 639px)'
+
+export function useTelefon(): boolean {
+  const [telefon, setTelefon] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(TELEFON).matches)
+  useEffect(() => {
+    const m = window.matchMedia?.(TELEFON)
+    if (!m) return
+    const neu = () => setTelefon(m.matches)
+    neu()
+    m.addEventListener('change', neu)
+    return () => m.removeEventListener('change', neu)
+  }, [])
+  return telefon
+}
+
+/**
+ * Höchstens sieben Zeilen, dann "Alle n anzeigen" an Ort und Stelle (Plan, "Die
+ * Kacheln"). Mit `telefon` stehen am Telefon nur diese Zeilen da, der Rest
+ * hinter "Alle n anzeigen" (Abschnitt "Mobil" der Kacheln 3, 4, 6, 8, 10).
+ */
+export function Zeilen({ zeilen, pid, telefon }: { zeilen: Zeile[]; pid: number; telefon?: string[] }) {
   const tt = useT()
   const [alle, setAlle] = useState(false)
-  const gezeigt = alle ? zeilen : zeilen.slice(0, SICHTBAR)
+  const klein = useTelefon()
+  const gezeigt = alle ? zeilen : klein && telefon ? zeilen.filter(z => telefon.includes(z.key)) : zeilen.slice(0, SICHTBAR)
   const klasse = 'block py-1.5 sm:py-1 min-h-11 sm:min-h-0 text-[14px] leading-snug rounded-md -mx-1.5 px-1.5'
   const inhalt = (z: Zeile) => (
     <>
@@ -96,7 +117,7 @@ export function Zeilen({ zeilen, pid }: { zeilen: Zeile[]; pid: number }) {
           </li>
         ))}
       </ul>
-      {!alle && zeilen.length > SICHTBAR && (
+      {!alle && gezeigt.length < zeilen.length && (
         <button
           type="button"
           className="mt-2 text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground min-h-11 sm:min-h-0"

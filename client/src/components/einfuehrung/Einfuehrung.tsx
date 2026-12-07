@@ -77,8 +77,10 @@ function Fenster({ schritte: alle, art, onEnde }: {
   // noch keine Zeilen, die Erklärung braucht man dort am meisten. Ohne Ziel
   // steht die Karte mittig. Nur ein Reiter, den es für diese Rolle nicht gibt
   // (Verträge ohne Gagenrecht), nimmt seine Schritte mit - sie erklärten sonst
-  // eine Fläche, die man nie sieht. Einmal beim Öffnen festgestellt.
-  const [schritte] = useState(() => alle.filter(x => !x.reiter || reiterKnopf(x.reiter)))
+  // eine Fläche, die man nie sieht. Ebenso ein Schritt mit `nurMitZiel`, dessen
+  // Ziel fehlt (Dashboard: ausgeblendete Kachel). Einmal beim Öffnen festgestellt.
+  const [schritte] = useState(() => alle.filter(x =>
+    (!x.reiter || reiterKnopf(x.reiter)) && (!x.nurMitZiel || !x.ziel || zielElement(x.ziel))))
   const [index, setIndex] = useState(0)
   const schritt = schritte[index]
   const [ziel, setZiel] = useState<Rechteck | null>(null)

@@ -78,10 +78,12 @@ export function Kopf({ projekt, phase, stand, hinweis, darfSchreiben }: {
     ? new Date(stand).toLocaleTimeString(aktuellesGebietsschema(), { hour: '2-digit', minute: '2-digit' })
     : null
   const status = (s: string) => (projectsT.status[s] ? tt(projectsT.status[s]) : s)
+  // Am Telefon Polster statt Höhe: Es vergrößert die Tippfläche auf 44 Pixel,
+  // ohne den Kopf höher zu machen (höchstens 128 Pixel, Plan "Kopf")
   const zeile = (liste: typeof angaben) => liste.map((a, i) => (
     <span key={i}>
       {i > 0 && <span aria-hidden className="mx-1.5">·</span>}
-      <Link to={zu(a.pfad)} className="hover:text-foreground hover:underline underline-offset-2">{a.text}</Link>
+      <Link to={zu(a.pfad)} className="max-sm:py-3.5 hover:text-foreground hover:underline underline-offset-2">{a.text}</Link>
     </span>
   ))
 

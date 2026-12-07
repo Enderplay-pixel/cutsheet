@@ -133,14 +133,15 @@ export function KachelDrehstand({ drehstand, phase, pid, darfSchreiben, fehler, 
   return (
     <Kachel id="drehstand" titel={tt(dashboardT.drehstand)}>
       {seiten.gesamt > 0 && (
-        <Link to={`/projects/${pid}/drehbuch`} className="mt-3 block rounded-md -mx-1.5 px-1.5 py-1 hover:bg-foreground/[0.025]">
+        <Link to={`/projects/${pid}/drehbuch`} className="mt-3 block min-h-11 sm:min-h-0 rounded-md -mx-1.5 px-1.5 py-1 hover:bg-foreground/[0.025]">
           <span className="block text-[14px] tabular-nums">
             {fuellen(tt(dashboardT.seitenVon), { a: eighthsToString(seiten.gedreht), b: eighthsToString(seiten.gesamt) })}
           </span>
           <Balken anteil={seiten.gedreht / seiten.gesamt} className="mt-1.5 h-2" />
         </Link>
       )}
-      <Zeilen zeilen={zeilen} pid={pid} />
+      {/* Am Telefon: Balken und vier Zeilen (Plan, Kachel 3 "Mobil") */}
+      <Zeilen zeilen={zeilen} pid={pid} telefon={['noetig', 'reichen', 'gestern', 'nichtGeplant']} />
       {/* Dreh ohne Tagesbericht: kein Tempo, also keine Aussage über die Tage */}
       {imDreh && s.tempo.berichte === 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

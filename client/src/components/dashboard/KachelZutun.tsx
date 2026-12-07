@@ -16,7 +16,7 @@ import { punktText } from '@/lib/texte/OffenePunkte'
 import { dashboardT, fuellen } from '@/lib/texte/Dashboard'
 import { zutunZeilen, FERN_NACH_TAGEN, type Meldung, type Punkt, type Zeile } from '@/lib/zutun'
 import type { Gruppe } from '@/lib/dashboardSicht'
-import { Kachel, Zeichen, gescheitert } from './Kachel'
+import { Kachel, Zeichen, gescheitert, useTelefon } from './Kachel'
 
 export type ZutunDaten = { punkte: Punkt[]; radar: Meldung[] } | { fehler: true }
 
@@ -59,6 +59,8 @@ export function KachelZutun({ zutun, heute, gruppe, eigeneNamen, stand, pid, feh
   const tt = useT()
   const lang = useProjectStore(s => s.language) as Lang
   const [alle, setAlle] = useState(false)
+  // Am Telefon fünf Zeilen, dann "Alle n anzeigen" (Plan, Kachel 2 "Mobil")
+  const sichtbar = useTelefon() ? 5 : SICHTBAR
   const kaputt = fehler || gescheitert(zutun)
   const zu = (pfad: string) => `/projects/${pid}/${pfad}`
 
@@ -66,7 +68,7 @@ export function KachelZutun({ zutun, heute, gruppe, eigeneNamen, stand, pid, feh
 
   const { punkte, radar } = zutun as Exclude<ZutunDaten, { fehler: true }>
   const { zeilen, fern } = zutunZeilen({ punkte, radar, heute, gruppe, eigeneNamen })
-  const gezeigt = alle ? zeilen : zeilen.slice(0, SICHTBAR)
+  const gezeigt = alle ? zeilen : zeilen.slice(0, sichtbar)
   const grenze = (() => {
     const [j, m, t] = heute.split('-').map(Number)
     return new Date(Date.UTC(j, m - 1, t + FERN_NACH_TAGEN)).toISOString().slice(0, 10)
@@ -109,7 +111,7 @@ export function KachelZutun({ zutun, heute, gruppe, eigeneNamen, stand, pid, feh
               </div>
             )
           })}
-          {!alle && zeilen.length > SICHTBAR && (
+          {!alle && zeilen.length > sichtbar && (
             <button
               type="button"
               className="mt-2 text-[13px] text-muted-foreground underline underline-offset-2 hover:text-foreground min-h-11 sm:min-h-0"

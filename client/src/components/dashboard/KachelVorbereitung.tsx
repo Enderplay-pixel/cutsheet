@@ -66,7 +66,8 @@ export function KachelVorbereitung({ vorbereitung, pid, fehler, onNochmal }: {
 
   return (
     <Kachel id="vorbereitung" titel={tt(dashboardT.vorbereitung)}>
-      <Zeilen zeilen={zeilen} pid={pid} />
+      {/* Am Telefon alle Zeilen (Plan, Kachel 4 "Mobil") */}
+      <Zeilen zeilen={zeilen} pid={pid} telefon={zeilen.map(z => z.key)} />
     </Kachel>
   )
 }

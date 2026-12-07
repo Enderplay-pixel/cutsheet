@@ -194,6 +194,41 @@ export const dashboardT = {
   dispoAngelegt:     { de: 'Dispo: angelegt', en: 'Call sheet: created', fr: 'Feuille : créée' },
   dispoBestaetigt:   { de: 'Dispo: {a} von {b} bestätigt', en: 'Call sheet: {a} of {b} confirmed', fr: 'Feuille : {a} sur {b} confirmés' },
   keinWeiterer:      { de: 'Kein weiterer Drehtag geplant.', en: 'No further shoot day planned.', fr: 'Aucun autre jour de tournage prévu.' },
+
+  // Kachel 7: Deine Abteilung
+  abteilung:         { de: 'Deine Abteilung', en: 'Your department', fr: 'Ton département' },
+  abteilungWaehlen:  { de: 'Abteilung wählen', en: 'Choose department', fr: 'Choisir le département' },
+  abteilungAlle:     { de: 'Alle', en: 'All', fr: 'Tous' },
+  abteilungLeer:     { de: 'Für diesen Tag steht nichts für {abteilung} im Breakdown.', en: 'Nothing for {abteilung} in the breakdown for this day.', fr: 'Rien pour {abteilung} dans le dépouillement de ce jour.' },
+  abteilungLeerAlle: { de: 'Für diesen Tag steht nichts im Breakdown.', en: 'Nothing in the breakdown for this day.', fr: 'Rien dans le dépouillement de ce jour.' },
+  einstellungen:     { de: '{a} von {b} Einstellungen fertig', en: '{a} of {b} shots done', fr: '{a} plans sur {b} terminés' },
+  zettelOffen:       { de: '{n} Stundenzettel zu prüfen', en: '{n} timesheets to check', fr: "{n} feuilles d'heures à vérifier" },
+  zettelOffenEins:   { de: '1 Stundenzettel zu prüfen', en: '1 timesheet to check', fr: "1 feuille d'heures à vérifier" },
+
+  // Kachel 9: Termine
+  termine:           { de: 'Termine', en: 'Events', fr: 'Rendez-vous' },
+  keineTermine:      { de: 'Keine Termine bis {datum}.', en: 'No events until {datum}.', fr: "Aucun rendez-vous d'ici le {datum}." },
+  terminAnlegen:     { de: 'Termin anlegen', en: 'Add event', fr: 'Ajouter un rendez-vous' },
+
+  // Kachel 10: Neues
+  neues:             { de: 'Neues', en: "What's new", fr: 'Nouveautés' },
+  neueFassung:       { de: 'Drehbuchfassung {farbe}, {n} Szenen geändert', en: 'Script revision {farbe}, {n} scenes changed', fr: 'Version {farbe} du scénario, {n} scènes modifiées' },
+  neueFassungEins:   { de: 'Drehbuchfassung {farbe}, 1 Szene geändert', en: 'Script revision {farbe}, 1 scene changed', fr: 'Version {farbe} du scénario, 1 scène modifiée' },
+  planGesichert:     { de: 'Drehplan gesichert: {name}', en: 'Schedule saved: {name}', fr: 'Plan de tournage enregistré : {name}' },
+  agenturAntwort:    { de: '{name} hat geantwortet', en: '{name} replied', fr: '{name} a répondu' },
+  abnahmeEntschieden: { de: 'Abnahme {fassung}: {stand}', en: 'Approval {fassung}: {stand}', fr: 'Validation {fassung} : {stand}' },
+  abnahmeAbgenommen: { de: 'abgenommen', en: 'approved', fr: 'validée' },
+  abnahmeNachbesserung: { de: 'Nachbesserung', en: 'changes requested', fr: 'retouches demandées' },
+  vertragBestaetigt: { de: 'Vertrag bestätigt: {name}', en: 'Contract confirmed: {name}', fr: 'Contrat confirmé : {name}' },
+  vertragAbgelehnt:  { de: 'Vertrag abgelehnt: {name}', en: 'Contract declined: {name}', fr: 'Contrat refusé : {name}' },
+  kommentare:        { de: '{n} Kommentare zu Szene {nr}', en: '{n} comments on scene {nr}', fr: '{n} commentaires sur la scène {nr}' },
+  kommentareEins:    { de: '1 Kommentar zu Szene {nr}', en: '1 comment on scene {nr}', fr: '1 commentaire sur la scène {nr}' },
+  neuerSchnitt:      { de: 'Neue Schnittfassung: {name}', en: 'New cut: {name}', fr: 'Nouvelle version : {name}' },
+
+  // Kachel 11: Alle Bereiche
+  alleBereiche:      { de: 'Alle Bereiche ({n})', en: 'All areas ({n})', fr: 'Tous les espaces ({n})' },
+  einrichtenSatz:    { de: 'Ordne die Bereiche so, wie du arbeitest.', en: 'Arrange the areas the way you work.', fr: 'Organise les espaces selon ta façon de travailler.' },
+  einrichten:        { de: 'Einrichten', en: 'Set up', fr: 'Configurer' },
 } satisfies Record<string, Text>
 
 /** Platzhalter füllen: "{n} Szenen" mit { n: '160' } */

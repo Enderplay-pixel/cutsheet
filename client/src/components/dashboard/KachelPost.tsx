@@ -132,7 +132,8 @@ export function KachelPost({ post, heute, pid, darfSchreiben, fehler, onNochmal 
           )}
         </div>
       )}
-      <Zeilen zeilen={zeilen} pid={pid} />
+      {/* Am Telefon höchstens drei Phasen (Plan, Kachel 6 "Mobil") */}
+      <Zeilen zeilen={zeilen} pid={pid} telefon={zeilen.filter((z, i) => !z.key.startsWith('phase-') || zeilen.slice(0, i).filter(y => y.key.startsWith('phase-')).length < 3).map(z => z.key)} />
     </Kachel>
   )
 }
