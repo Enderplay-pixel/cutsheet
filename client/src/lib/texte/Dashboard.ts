@@ -53,7 +53,9 @@ export const dashboardT = {
   // in Teilen: Was der Dienst nicht nennt, fällt weg, statt leer im Satz zu stehen
   wetterTemp:        { de: '{min} bis {max} °C', en: '{min} to {max} °C', fr: '{min} à {max} °C' },
   wetterRegen:       { de: 'Regen {regen} %', en: 'rain {regen}%', fr: 'pluie {regen} %' },
-  wetterStand:       { de: '{ort}, Stand {zeit}, Quelle: Deutscher Wetterdienst', en: '{ort}, as of {zeit}, source: Deutscher Wetterdienst', fr: '{ort}, état à {zeit}, source : Deutscher Wetterdienst' },
+  wetterStand:       { de: '{ort}, Stand {zeit}', en: '{ort}, as of {zeit}', fr: '{ort}, état à {zeit}' },
+  // Quellenvermerk, den DWD und GeoNames nach CC BY 4.0 verlangen (Fund 375)
+  wetterQuelle:      { de: 'Wetter: Deutscher Wetterdienst über Bright Sky · Orte: GeoNames (CC BY 4.0)', en: 'Weather: Deutscher Wetterdienst via Bright Sky · Places: GeoNames (CC BY 4.0)', fr: 'Météo : Deutscher Wetterdienst via Bright Sky · Lieux : GeoNames (CC BY 4.0)' },
   wetterKeinOrt:     { de: 'Für das Wetter fehlt am Motiv die Postleitzahl oder die Koordinaten.', en: 'The location needs a postcode or coordinates for the weather.', fr: 'Il manque au décor un code postal ou des coordonnées pour la météo.' },
   wetterAusfall:     { de: 'Der Wetterdienst antwortet gerade nicht.', en: 'The weather service is not responding right now.', fr: 'Le service météo ne répond pas pour le moment.' },
   wetterZuWeit:      { de: 'Die Vorhersage reicht nur neun Tage weit.', en: 'The forecast only reaches nine days ahead.', fr: 'La prévision ne porte que sur neuf jours.' },

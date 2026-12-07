@@ -6,6 +6,7 @@
  * Radars. Nie "verschickt": Das behauptet mehr, als ohne Mailserver geschieht.
  */
 import { Link } from 'react-router-dom'
+import { useQueries } from '@tanstack/react-query'
 import { eighthsToString } from '@/lib/utils'
 import { useT } from '@/lib/useT'
 import { useProjectStore } from '@/store/useProjectStore'
@@ -13,7 +14,7 @@ import type { Lang } from '@/lib/i18n'
 import { tagName } from '@/lib/texte/Konflikte'
 import { dashboardT, fuellen } from '@/lib/texte/Dashboard'
 import { Kachel, gescheitert, kurzDatum } from './Kachel'
-import { useVorhersage, vorhersageZeile } from '@/lib/wetter'
+import { useVorhersage, vorhersageAbfrage, vorhersageZeile } from '@/lib/wetter'
 
 type VorschauTag = {
   id: number; nr: number; datum: string
@@ -33,6 +34,10 @@ export function KachelVorschau({ vorschau, pid, fehler, onNochmal }: {
   const tt = useT()
   const kaputt = fehler || gescheitert(vorschau)
   const tage = kaputt ? [] : (vorschau as VorschauTag[])
+  // Quellenvermerk nur, wenn eine Zeile die Vorhersage zeigt (Fund 375);
+  // derselbe Schlüssel wie in der Zeile, also keine zweite Abfrage
+  const vorhersagen = useQueries({ queries: tage.map(t => vorhersageAbfrage(t.id, !t.dispo?.wetter)) })
+  const mitVorhersage = tage.some((t, i) => !t.dispo?.wetter && vorhersagen[i]?.data?.werte)
 
   return (
     <Kachel id="vorschau" titel={tt(dashboardT.vorschau)} fehler={kaputt} onNochmal={onNochmal}>
@@ -43,6 +48,7 @@ export function KachelVorschau({ vorschau, pid, fehler, onNochmal }: {
           {tage.map(t => <Zeile key={t.id} t={t} pid={pid} />)}
         </ul>
       )}
+      {mitVorhersage && <p data-wetter-quelle className="mt-1 text-[12px] text-muted-foreground">{tt(dashboardT.wetterQuelle)}</p>}
     </Kachel>
   )
 }

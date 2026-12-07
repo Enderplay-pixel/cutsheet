@@ -30,14 +30,16 @@ export type Vorhersage = {
 }
 
 /** Nur, wo die Dispo nichts sagt (`aktiv`); der Server hält sie drei Stunden, hier zehn Minuten */
+export const vorhersageAbfrage = (tagId: number, aktiv: boolean) => ({
+  queryKey: ['wetter', tagId],
+  queryFn: (): Promise<Vorhersage> => api.wetter.tag(tagId),
+  enabled: aktiv,
+  staleTime: 10 * 60_000,
+  retry: false,
+})
+
 export function useVorhersage(tagId: number, aktiv: boolean) {
-  return useQuery<Vorhersage>({
-    queryKey: ['wetter', tagId],
-    queryFn: () => api.wetter.tag(tagId),
-    enabled: aktiv,
-    staleTime: 10 * 60_000,
-    retry: false,
-  })
+  return useQuery(vorhersageAbfrage(tagId, aktiv))
 }
 
 /** "Regen, 4 bis 9 °C, Regen 80 %"; was der Dienst nicht nennt, fällt weg */
@@ -49,12 +51,12 @@ export function vorhersageZeile(w: NonNullable<Vorhersage['werte']>, tt: (t: Tex
   ].filter(Boolean).join(', ')
 }
 
-/** "Westerhever, Stand 07.12., 05:31, Quelle: Deutscher Wetterdienst" */
+/** "Westerhever, Stand 07.12., 05:31 · Wetter: Deutscher Wetterdienst über Bright Sky · Orte: GeoNames (CC BY 4.0)" */
 export function standZeile(v: Vorhersage, tt: (t: Text) => string): string {
   const zeit = v.stand
     ? new Date(v.stand).toLocaleString(aktuellesGebietsschema(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     : '-'
-  return fuellen(tt(dashboardT.wetterStand), { ort: v.ort ?? '-', zeit })
+  return `${fuellen(tt(dashboardT.wetterStand), { ort: v.ort ?? '-', zeit })} · ${tt(dashboardT.wetterQuelle)}`
 }
 
 /** Warum es keine Vorhersage gibt, als Satz (Dispo, "Abrufen") */

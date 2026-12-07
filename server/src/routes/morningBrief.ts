@@ -305,7 +305,7 @@ router.get('/shoot-days/:dayId/morning-brief/pdf', async (req: Request, res: Res
   const vorhersage = dispoWetter ? null : (await wetterDerTage(db, [Number(dayId)], heuteISO())).get(Number(dayId)) ?? null
   const wetterZeile = dispoWetter
     ? [callSheet.weather_forecast, [callSheet.weather_low, callSheet.weather_high].filter(Boolean).join(' bis ')].filter(Boolean).join(', ')
-    : vorhersage?.werte ? `${vorhersageText(vorhersage.werte)} (Vorhersage ${vorhersage.ort ?? ''}, Stand ${standText(vorhersage.stand)}, Quelle: Deutscher Wetterdienst)` : ''
+    : vorhersage?.werte ? `${vorhersageText(vorhersage.werte)} (Vorhersage ${vorhersage.ort ?? ''}, Stand ${standText(vorhersage.stand)} · Wetter: Deutscher Wetterdienst über Bright Sky · Orte: GeoNames, CC BY 4.0)` : ''
 
   // Stand und Morgen (AP DA8): dieselbe Rechnung wie das Dashboard
   // (lib/drehstand.ts), je Quelle eine Abfrage
