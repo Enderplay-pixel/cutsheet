@@ -65,6 +65,16 @@ describe('Stammdaten prüfen', () => {
     expect(stammdatenFehler(null, '2027-03-01', '2027-03-26')).toBeNull()
     expect(stammdatenFehler(null, '2027-03-01', '2027-03-01')).toBeNull()
   })
+
+  // Sprachen, Aufnahme- und Bildformat je höchstens 200 Zeichen (AP ST4)
+  it('weist zu lange Sprachen, Aufnahme- und Bildformate ab', async () => {
+    const { werkFehler } = await import('../routes/projects')
+    const lang = 'x'.repeat(201)
+    expect(werkFehler({ languages: lang })).toBe('Die Sprachen haben höchstens 200 Zeichen')
+    expect(werkFehler({ shooting_format: lang })).toBe('Das Aufnahmeformat hat höchstens 200 Zeichen')
+    expect(werkFehler({ aspect_ratio: lang })).toBe('Das Bildformat hat höchstens 200 Zeichen')
+    expect(werkFehler({ languages: 'x'.repeat(200), aspect_ratio: '1.43:1, geschützt 1.90:1 und 2.39:1', shooting_format: null })).toBeNull()
+  })
 })
 
 /**
@@ -120,6 +130,7 @@ describe('Rechte der Stammdaten je Rolle', () => {
   // Spalten: admin, producer, director, dept_head, read_only
   const MATRIX: Array<[string, string, string, object, string[]]> = [
     ['Titel', 'PUT', '/api/projects/1', { title: 'Neu' }, ['200', '200', PRODUKTION, PRODUKTION, LESEN]],
+    ['Sprachen', 'PUT', '/api/projects/1', { languages: 'Deutsch, Polnisch' }, ['200', '200', PRODUKTION, PRODUKTION, LESEN]],
     ['Kurzinhalt', 'PUT', '/api/projects/1', { synopsis: 'Neu' }, ['200', '200', '200', REGIE, LESEN]],
     ['Bildformat', 'PUT', '/api/projects/1', { aspect_ratio: '2.39:1' }, ['200', '200', '200', '200', LESEN]],
     ['Einstellungen', 'PUT', '/api/projects/1/settings', { currency: 'USD' }, ['200', '200', PRODUKTION, PRODUKTION, PRODUKTION]],
@@ -136,6 +147,16 @@ describe('Rechte der Stammdaten je Rolle', () => {
   it('lässt die Regie den Kurzinhalt speichern, auch wenn der unveränderte Titel mitkommt', async () => {
     expect(await ruf('director', 'PUT', '/api/projects/1', { title: 'SALZWIND', length_minutes: '118', shoot_start: '', synopsis: 'Neu' })).toBe('200')
     expect(await ruf('director', 'PUT', '/api/projects/1', { title: 'SALZWIND', status: 'Produktion', synopsis: 'Neu' })).toBe(PRODUKTION)
+  })
+
+  it('speichert Sprachen, Aufnahme- und Bildformat; zu lang 400', async () => {
+    const { db } = await import('../db')
+    const werk = { languages: 'Deutsch, Polnisch', shooting_format: '35 mm', aspect_ratio: '1.43:1, geschützt 1.90:1 und 2.39:1' }
+    expect(await ruf('producer', 'PUT', '/api/projects/1', werk)).toBe('200')
+    const update = vi.mocked(db.run).mock.calls.filter(([sql]) => String(sql).includes('UPDATE projects SET')).at(-1)!
+    expect(update[0]).toContain('languages=?, shooting_format=?, aspect_ratio=?')
+    expect(update[1]).toEqual(expect.arrayContaining(Object.values(werk)))
+    expect(await ruf('producer', 'PUT', '/api/projects/1', { aspect_ratio: 'x'.repeat(201) })).toBe('400 Das Bildformat hat höchstens 200 Zeichen')
   })
 
   it('nennt bei mehreren gesperrten Feldern die Stufe, die alle erlaubt', async () => {
@@ -165,7 +186,7 @@ describe('Rechte der Stammdaten je Rolle', () => {
       const wert = (sprache: string) => zeile.match(new RegExp(`${sprache}: (['"])(.*?)\\1`))?.[2]
       return { de: wert('de'), en: wert('en'), fr: wert('fr') }
     }
-    for (const [schluessel, stufe] of [['nurProduktion', 'Nur die Produktion kann das ändern.'], ['nurRegie', 'Nur Regie und Produktion können das ändern.']]) {
+    for (const [schluessel, stufe] of [['nurProduktion', 'Nur die Produktion kann das ändern.'], ['nurRegie', 'Nur Regie und Produktion können das ändern.'], ['nurLesen', 'Du hast nur Lesezugriff auf dieses Projekt.']]) {
       const t = text(schluessel)
       expect(t.de).toBe(stufe)
       expect({ en: t.en, fr: t.fr }).toEqual(MELDUNGEN[stufe])

@@ -93,6 +93,8 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
       genre: project.genre,
       format: project.format,
       length_minutes: project.length_minutes,
+      // Sprache des Werks, FFG § 41 (AP ST4)
+      languages: project.languages,
       status: project.status,
       director: koepfe.regie,
       producer: koepfe.produktion,
@@ -163,6 +165,7 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
           { label: 'Genre', value: project.genre },
           { label: 'Format', value: project.format },
           { label: 'Laufzeit', value: project.length_minutes ? `${project.length_minutes} Min.` : null },
+          { label: 'Sprachen', value: project.languages },
           { label: 'Regie', value: koepfe.regie },
           { label: 'Produktion', value: koepfe.produktion },
           { label: 'Produktionsfirma', value: project.production_company },

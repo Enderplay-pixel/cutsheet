@@ -239,9 +239,10 @@ export const uebersicht: Record<string, Schritt[]> = {
       ziel: 'basisdaten',
       titel: { de: 'Basisdaten', en: 'Basic data', fr: 'Données de base' },
       text: {
-        de: 'Titel, Format, Genre, Laufzeit, Status und Kurzinhalt. Der Titel steht danach sofort in Kopfleiste, Seitenleiste, auf der Hauptseite und auf den PDFs. Der Status zeigt allen im Projekt, in welcher Phase ihr seid.',
-        en: 'Title, format, genre, runtime, status and synopsis. The title then shows at once in the header, sidebar, on the main page and on the PDFs. The status shows everyone in the project which phase you are in.',
-        fr: "Titre, format, genre, durée, statut et synopsis. Le titre apparaît aussitôt dans l'en-tête, la barre latérale, la page principale et sur les PDF. Le statut montre à tous dans quelle phase vous êtes.",
+        // Text des Plans für "Das Werk" (AP ST4); Überschrift und Anker bleiben bis ST8
+        de: 'Titel, Format, Laufzeit, Sprachen und Kurzinhalt. Neben der Laufzeit steht, wie lang das Drehbuch ungefähr ist und wie das FFG den Film einordnet.',
+        en: "Title, format, running time, languages and synopsis. Next to the running time: the script's estimated length and how the German FFG classifies the film.",
+        fr: "Titre, format, durée, langues et résumé. À côté de la durée : la longueur estimée du scénario et le classement selon le FFG allemand.",
       },
       wirktAuf: [''],
     },
@@ -264,6 +265,17 @@ export const uebersicht: Record<string, Schritt[]> = {
         fr: "Début et fin du tournage. Ils figurent dans la demande d'aide que tu exportes depuis le budget. Si la fin précède le début, la page te le signale.",
       },
       wirktAuf: ['budget'],
+    },
+    {
+      // Aufnahme- und Bildformat (AP ST4); nur bei Filmprojekten, ohne Anker fällt der Schritt weg
+      ziel: 'technik',
+      titel: { de: 'Technik', en: 'Technical', fr: 'Technique' },
+      text: {
+        de: 'Aufnahme- und Bildformat. Neue Kameraberichte und die Shotlist übernehmen sie.',
+        en: 'Shooting format and aspect ratio. New camera reports and the shot list use them.',
+        fr: "Format de tournage et format d'image. Les nouveaux rapports caméra et la liste des plans les reprennent.",
+      },
+      wirktAuf: ['kameraberichte', 'shotlist'],
     },
     {
       ziel: 'grundeinstellungen',

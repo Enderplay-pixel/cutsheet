@@ -190,6 +190,9 @@ export interface ShotlistOptions {
   projectTitle: string
   director?: string | null
   dop?: string | null
+  /** Aufnahme- und Bildformat aus den Stammdaten (AP ST4) */
+  aufnahmeformat?: string | null
+  bildformat?: string | null
   accent?: string
   mode: GroupMode
   groups: ShotGroup[]
@@ -306,6 +309,8 @@ export function renderShotlistHtml(opts: ShotlistOptions): string {
     meta: [
       { label: 'Regie', value: opts.director },
       { label: 'Kamera', value: opts.dop },
+      { label: 'Aufnahme', value: opts.aufnahmeformat },
+      { label: 'Bildformat', value: opts.bildformat },
       { label: 'Stand', value: fmtDate(new Date().toISOString()) },
     ],
     extraCss: EXTRA_CSS + '\n  .shot-kontext { font-size: 8pt; color: #52525b; margin-bottom: 4pt; }',

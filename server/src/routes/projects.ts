@@ -4,6 +4,7 @@ import { drehstand, istAktiv } from '../lib/drehstand'
 import { effektiveUnit } from '../lib/units'
 import { drehzeitraeume, drehzeitraumLaden, fertigstellungLaden } from '../lib/drehzeitraum'
 import { koepfeFuerProjekte, koepfeLaden } from '../lib/koepfe'
+import { ffgEinordnung, werkVorstopp } from '../lib/ffg'
 import { validate } from '../middleware/validate'
 import { ProjectSchema } from '../schemas'
 import { getUserProjectRole, requireMember, ROLE_RANK, EINSTELLUNGEN_STUFE, meldungFuerStufe } from '../middleware/projectAuth'
@@ -198,20 +199,25 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
   // Drehtage je Unit aus dem Drehplan, sonst der geplante Zeitraum der
   // Spalten; Fertigstellung aus dem Postplan (AP ST1, R-1 bis R-4)
   // Regie, Drehbuch, Produktion und Bildgestaltung aus dem Stab (AP ST3, R-8, R-9)
-  const [drehzeitraum, fertigstellung, koepfe] = await Promise.all([
+  // Vorstopp des Werks aus den Szenen, ohne entfallene (AP ST4, R-7)
+  const [drehzeitraum, fertigstellung, koepfe, szenen] = await Promise.all([
     drehzeitraumLaden(db, project),
     fertigstellungLaden(db, projectId),
     koepfeLaden(db, projectId),
+    db.all('SELECT pretimed_seconds, eighths FROM scenes WHERE project_id = ? AND omitted = false', [projectId]) as Promise<any[]>,
   ])
+  // Einordnung nach FFG § 40 aus Laufzeit, Format und Herkunftsland (AP ST4, R-6)
+  const ffg_einordnung = ffgEinordnung(project, (settings as any)?.country)
+  const vorstopp = werkVorstopp(szenen ?? [])
 
-  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
+  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, ffg_einordnung, vorstopp, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
 })
 
 /**
  * Wer welches Feld der Stammdaten ändern darf (Plan Seitenaufbau Stammdaten,
  * E3, AP ST2): Werk, Köpfe, Firma und geplanter Zeitraum ab Produktion, der
- * Kurzinhalt ab Regie, die Technik ab Abteilungsleitung (die Spalten
- * `shooting_format` und `aspect_ratio` kommen mit ST4). PUT /:id prüft danach,
+ * Kurzinhalt ab Regie, die Technik ab Abteilungsleitung (Spalten seit ST4).
+ * PUT /:id prüft danach,
  * GET /:id schickt daraus `schreibbare_felder`.
  *
  * Gemessen am 05.12.2026 auf 767: Regie und Abteilungsleitung änderten Titel,
@@ -222,6 +228,7 @@ export const FELD_STUFE: Record<string, number> = {
   genre: ROLE_RANK.producer,
   format: ROLE_RANK.producer,
   length_minutes: ROLE_RANK.producer,
+  languages: ROLE_RANK.producer,
   status: ROLE_RANK.producer,
   director: ROLE_RANK.producer,
   producer: ROLE_RANK.producer,
@@ -291,6 +298,22 @@ export function stammdatenFehler(laufzeit: unknown, beginn: unknown, ende: unkno
   return null
 }
 
+/** Freitexte des Werks und ihre Meldung, wenn einer länger als 200 Zeichen ist (AP ST4) */
+const WERK_TEXTE: Array<[string, string]> = [
+  ['languages', 'Die Sprachen haben höchstens 200 Zeichen'],
+  ['shooting_format', 'Das Aufnahmeformat hat höchstens 200 Zeichen'],
+  ['aspect_ratio', 'Das Bildformat hat höchstens 200 Zeichen'],
+]
+
+/** Was an Sprachen, Aufnahme- und Bildformat nicht stimmt - oder null. */
+export function werkFehler(body: Record<string, unknown>): string | null {
+  for (const [feld, meldung] of WERK_TEXTE) {
+    const wert = body[feld]
+    if (wert !== undefined && wert !== null && String(wert).length > 200) return meldung
+  }
+  return null
+}
+
 // PUT /api/projects/:id
 router.put('/:id', requireAuth, async (req, res) => {
   const bisher = await db.get('SELECT * FROM projects WHERE id = ?', [req.params.id]) as any
@@ -306,6 +329,10 @@ router.put('/:id', requireAuth, async (req, res) => {
   // Was nicht mitkommt, bleibt (vorher: NULL bzw. leere Synopsis)
   const b = { ...bisher, ...Object.fromEntries(Object.entries(req.body ?? {}).filter(([, w]) => w !== undefined)) }
   const { title, genre, format, length_minutes, status, synopsis, director, producer, dop, production_company, shoot_start, shoot_end } = b
+  const text = (wert: unknown) => (wert === null || wert === undefined ? '' : String(wert))
+  const languages = text(b.languages)
+  const shooting_format = text(b.shooting_format)
+  const aspect_ratio = text(b.aspect_ratio)
 
   // Plausibel oder gar nicht: Gemessen im Testbericht SALZWIND (09.11.2026)
   // speicherten die Stammdaten eine Laufzeit von -5 Minuten, einen Drehschluss
@@ -319,6 +346,8 @@ router.put('/:id', requireAuth, async (req, res) => {
     mit('shoot_start') || mit('shoot_end') ? shoot_end : null,
   )
   if (fehler) return res.status(400).json({ data: null, error: fehler })
+  const zuLang = werkFehler(req.body ?? {})
+  if (zuLang) return res.status(400).json({ data: null, error: zuLang })
 
   // Die Projektart wird beim Speichern immer aus dem Format abgeleitet - sie ist
   // abgeleiteter Zustand, nicht eigene Eingabe. Ein mitgeschicktes project_kind
@@ -327,9 +356,11 @@ router.put('/:id', requireAuth, async (req, res) => {
   const project_kind = isCreatorFormat(format) ? 'creator' : 'film'
 
   await db.run(`
-    UPDATE projects SET title=?, genre=?, format=?, length_minutes=?, status=?, synopsis=?, director=?, producer=?, dop=?, production_company=?, shoot_start=?, shoot_end=?, project_kind=?, updated_at=NOW()
+    UPDATE projects SET title=?, genre=?, format=?, length_minutes=?, status=?, synopsis=?, director=?, producer=?, dop=?, production_company=?, shoot_start=?, shoot_end=?, project_kind=?,
+      languages=?, shooting_format=?, aspect_ratio=?, updated_at=NOW()
     WHERE id=?
-  `, [title, genre, format, length_minutes, status, synopsis, director, producer, dop, production_company, shoot_start, shoot_end, project_kind, req.params.id])
+  `, [title, genre, format, length_minutes, status, synopsis, director, producer, dop, production_company, shoot_start, shoot_end, project_kind,
+      languages, shooting_format, aspect_ratio, req.params.id])
 
 
   const project = await db.get('SELECT * FROM projects WHERE id = ?', [req.params.id])
@@ -552,14 +583,17 @@ router.post('/:id/duplicate', requireAuth, async (req: Request, res: Response) =
   if (!original) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
 
   const result = await db.run(`
-    INSERT INTO projects (title, genre, format, length_minutes, status, director, producer, dop, production_company, owner_id, project_kind)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO projects (title, genre, format, length_minutes, status, director, producer, dop, production_company, owner_id, project_kind,
+      languages, shooting_format, aspect_ratio)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
     `${original.title} (Kopie)`, original.genre, original.format, original.length_minutes,
     'Entwicklung', original.director, original.producer, original.dop, original.production_company,
     user.id,
     // Gemessen am 25.10.2026: Die Kopie eines Creator-Projekts wurde ein Filmprojekt
     original.project_kind || (isCreatorFormat(original.format) ? 'creator' : 'film'),
+    // Das Werk (AP ST4)
+    original.languages ?? '', original.shooting_format ?? '', original.aspect_ratio ?? '',
   ])
 
   const newId = result.id

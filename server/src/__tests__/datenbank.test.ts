@@ -224,6 +224,9 @@ beforeAll(async () => {
   // Route des Dashboards (Dashboard-Plan, AP DA5)
   const { default: dashboardRouter } = await import('../routes/dashboard')
   app.use('/api', optionalAuth, dashboardRouter)
+  // Kameraberichte übernehmen das Aufnahmeformat (Seitenaufbau Stammdaten, AP ST4)
+  const { default: kameraberichtRouter } = await import('../routes/cameraReports')
+  app.use('/api', optionalAuth, kameraberichtRouter)
   const { default: projekteRouter } = await import('../routes/projects')
   app.use('/api/projects', optionalAuth, projekteRouter)
   const { uebersetzeDatenbankfehler } = await import('../middleware/eingabe')
@@ -6950,6 +6953,74 @@ describe('Stammdaten: Köpfe aus dem Stab (Seitenaufbau Stammdaten, AP ST3)', ()
 
     const liste = (await hole('/api/projects', tokenInhaber)).daten
     expect(liste.find((x: any) => x.id === p).koepfe).toEqual(projekt.koepfe)
+  })
+})
+
+describe('Stammdaten: Das Werk (Seitenaufbau Stammdaten, AP ST4)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  // Gemessen am 05.12.2026: "Kinofilm" 10, "4K" 3, "YouTube" 1 Projekte mit
+  // einem Format außerhalb der Liste; das Auswahlfeld blieb bei ihnen leer
+  it('bringt Formate außerhalb der Liste auf die Liste, ein zweiter Lauf ändert nichts', async () => {
+    const { formateBereinigen } = await import('../db')
+    const neu = async (format: string, shooting_format = '') => (await db.run(
+      'INSERT INTO projects (title, owner_id, format, shooting_format) VALUES (?, ?, ?, ?)',
+      [`Format ${format}`, nutzerId, format, shooting_format])).id
+    const kino = await neu('Kinofilm')
+    const vierK = await neu('4K')
+    const vierKMit = await neu('4K', '35 mm')
+    const youtube = await neu('YouTube')
+
+    expect(await formateBereinigen()).toBeGreaterThanOrEqual(5)
+    expect(await formateBereinigen()).toBe(0)
+    const zeile = (id: number) => db.get('SELECT format, shooting_format, project_kind FROM projects WHERE id = ?', [id])
+    expect(await zeile(kino)).toEqual({ format: 'Spielfilm', shooting_format: '', project_kind: 'film' })
+    expect(await zeile(vierK)).toEqual({ format: '', shooting_format: '4K', project_kind: 'film' })
+    expect(await zeile(vierKMit)).toEqual({ format: '', shooting_format: '35 mm', project_kind: 'film' })
+    expect(await zeile(youtube)).toEqual({ format: 'YouTube-Video', shooting_format: '', project_kind: 'creator' })
+  })
+
+  it('GET /:id liefert FFG-Einordnung und Vorstopp, PUT speichert Sprachen, Aufnahme- und Bildformat', async () => {
+    const p = (await db.run("INSERT INTO projects (title, owner_id, format, length_minutes) VALUES (?, ?, 'Spielfilm', 118)",
+      ['Werk ST4', nutzerId])).id
+    await db.run('INSERT INTO project_settings (project_id) VALUES (?)', [p])
+
+    let projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.ffg_einordnung).toBe('lang')
+    expect(projekt.vorstopp).toBeNull()
+
+    // 24 Achtel sind 3 Minuten; eine entfallene Szene zählt nicht
+    await db.run('INSERT INTO scenes (project_id, scene_number, eighths) VALUES (?, ?, 8), (?, ?, 16)', [p, '1', p, '2'])
+    await db.run('INSERT INTO scenes (project_id, scene_number, eighths, omitted) VALUES (?, ?, 80, true)', [p, '3'])
+    projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.vorstopp).toEqual({ minuten: 3, geschaetzt: true })
+    await db.run("UPDATE scenes SET pretimed_seconds = 120 WHERE project_id = ? AND scene_number = '1'", [p])
+    projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.vorstopp).toEqual({ minuten: 4, geschaetzt: false })
+
+    const werk = { languages: 'Deutsch, Polnisch', shooting_format: '35 mm', aspect_ratio: '1.43:1, geschützt 1.90:1 und 2.39:1' }
+    expect((await sende(`/api/projects/${p}`, werk, 'PUT')).status).toBe(200)
+    projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect({ languages: projekt.languages, shooting_format: projekt.shooting_format, aspect_ratio: projekt.aspect_ratio }).toEqual(werk)
+    const zuLang = await sende(`/api/projects/${p}`, { languages: 'x'.repeat(201) }, 'PUT')
+    expect([zuLang.status, zuLang.fehler]).toEqual([400, 'Die Sprachen haben höchstens 200 Zeichen'])
+
+    // Herkunft nicht Deutschland: keine Einordnung
+    await db.run("UPDATE project_settings SET country = 'Österreich' WHERE project_id = ?", [p])
+    expect((await hole(`/api/projects/${p}`, tokenInhaber)).daten.ffg_einordnung).toBeNull()
+  })
+
+  it('ein Kamerabericht ohne Format übernimmt das Aufnahmeformat, sonst 4K RAW', async () => {
+    const tagIn = async (shooting_format: string) => {
+      const p = (await db.run('INSERT INTO projects (title, owner_id, shooting_format) VALUES (?, ?, ?)', ['Kamera ST4', nutzerId, shooting_format])).id
+      return (await db.run("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2099-03-01')", [p])).id
+    }
+    const film = await tagIn('35 mm')
+    expect((await sende(`/api/shoot-days/${film}/camera-reports`, { camera: 'A' })).daten.format).toBe('35 mm')
+    expect((await sende(`/api/shoot-days/${film}/camera-reports`, { camera: 'B', format: 'S16' })).daten.format).toBe('S16')
+    const ohne = await tagIn('')
+    expect((await sende(`/api/shoot-days/${ohne}/camera-reports`, { camera: 'A' })).daten.format).toBe('4K RAW')
   })
 })
 

@@ -1203,6 +1203,8 @@ router.get('/projects/:projectId/pdf/shotlist', async (req, res) => {
     projectTitle: project.title,
     director: koepfe.regie,
     dop: koepfe.bildgestaltung,
+    aufnahmeformat: project.shooting_format,
+    bildformat: project.aspect_ratio,
     accent: accentColor,
     mode,
     groups: groupShots(shots, scenes, days, mode),

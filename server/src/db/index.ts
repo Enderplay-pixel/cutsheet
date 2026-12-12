@@ -957,6 +957,24 @@ async function fremdschluesselIndizieren() {
   if (fehlend.length) console.log(`[DB] ${fehlend.length} Fremdschlüssel-Indizes angelegt`)
 }
 
+/**
+ * Formate außerhalb der Liste auf die Liste bringen (Plan Seitenaufbau
+ * Stammdaten, E4, AP ST4). Gemessen am 05.12.2026: "Kinofilm" 10 Projekte
+ * (auch die Vorlage der Großproduktion), "4K" 3, "YouTube" 1; das Auswahlfeld
+ * blieb bei ihnen leer. "4K" ist kein Format des Werks, sondern das
+ * Aufnahmeformat. Wiederholbar: Ein zweiter Lauf findet nichts mehr und gibt 0
+ * zurück. `updated_at` bleibt, die Projektliste sortiert danach.
+ */
+export async function formateBereinigen(): Promise<number> {
+  let geaendert = 0
+  geaendert += (await db.run("UPDATE projects SET format = 'Spielfilm' WHERE format = 'Kinofilm'")).changes
+  geaendert += (await db.run("UPDATE projects SET shooting_format = '4K' WHERE format = '4K' AND shooting_format = ''")).changes
+  geaendert += (await db.run("UPDATE projects SET format = '' WHERE format = '4K'")).changes
+  // Die Projektart folgt dem Format wie beim Speichern: YouTube-Video ist ein Creator-Format
+  geaendert += (await db.run("UPDATE projects SET format = 'YouTube-Video', project_kind = 'creator' WHERE format = 'YouTube'")).changes
+  return geaendert
+}
+
 // ─── Init ─────────────────────────────────────────────────────────────────────
 export async function initDatabase() {
   // Verify connection
@@ -2606,6 +2624,14 @@ export async function initDatabase() {
       [alteDemoAdressen]
     )
   }
+
+  // Das Werk (Plan Seitenaufbau Stammdaten, E5, AP ST4): Sprachen für den
+  // Förderantrag, Aufnahmeformat für Kameraberichte und Shotlist, Bildformat
+  // für die Shotlist
+  await db.exec(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS languages TEXT NOT NULL DEFAULT ''`)
+  await db.exec(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS shooting_format TEXT NOT NULL DEFAULT ''`)
+  await db.exec(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS aspect_ratio TEXT NOT NULL DEFAULT ''`)
+  await formateBereinigen()
 
   await geldspaltenAufBigint()
 

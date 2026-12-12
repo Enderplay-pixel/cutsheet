@@ -134,6 +134,15 @@ describe('renderShotlistHtml', () => {
     expect(html).toContain('data:image/png;base64,AAA')
   })
 
+  // Aufnahme- und Bildformat aus den Stammdaten im Kopf (Seitenaufbau Stammdaten, AP ST4)
+  it('nennt Aufnahme- und Bildformat im Kopf, ohne Angabe keine Zeile', () => {
+    const html = renderShotlistHtml({ ...basis, aufnahmeformat: '35 mm', bildformat: '2.39:1', allShots: [shot()], groups: groupShots([shot()], scenes, days, 'szene') })
+    expect(html).toContain('35 mm')
+    expect(html).toContain('2.39:1')
+    const ohne = renderShotlistHtml({ ...basis, aufnahmeformat: '', bildformat: null, allShots: [shot()], groups: groupShots([shot()], scenes, days, 'szene') })
+    expect(ohne).not.toContain('Bildformat')
+  })
+
   it('setzt ein Kaestchen zum Abhaken', () => {
     const offen = [shot({ done: 0 })]
     const html = renderShotlistHtml({ ...basis, allShots: offen, groups: groupShots(offen, scenes, days, 'szene') })

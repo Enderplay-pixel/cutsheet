@@ -31,7 +31,18 @@ router.get('/shoot-days/:dayId/camera-reports', async (req: Request, res: Respon
 
 // POST /api/shoot-days/:dayId/camera-reports
 router.post('/shoot-days/:dayId/camera-reports', async (req: Request, res: Response) => {
-  const { camera = 'A', magazine = '', format = '4K RAW' } = req.body
+  const { camera = 'A', magazine = '' } = req.body
+  // Ohne eigenes Format gilt das Aufnahmeformat des Projekts, sonst "4K RAW"
+  // (Plan Seitenaufbau Stammdaten, AP ST4). Vorher stand in jedem neuen
+  // Bericht "4K RAW", auch bei einem Dreh auf 35 mm.
+  let format = req.body.format
+  if (format === undefined || format === null || format === '') {
+    const projekt = await db.get(
+      'SELECT p.shooting_format FROM shoot_days d JOIN projects p ON p.id = d.project_id WHERE d.id = ?',
+      [req.params.dayId]
+    ) as any
+    format = projekt?.shooting_format || '4K RAW'
+  }
   const result = await db.run(
     'INSERT INTO camera_reports (shoot_day_id, camera, magazine, format) VALUES (?, ?, ?, ?)',
     [req.params.dayId, camera, magazine, format]

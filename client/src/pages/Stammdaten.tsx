@@ -10,8 +10,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
 import { formatDate, cn } from '@/lib/utils'
-import { ALL_FORMATS } from '@/lib/projectKind'
-import { Film, Calendar, Building2, Check, Settings2, Link2, Plus, Trash2, Copy, Users, QrCode, Send, Clock } from 'lucide-react'
+import { ALL_FORMATS, isCreatorProject } from '@/lib/projectKind'
+import { Film, Calendar, Building2, Check, Settings2, Link2, Plus, Trash2, Copy, Users, QrCode, Send, Clock, Camera } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { TimeInput } from '@/components/ui/time-input'
 import { useAuth } from '@/contexts/AuthContext'
@@ -32,6 +32,10 @@ const STATUSES = ['Entwicklung', 'Vorproduktion', 'Produktion', 'Postproduktion'
 const WAEHRUNGEN = ['EUR', 'USD', 'GBP', 'CHF']
 /** Die alten Freitextfelder der Köpfe, nur noch Rückfall (AP ST3, R-9) */
 const KOPF_SPALTEN = ['director', 'producer', 'dop']
+/** Vorschläge fürs Bildformat; Freitext bleibt möglich, etwa "1.43:1, geschützt 1.90:1 und 2.39:1" (AP ST4, R19) */
+const BILDFORMATE = ['1.33:1', '1.43:1', '1.66:1', '1.78:1', '1.85:1', '1.90:1', '2.00:1', '2.39:1']
+/** Einordnung nach FFG § 40, gerechnet vom Server (lib/ffg.ts, R-6) */
+const FFG_TEXT = { kurz: stammdatenT.ffgKurz, weder: stammdatenT.ffgWeder, kinder: stammdatenT.ffgKinder, lang: stammdatenT.ffgLang } as const
 
 function FormSection({ icon: Icon, title, anker, hinweise = [], children }: { icon: any; title: string; anker?: string; hinweise?: string[]; children: React.ReactNode }) {
   return (
@@ -330,9 +334,11 @@ export function Component() {
   const schreibbar = new Set<string>(project?.schreibbare_felder ?? [])
   const darf = (feld: string) => schreibbar.has(feld)
   const darfRegeln = darf('settings')
-  // Einmal je Abschnitt, wer die gesperrten Felder ändern darf
+  // Einmal je Abschnitt, wer die gesperrten Felder ändern darf. Die Technik
+  // darf jede Rolle außer Nur-lesen (FELD_STUFE, AP ST4).
   const hinweise = (felder: string[]) => [...new Set(felder.filter(f => !darf(f))
-    .map(f => tt(f === 'synopsis' ? stammdatenT.nurRegie : stammdatenT.nurProduktion)))]
+    .map(f => tt(f === 'synopsis' ? stammdatenT.nurRegie
+      : f === 'shooting_format' || f === 'aspect_ratio' ? stammdatenT.nurLesen : stammdatenT.nurProduktion)))]
 
   const debouncedSave = useAutosave((data: any) => mutation.mutateAsync(data), 600).spaeter
   const update = (key: string, value: any) => {
@@ -421,6 +427,13 @@ export function Component() {
     && (formData.shoot_start || null) === geplant.von && (formData.shoot_end || null) === geplant.bis
     ? geplant.kalendertage : null
   const formatName = (f: string) => onboardingFormatT[f] ? tt(onboardingFormatT[f]) : f
+  // Ein Format außerhalb der Liste steht als eigene Zeile da, statt das Feld
+  // leer zu lassen (E4; gemessen am 05.12.2026 bei "Kinofilm"). Ohne Format
+  // bleibt das Feld leer, statt "Kurzfilm" zu behaupten.
+  const formate: string[] = formData.format && !(FORMATS as string[]).includes(formData.format) ? [...FORMATS, formData.format] : FORMATS
+  const film = !isCreatorProject(project)
+  const ffg: keyof typeof FFG_TEXT | null = project?.ffg_einordnung ?? null
+  const vorstopp: { minuten: number; geschaetzt: boolean } | null = project?.vorstopp ?? null
   const statusName = (s: string) => projectsT.status[s] ? tt(projectsT.status[s]) : s
 
   return (
@@ -439,15 +452,15 @@ export function Component() {
         </div>
       </div>
 
-      <FormSection icon={Film} title={tt(masterT.basisdaten)} anker="basisdaten" hinweise={hinweise(['title', 'format', 'status', 'genre', 'length_minutes', 'synopsis'])}>
+      <FormSection icon={Film} title={tt(masterT.basisdaten)} anker="basisdaten" hinweise={hinweise(['title', 'format', 'status', 'genre', 'length_minutes', 'languages', 'synopsis'])}>
         <Field label={tt(masterT.labelTitle)} full>
           <Input disabled={!darf('title')} value={formData.title || ''} onChange={e => update('title', e.target.value)}
             aria-label={tt(masterT.labelTitle)} placeholder={tt(masterT.phTitel)} className="h-9 text-base font-medium" />
         </Field>
         <Field label={tt(masterT.labelFormat)}>
-          <Select value={formData.format || 'Kurzfilm'} onValueChange={v => update('format', v)} disabled={!darf('format')}>
-            <SelectTrigger className="h-9" aria-label={tt(masterT.labelFormat)}><SelectValue /></SelectTrigger>
-            <SelectContent>{FORMATS.map(f => <SelectItem key={f} value={f}>{formatName(f)}</SelectItem>)}</SelectContent>
+          <Select value={formData.format || ''} onValueChange={v => update('format', v)} disabled={!darf('format')}>
+            <SelectTrigger className="h-9" aria-label={tt(masterT.labelFormat)}><SelectValue placeholder="-" /></SelectTrigger>
+            <SelectContent>{formate.map(f => <SelectItem key={f} value={f}>{formatName(f)}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
         <Field label={tt(masterT.labelStatus)}>
@@ -460,11 +473,34 @@ export function Component() {
           <Input disabled={!darf('genre')} value={formData.genre || ''} onChange={e => update('genre', e.target.value)}
             aria-label={tt(masterT.labelGenre)} placeholder={tt(masterT.phGenre)} className="h-9" />
         </Field>
-        <Field label={tt(masterT.labelMinutes)}>
+        <Field label={tt(stammdatenT.laufzeitZiel)}>
           <Input disabled={!darf('length_minutes')} type="number" min={0} max={10000} value={formData.length_minutes || ''}
             onChange={e => update('length_minutes', Number(e.target.value))}
-            aria-label={tt(masterT.labelMinutes)} placeholder={tt(masterT.phMinuten)} className="h-9" />
+            aria-label={tt(stammdatenT.laufzeitZiel)} placeholder={tt(masterT.phMinuten)} className="h-9" />
+          {/* Einordnung nach FFG § 40 und Länge aus dem Drehbuch, beides vom Server (AP ST4, R-6, R-7) */}
+          {film && ffg && <p className="text-[11px] text-muted-foreground mt-1">{tt(FFG_TEXT[ffg])}</p>}
+          {vorstopp && (
+            <p className="text-[11px] text-muted-foreground mt-1">
+              {tt(vorstopp.geschaetzt ? stammdatenT.vorstoppGeschaetzt : stammdatenT.vorstoppGestoppt).replace('{min}', String(vorstopp.minuten))}
+            </p>
+          )}
         </Field>
+        <Field label={tt(stammdatenT.sprachen)}>
+          <Input disabled={!darf('languages')} maxLength={200} value={formData.languages || ''} onChange={e => update('languages', e.target.value)}
+            aria-label={tt(stammdatenT.sprachen)} placeholder={tt(stammdatenT.sprachenHinweis)} className="h-9" />
+        </Field>
+        {/* Herkunftsland: Spalte bleibt in project_settings, gehört aber zum Werk (AP ST4) */}
+        {settingsData && (
+          <Field label={tt(stammdatenT.herkunftsland)}>
+            <Input disabled={!darfRegeln}
+              value={settingsData.country ?? 'Deutschland'}
+              onChange={e => updateSetting('country', e.target.value)}
+              aria-label={tt(stammdatenT.herkunftsland)}
+              className="h-9"
+              placeholder={tt(masterT.phLand)}
+            />
+          </Field>
+        )}
         <Field label={tt(masterT.labelSynopsis)} full>
           <Textarea disabled={!darf('synopsis')} value={formData.synopsis || ''} onChange={e => update('synopsis', e.target.value)}
             aria-label={tt(masterT.labelSynopsis)} rows={3} className="resize-none text-sm" placeholder={tt(masterT.phSynopsis)} />
@@ -524,6 +560,22 @@ export function Component() {
         )}
       </FormSection>
 
+      {/* Aufnahme- und Bildformat, nur bei Filmprojekten (AP ST4) */}
+      {film && (
+        <FormSection icon={Camera} title={tt(stammdatenT.abschnittTechnik)} anker="technik" hinweise={hinweise(['shooting_format', 'aspect_ratio'])}>
+          <Field label={tt(stammdatenT.aufnahmeformat)}>
+            <Input disabled={!darf('shooting_format')} maxLength={200} value={formData.shooting_format || ''} onChange={e => update('shooting_format', e.target.value)}
+              aria-label={tt(stammdatenT.aufnahmeformat)} className="h-9" />
+            <p className="text-[11px] text-muted-foreground mt-1">{tt(stammdatenT.aufnahmeformatHinweis)}</p>
+          </Field>
+          <Field label={tt(stammdatenT.bildformat)}>
+            <Input disabled={!darf('aspect_ratio')} maxLength={200} list="bildformate" value={formData.aspect_ratio || ''} onChange={e => update('aspect_ratio', e.target.value)}
+              aria-label={tt(stammdatenT.bildformat)} className="h-9" />
+            <datalist id="bildformate">{BILDFORMATE.map(b => <option key={b} value={b} />)}</datalist>
+          </Field>
+        </FormSection>
+      )}
+
       {settingsData && (
         <FormSection icon={Settings2} title={tt(masterT.einstellungen)} anker="grundeinstellungen" hinweise={hinweise(['settings'])}>
           <Field label={tt(masterT.labelDefaultCall)}>
@@ -561,15 +613,6 @@ export function Component() {
                 {WAEHRUNGEN.map(w => <SelectItem key={w} value={w}>{tt(masterT.waehrungen[w])}</SelectItem>)}
               </SelectContent>
             </Select>
-          </Field>
-          <Field label={tt(masterT.land)}>
-            <Input disabled={!darfRegeln}
-              value={settingsData.country ?? 'Deutschland'}
-              onChange={e => updateSetting('country', e.target.value)}
-              aria-label={tt(masterT.land)}
-              className="h-9"
-              placeholder={tt(masterT.phLand)}
-            />
           </Field>
           <Field label={tt(masterT.bundesland)}>
             <Select value={settingsData.state || 'keins'} onValueChange={v => updateSetting('state', v === 'keins' ? '' : v)} disabled={!darfRegeln}>

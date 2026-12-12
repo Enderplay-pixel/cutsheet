@@ -294,7 +294,7 @@ export async function seedGrossproduktion(
 
     const p = await tx.run(`INSERT INTO projects (title, genre, format, length_minutes, status, synopsis, director, producer, dop, production_company, shoot_start, shoot_end, owner_id, is_demo, project_kind)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
-      GROSSPRODUKTION_TITEL, 'Thriller / Drama', 'Kinofilm', 118, 'Produktion',
+      GROSSPRODUKTION_TITEL, 'Thriller / Drama', 'Spielfilm', 118, 'Produktion',
       'Als ein Kranführer im Hamburger Hafen spurlos verschwindet, stößt Kommissarin Jana Petersen auf ein Netz aus Schmuggel, Schweigen und einer Reederfamilie, die seit Generationen über der Elbe thront. Die Spur führt bis zum Leuchtturm von Westerhever - und in Janas eigene Vergangenheit.',
       'Svenja Lorenzen', 'Torben Feddersen', 'Nikolai Rasmussen', 'Elbwerk Film GmbH (fiktiv)', daten[0], daten[daten.length - 1], ownerId, false, 'film'])
     const pid = p.id
