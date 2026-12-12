@@ -10,8 +10,8 @@ import { useProjectPerms } from '@/contexts/ProjectRoleContext'
 import { cn, betragInCent, formatDate } from '@/lib/utils'
 import { parseISO } from 'date-fns'
 import { useT, useGebietsschema } from '@/lib/useT'
-import { uiT, type Lang } from '@/lib/i18n'
-import { versicherungenT } from '@/lib/texte/Versicherungen'
+import { uiT } from '@/lib/i18n'
+import { versicherungenT, artBeschriftung } from '@/lib/texte/Versicherungen'
 
 interface Insurance {
   id: number
@@ -26,18 +26,6 @@ interface Insurance {
 }
 
 const INS_TYPES = ['Filmversicherung', 'Betriebshaftpflicht', 'Unfallversicherung', 'Ausrüstungsversicherung', 'Sonstiges']
-
-/** Beschriftung je gespeicherter Versicherungsart - der Wert selbst bleibt deutsch. */
-const ART_LABEL: Record<string, Record<Lang, string>> = {
-  Filmversicherung: versicherungenT.artFilm,
-  Betriebshaftpflicht: versicherungenT.artHaftpflicht,
-  Unfallversicherung: versicherungenT.artUnfall,
-  'Ausrüstungsversicherung': versicherungenT.artAusruestung,
-  Sonstiges: versicherungenT.artSonstiges,
-}
-
-const artBeschriftung = (wert: string, tt: (map: Record<Lang, string>) => string) =>
-  (ART_LABEL[wert] ? tt(ART_LABEL[wert]) : wert)
 
 const EMPTY: Omit<Insurance, 'id'> = {
   ins_type: 'Filmversicherung',

@@ -15,6 +15,8 @@ import { BUNDESLAENDER } from '../services/holidays'
 import { SATZ_ARTEN } from '../lib/arbeitszeit'
 import { ueberstundenNeuRechnen } from '../lib/arbeitszeitProjekt'
 import { massgeblicheKalkulation, massgeblicherFinanzierungsplan, ausKalkulation } from '../lib/kalkulation'
+import { absicherungLaden } from '../lib/absicherung'
+import { siehtGagen, GESPERRT } from '../lib/gagenschutz'
 
 const router = Router()
 
@@ -532,6 +534,26 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
 // ─── Member management ────────────────────────────────────────────────────────
 
 // GET /api/projects/:id/members - list members with user info (owner always included)
+/**
+ * GET /api/projects/:id/absicherung - Geld und Absicherung auf den Stammdaten,
+ * nur lesend (Plan Seitenaufbau Stammdaten, E7, AP ST7): Herstellungskosten,
+ * Finanzierungsstand, Förderer, Versicherungen, Hinweise nach R-10 und R-11.
+ * Nur ab Produktion: lib/gagenschutz.ts sperrt den Pfad (`NUR_PRODUKTION`);
+ * hier noch einmal, wie bei `dashboard/geld`.
+ */
+router.get('/:id/absicherung', requireAuth, async (req: Request, res: Response) => {
+  const user = (req as any).user
+  const projectId = Number(req.params.id)
+  if (user.role !== 'admin') {
+    const role = await getUserProjectRole(user.id, projectId)
+    if (role === null) return res.status(403).json({ data: null, error: 'Kein Zugriff auf dieses Projekt' })
+    if (!siehtGagen(role)) return res.status(403).json({ data: null, error: GESPERRT })
+  }
+  const project = await db.get('SELECT id FROM projects WHERE id = ?', [projectId]) as any
+  if (!project) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
+  res.json({ data: await absicherungLaden(projectId), error: null })
+})
+
 router.get('/:id/members', requireAuth, async (req: Request, res: Response) => {
   const user = (req as any).user
   const projectId = Number(req.params.id)

@@ -278,6 +278,17 @@ export const uebersicht: Record<string, Schritt[]> = {
       wirktAuf: ['kameraberichte', 'shotlist'],
     },
     {
+      // Geld und Absicherung (AP ST7); nur für die Produktion, ohne Anker fällt der Schritt weg.
+      // Kein "wirkt auf": Der Abschnitt liest nur, was Budget und Versicherungen pflegen
+      ziel: 'absicherung',
+      titel: { de: 'Geld und Absicherung', en: 'Money and cover', fr: 'Financement et assurances' },
+      text: {
+        de: 'Herstellungskosten, Finanzierung, Förderer und Versicherungen auf einen Blick, mit Hinweis, wenn keine Versicherung den Dreh deckt. Nur für die Produktion.',
+        en: 'Production cost, financing, funders and insurance at a glance, with a note when no insurance covers the shoot. Production only.',
+        fr: "Coût de production, financement, aides et assurances d'un coup d'œil, avec un avertissement si aucune assurance ne couvre le tournage. Réservé à la production.",
+      },
+    },
+    {
       ziel: 'grundeinstellungen',
       titel: { de: 'Grundeinstellungen für den Dreh', en: 'Basic settings for the shoot', fr: 'Réglages de base du tournage' },
       text: {

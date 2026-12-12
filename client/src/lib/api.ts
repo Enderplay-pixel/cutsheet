@@ -135,6 +135,8 @@ export const api = {
       req<{ company_id: number | null }>(`/projects/${id}/company`, { method: 'PATCH', body: JSON.stringify({ company_id: companyId }) }),
     auftraggeberSetzen: (id: number, clientId: number | null) =>
       req<{ client_id: number | null }>(`/projects/${id}/client`, { method: 'PATCH', body: JSON.stringify({ client_id: clientId }) }),
+    // Geld und Absicherung auf den Stammdaten, nur ab Produktion (AP ST7)
+    absicherung: (id: number) => req<any>(`/projects/${id}/absicherung`),
   },
 
   // ─── Creator-Modus (YouTube / Content) ─────────────────────────────────────

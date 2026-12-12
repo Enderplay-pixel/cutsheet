@@ -41,3 +41,18 @@ export const versicherungenT = {
   baldMehr:         { de: ' Versicherungen laufen in weniger als 30 Tagen ab', en: ' policies expire in less than 30 days', fr: ' assurances expirent dans moins de 30 jours' },
   leer:             { de: 'Noch keine Versicherungen erfasst', en: 'No insurance policies recorded yet', fr: 'Aucune assurance saisie pour le moment' },
 } satisfies Record<string, Text>
+
+/**
+ * Beschriftung je gespeicherter Versicherungsart - der Wert selbst bleibt
+ * deutsch. Hier statt in der Seite, weil auch die Stammdaten sie zeigen (AP ST7).
+ */
+const ART_LABEL: Record<string, Text> = {
+  Filmversicherung: versicherungenT.artFilm,
+  Betriebshaftpflicht: versicherungenT.artHaftpflicht,
+  Unfallversicherung: versicherungenT.artUnfall,
+  'Ausrüstungsversicherung': versicherungenT.artAusruestung,
+  Sonstiges: versicherungenT.artSonstiges,
+}
+
+export const artBeschriftung = (wert: string, tt: (map: Text) => string) =>
+  (ART_LABEL[wert] ? tt(ART_LABEL[wert]) : wert)

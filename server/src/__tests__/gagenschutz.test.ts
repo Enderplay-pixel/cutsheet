@@ -54,6 +54,7 @@ beforeAll(async () => {
     '/api/projects/7/cashflow', '/api/projects/7/pdf/cashflow',
     '/api/projects/7/regionen', '/api/regionen/3',
     '/api/projects/7/dashboard/geld',
+    '/api/projects/7/absicherung',
   ]) app.get(pfad, (_req, res) => res.json({ data: 'offen', error: null }))
   app.get('/api/projects/7/jugendschutz', (_req, res) => res.json({ data: 'offen', error: null }))
   server = http.createServer(app)
@@ -147,6 +148,8 @@ describe('Regie', () => {
       '/api/projects/7/regionen', '/api/regionen/3',
       // Kachel Geld des Dashboards (Dashboard-Plan, AP DA5)
       '/api/projects/7/dashboard/geld',
+      // Geld und Absicherung auf den Stammdaten (Stammdaten-Plan, AP ST7)
+      '/api/projects/7/absicherung',
     ]) {
       const { status } = await hole(pfad)
       expect(status, pfad).toBe(403)

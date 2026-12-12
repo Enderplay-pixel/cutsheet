@@ -5,7 +5,8 @@ type Text = Record<Lang, string>
 /**
  * Texte der Stammdaten (Plan "CutSheet Seitenaufbau - Stammdaten", Abschnitt
  * Texte). Seit AP ST1 der Zeitplan, seit ST2 die Rechte, seit ST3 die Köpfe, seit ST4
- * Werk und Technik, seit ST5 die Produktionsfirma, seit ST6 der Auftraggeber; die übrigen
+ * Werk und Technik, seit ST5 die Produktionsfirma, seit ST6 der Auftraggeber, seit ST7 Geld
+ * und Absicherung; die übrigen
  * Schlüssel und `masterT` kommen mit AP ST8 hierher.
  */
 export const stammdatenT = {
@@ -56,4 +57,12 @@ export const stammdatenT = {
   // Auftraggeber bei Werbe- und Imagefilm (AP ST6)
   auftraggeber: { de: 'Auftraggeber', en: 'Client', fr: 'Client' },
   erstFirma: { de: 'Erst eine Firma verknüpfen, dann ihre Kunden wählen.', en: 'Link a company first, then choose from its clients.', fr: "Lie d'abord une société, puis choisis parmi ses clients." },
+  // Geld und Absicherung, nur für die Produktion (AP ST7)
+  abschnittAbsicherung: { de: 'Geld und Absicherung', en: 'Money and cover', fr: 'Financement et assurances' },
+  herstellungskosten: { de: 'Herstellungskosten', en: 'Production cost', fr: 'Coût de production' },
+  finanzierung: { de: 'Finanzierung', en: 'Financing', fr: 'Financement' },
+  kennzeichenFehlt: { de: '{n} zugesagte Förderungen ohne Kennzeichen', en: '{n} confirmed grants without reference', fr: '{n} aides accordées sans référence' },
+  kennzeichenFehltEins: { de: '1 zugesagte Förderung ohne Kennzeichen', en: '1 confirmed grant without reference', fr: '1 aide accordée sans référence' },
+  keineVersicherung: { de: 'Keine Versicherung eingetragen, Dreh ab {datum}.', en: 'No insurance entered, shoot from {datum}.', fr: 'Aucune assurance saisie, tournage à partir du {datum}.' },
+  versicherungEndet: { de: 'Keine Versicherung läuft bis zum letzten Drehtag ({datum}).', en: 'No insurance runs until the last shoot day ({datum}).', fr: "Aucune assurance ne court jusqu'au dernier jour de tournage ({datum})." },
 } satisfies Record<string, Text>

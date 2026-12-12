@@ -183,6 +183,28 @@ describe('Rechte der Stammdaten je Rolle', () => {
     expect(await ruf('dept_head', 'PUT', '/api/projects/1', { synopsis: 'Neu', title: 'Neu' })).toBe(PRODUKTION)
   })
 
+  // Geld und Absicherung nur ab Produktion (AP ST7, E7); lib/gagenschutz.ts
+  // sperrt den Pfad zusätzlich (gagenschutz.test.ts)
+  it('zeigt Geld und Absicherung nur ab Produktion', async () => {
+    const GELD = '403 Gagen, Kalkulation und Verträge sieht nur die Produktion.'
+    const ist: string[] = []
+    for (const rolle of Object.keys(KONTEN)) ist.push(await ruf(rolle, 'GET', '/api/projects/1/absicherung'))
+    expect(ist).toEqual(['200', '200', GELD, GELD, GELD])
+    // Ohne Mitgliedschaft: kein Zugriff, nicht "nur die Produktion"
+    KONTEN.fremd = { id: 9, email: 'fremd@test.local', role: 'user' }
+    try {
+      expect(await ruf('fremd', 'GET', '/api/projects/1/absicherung')).toBe('403 Kein Zugriff auf dieses Projekt')
+    } finally { delete KONTEN.fremd }
+  })
+
+  it('schickt ohne Kalkulation, Finanzierung und Versicherung keine Nullen', async () => {
+    angemeldet = KONTEN.producer
+    const j = await (await fetch(basis + '/api/projects/1/absicherung')).json() as any
+    expect(j.data).toEqual({
+      herstellungskosten: null, finanzierung: null, foerderer: [], kennzeichen_fehlen: 0, versicherungen: [], versicherungshinweis: null,
+    })
+  })
+
   it('schickt in GET /:id die schreibbaren Felder der Rolle', async () => {
     const felder: Record<string, string[]> = {}
     for (const rolle of Object.keys(KONTEN)) {

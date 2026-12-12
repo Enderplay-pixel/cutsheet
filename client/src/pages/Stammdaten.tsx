@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/components/ui/use-toast'
 import { formatDate, cn } from '@/lib/utils'
 import { ALL_FORMATS, isCreatorProject } from '@/lib/projectKind'
-import { Film, Calendar, Building2, Check, Settings2, Link2, Plus, Trash2, Copy, Users, QrCode, Send, Clock, Camera } from 'lucide-react'
+import { Film, Calendar, Building2, Check, Settings2, Link2, Plus, Trash2, Copy, Users, QrCode, Send, Clock, Camera, Shield } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { TimeInput } from '@/components/ui/time-input'
 import { useAuth } from '@/contexts/AuthContext'
@@ -27,6 +27,8 @@ import type { Drehzeitraum, Zeitraum } from '@/lib/drehzeitraum'
 import { KoepfeFelder } from '@/components/stammdaten/Koepfe'
 import { ProduktionsfirmaFeld } from '@/components/stammdaten/Produktionsfirma'
 import { AuftraggeberFeld } from '@/components/stammdaten/Auftraggeber'
+import { AbsicherungFelder } from '@/components/stammdaten/Absicherung'
+import { siehtGagen } from '@/lib/useSchreibrecht'
 import { mitAuftraggeber } from '@/lib/auftraggeber'
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -581,6 +583,13 @@ export function Component() {
               aria-label={tt(stammdatenT.bildformat)} className="h-9" />
             <datalist id="bildformate">{BILDFORMATE.map(b => <option key={b} value={b} />)}</datalist>
           </Field>
+        </FormSection>
+      )}
+
+      {/* Geld und Absicherung, nur lesend und nur für die Produktion (AP ST7, E7) */}
+      {film && siehtGagen(project?.my_role) && (
+        <FormSection icon={Shield} title={tt(stammdatenT.abschnittAbsicherung)} anker="absicherung">
+          <AbsicherungFelder pid={pid} />
         </FormSection>
       )}
 
