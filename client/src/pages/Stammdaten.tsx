@@ -25,6 +25,7 @@ import { arbeitszeitT as AZ } from '@/lib/texte/Arbeitszeit'
 import { stammdatenT } from '@/lib/texte/Stammdaten'
 import type { Drehzeitraum, Zeitraum } from '@/lib/drehzeitraum'
 import { KoepfeFelder } from '@/components/stammdaten/Koepfe'
+import { ProduktionsfirmaFeld } from '@/components/stammdaten/Produktionsfirma'
 import { Checkbox } from '@/components/ui/checkbox'
 
 const FORMATS = ALL_FORMATS
@@ -510,10 +511,9 @@ export function Component() {
       <FormSection icon={Building2} title={tt(masterT.kreativteam)} anker="kreativteam" hinweise={hinweise(['director', 'producer', 'dop', 'production_company'])}>
         {/* Regie, Drehbuch, Produktion, Bildgestaltung aus dem Stab (AP ST3) */}
         <KoepfeFelder pid={pid} koepfe={project?.koepfe} darf={darf('director')} />
-        <Field label={tt(masterT.firma)}>
-          <Input disabled={!darf('production_company')} value={formData.production_company || ''} onChange={e => update('production_company', e.target.value)}
-            aria-label={tt(masterT.firma)} placeholder={tt(masterT.phFirma)} className="h-9" />
-        </Field>
+        {/* Verknüpfte Firma mit Firmierung und Sitz, der Freitext nur ohne (AP ST5) */}
+        <ProduktionsfirmaFeld pid={pid} firma={project?.firma ?? null} darf={darf('production_company')}
+          freitext={formData.production_company || ''} onFreitext={v => update('production_company', v)} />
       </FormSection>
 
       <FormSection icon={Calendar} title={tt(masterT.zeitraum)} anker="zeitraum" hinweise={ausDrehplan ? [] : hinweise(['shoot_start', 'shoot_end'])}>

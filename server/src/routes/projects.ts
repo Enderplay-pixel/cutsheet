@@ -91,11 +91,13 @@ router.patch('/:id/company', requireAuth, async (req, res) => {
   const projekt = await db.get('SELECT owner_id FROM projects WHERE id = ?', [projectId]) as any
   if (!projekt) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
 
-  // Nur Besitz oder Projektadmin darf die Zuordnung aendern.
+  // Nur Besitz, Projektadmin oder Produktion darf die Zuordnung aendern. Die
+  // Meldung nennt die verlangte Stufe wie PUT /:id (AP ST2, ST5): Die Seite
+  // Stammdaten setzt die Firma seit ST5 selbst.
   if (user.role !== 'admin' && projekt.owner_id !== user.id) {
     const rolle = await getUserProjectRole(user.id, projectId)
     if (rolle !== 'admin' && rolle !== 'producer') {
-      return res.status(403).json({ data: null, error: 'Dafür fehlt dir die Berechtigung in diesem Projekt' })
+      return res.status(403).json({ data: null, error: meldungFuerStufe(ROLE_RANK.producer) })
     }
   }
 
@@ -200,18 +202,33 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
   // Spalten; Fertigstellung aus dem Postplan (AP ST1, R-1 bis R-4)
   // Regie, Drehbuch, Produktion und Bildgestaltung aus dem Stab (AP ST3, R-8, R-9)
   // Vorstopp des Werks aus den Szenen, ohne entfallene (AP ST4, R-7)
-  const [drehzeitraum, fertigstellung, koepfe, szenen] = await Promise.all([
+  // Die verknüpfte Produktionsfirma (AP ST5)
+  const [drehzeitraum, fertigstellung, koepfe, szenen, firma] = await Promise.all([
     drehzeitraumLaden(db, project),
     fertigstellungLaden(db, projectId),
     koepfeLaden(db, projectId),
     db.all('SELECT pretimed_seconds, eighths FROM scenes WHERE project_id = ? AND omitted = false', [projectId]) as Promise<any[]>,
+    firmaLaden(project.company_id),
   ])
   // Einordnung nach FFG § 40 aus Laufzeit, Format und Herkunftsland (AP ST4, R-6)
   const ffg_einordnung = ffgEinordnung(project, (settings as any)?.country)
   const vorstopp = werkVorstopp(szenen ?? [])
 
-  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, ffg_einordnung, vorstopp, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
+  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, ffg_einordnung, vorstopp, firma, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
 })
+
+/**
+ * Die verknüpfte Produktionsfirma mit Firmierung und Sitz - oder null (Plan
+ * Seitenaufbau Stammdaten, E9, AP ST5). Gemessen am 05.12.2026: SALZWIND war
+ * mit "Nordlicht Film" verknüpft, die Stammdaten zeigten nur das leere
+ * Freitextfeld. Der Sitz ist der Ort der Anschrift (`companies.city`).
+ */
+async function firmaLaden(companyId: unknown) {
+  if (!companyId) return null
+  const zeile = await db.get('SELECT id, name, legal_name, city FROM companies WHERE id = ?', [companyId]) as any
+  if (!zeile) return null
+  return { id: Number(zeile.id), name: zeile.name ?? '', firmierung: zeile.legal_name ?? '', ort: zeile.city ?? '' }
+}
 
 /**
  * Wer welches Feld der Stammdaten ändern darf (Plan Seitenaufbau Stammdaten,

@@ -7024,6 +7024,38 @@ describe('Stammdaten: Das Werk (Seitenaufbau Stammdaten, AP ST4)', () => {
   })
 })
 
+describe('Stammdaten: Produktionsfirma (Seitenaufbau Stammdaten, AP ST5)', () => {
+  const firmaSetzen = (p: number, company_id: number | null) =>
+    hole(`/api/projects/${p}/company`, tokenInhaber, { method: 'PATCH', body: JSON.stringify({ company_id }) })
+
+  // Gemessen am 05.12.2026: SALZWIND war mit "Nordlicht Film" verknüpft, die
+  // Stammdaten zeigten nur das leere Freitextfeld "Produktionsfirma"
+  it('GET /:id liefert die verknüpfte Firma mit Firmierung und Sitz, ohne Verknüpfung null', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id, production_company) VALUES (?, ?, ?)',
+      ['Firma ST5', nutzerId, 'Freitext GmbH'])).id
+    let projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect([projekt.firma, projekt.production_company]).toEqual([null, 'Freitext GmbH'])
+
+    const firma = (await db.run(
+      "INSERT INTO companies (name, legal_name, address, zip, city, owner_id) VALUES ('Nordlicht Film', 'Nordlicht Filmproduktion GmbH', 'Hafenstraße 1', '20457', 'Hamburg', ?)",
+      [nutzerId])).id
+    expect((await firmaSetzen(p, firma)).status).toBe(200)
+    projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.firma).toEqual({ id: firma, name: 'Nordlicht Film', firmierung: 'Nordlicht Filmproduktion GmbH', ort: 'Hamburg' })
+
+    // Eine Firma, zu der das Konto nicht gehört, lässt sich nicht verknüpfen
+    const fremd = (await db.run("INSERT INTO companies (name, owner_id) VALUES ('Fremd GmbH', ?)", [fremdeId])).id
+    const abgelehnt = await firmaSetzen(p, fremd)
+    expect([abgelehnt.status, abgelehnt.fehler]).toEqual([403, 'Du gehörst nicht zu dieser Firma'])
+    expect((await hole(`/api/projects/${p}`, tokenInhaber)).daten.firma.id).toBe(firma)
+
+    // Gelöst: wieder null, der Freitext ist unverändert
+    expect((await firmaSetzen(p, null)).status).toBe(200)
+    projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect([projekt.firma, projekt.production_company]).toEqual([null, 'Freitext GmbH'])
+  })
+})
+
 describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
   const sende = (pfad: string, koerper: any = {}, methode = 'POST', token = tokenInhaber) =>
     hole(pfad, token, { method: methode, body: JSON.stringify(koerper) })

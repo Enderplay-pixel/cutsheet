@@ -134,6 +134,8 @@ describe('Rechte der Stammdaten je Rolle', () => {
     ['Kurzinhalt', 'PUT', '/api/projects/1', { synopsis: 'Neu' }, ['200', '200', '200', REGIE, LESEN]],
     ['Bildformat', 'PUT', '/api/projects/1', { aspect_ratio: '2.39:1' }, ['200', '200', '200', '200', LESEN]],
     ['Einstellungen', 'PUT', '/api/projects/1/settings', { currency: 'USD' }, ['200', '200', PRODUKTION, PRODUKTION, PRODUKTION]],
+    // Produktionsfirma weiter nur Besitz, Admin und Produktion (AP ST5)
+    ['Firma', 'PATCH', '/api/projects/1/company', { company_id: null }, ['200', '200', PRODUKTION, PRODUKTION, LESEN]],
   ]
 
   for (const [was, methode, pfad, rumpf, erwartet] of MATRIX) {

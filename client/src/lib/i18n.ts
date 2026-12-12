@@ -750,7 +750,6 @@ export const masterT = {
   phMinuten:          { en: 'e.g. 90',               de: 'z.B. 90',                 fr: 'p. ex. 90'               },
   phSynopsis:         { en: 'What is the film about? (1-2 sentences)', de: 'Worum geht es in dem Film? (1-2 Sätze)', fr: 'De quoi parle le film ? (1-2 phrases)' },
   kreativteam:        { en: 'Creative team',         de: 'Kreativteam',             fr: 'Équipe créative'         },
-  firma:              { en: 'Production company',    de: 'Produktionsfirma',        fr: 'Société de production'   },
   phFirma:            { en: 'Company name',          de: 'Firmenname',              fr: "Nom de l'entreprise"     },
   zeitraum:           { en: 'Production period',     de: 'Produktionszeitraum',     fr: 'Période de production'   },
   drehbeginn:         { en: 'First shoot day',       de: 'Drehbeginn',              fr: 'Début du tournage'       },
