@@ -82,6 +82,17 @@ router.patch('/:id/archive', requireAuth, async (req, res) => {
   res.json({ data: project, error: null })
 })
 
+/**
+ * Firma und Auftraggeber eines Projekts setzen nur Besitz, Projektadmin oder
+ * Produktion (AP ST5, ST6). Die Meldung nennt die verlangte Stufe wie PUT /:id
+ * (AP ST2).
+ */
+async function darfFirmaSetzen(user: any, projectId: number, ownerId: unknown): Promise<boolean> {
+  if (user.role === 'admin' || ownerId === user.id) return true
+  const rolle = await getUserProjectRole(user.id, projectId)
+  return rolle === 'admin' || rolle === 'producer'
+}
+
 // PATCH /api/projects/:id/company - Projekt einer Firma zuordnen oder loesen.
 // Eigene Route, damit niemand den ganzen Projektdatensatz mitschicken muss,
 // nur um die Firma zu setzen.
@@ -91,19 +102,16 @@ router.patch('/:id/company', requireAuth, async (req, res) => {
   const projekt = await db.get('SELECT owner_id FROM projects WHERE id = ?', [projectId]) as any
   if (!projekt) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
 
-  // Nur Besitz, Projektadmin oder Produktion darf die Zuordnung aendern. Die
-  // Meldung nennt die verlangte Stufe wie PUT /:id (AP ST2, ST5): Die Seite
-  // Stammdaten setzt die Firma seit ST5 selbst.
-  if (user.role !== 'admin' && projekt.owner_id !== user.id) {
-    const rolle = await getUserProjectRole(user.id, projectId)
-    if (rolle !== 'admin' && rolle !== 'producer') {
-      return res.status(403).json({ data: null, error: meldungFuerStufe(ROLE_RANK.producer) })
-    }
+  // Die Seite Stammdaten setzt die Firma seit ST5 selbst
+  if (!(await darfFirmaSetzen(user, projectId, projekt.owner_id))) {
+    return res.status(403).json({ data: null, error: meldungFuerStufe(ROLE_RANK.producer) })
   }
 
+  // Der Auftraggeber ist ein Kunde der verknüpften Firma (AP ST6): Mit der
+  // Firma geht er, außer er gehört auch zur neuen
   const gewuenscht = req.body?.company_id == null ? null : Number(req.body.company_id)
   if (gewuenscht === null) {
-    await db.run('UPDATE projects SET company_id = NULL, updated_at = NOW() WHERE id = ?', [projectId])
+    await db.run('UPDATE projects SET company_id = NULL, client_id = NULL, updated_at = NOW() WHERE id = ?', [projectId])
     return res.json({ data: { company_id: null }, error: null })
   }
 
@@ -116,8 +124,37 @@ router.patch('/:id/company', requireAuth, async (req, res) => {
   if (!zugehoerig && user.role !== 'admin') {
     return res.status(403).json({ data: null, error: 'Du gehörst nicht zu dieser Firma' })
   }
-  await db.run('UPDATE projects SET company_id = ?, updated_at = NOW() WHERE id = ?', [gewuenscht, projectId])
+  await db.run(
+    `UPDATE projects SET company_id = ?,
+       client_id = CASE WHEN client_id IN (SELECT id FROM company_clients WHERE company_id = ?) THEN client_id END,
+       updated_at = NOW() WHERE id = ?`,
+    [gewuenscht, gewuenscht, projectId])
   return res.json({ data: { company_id: gewuenscht }, error: null })
+})
+
+// PATCH /api/projects/:id/client - Auftraggeber bei Werbe- und Imagefilm
+// setzen oder lösen (Plan Seitenaufbau Stammdaten, E6, AP ST6). Eigene Route
+// wie die Firma: Die Seite wählt ihn aus den Kunden der verknüpften Firma.
+router.patch('/:id/client', requireAuth, async (req, res) => {
+  const user = (req as any).user
+  const projectId = Number(req.params.id)
+  const projekt = await db.get('SELECT owner_id, company_id FROM projects WHERE id = ?', [projectId]) as any
+  if (!projekt) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
+  if (!(await darfFirmaSetzen(user, projectId, projekt.owner_id))) {
+    return res.status(403).json({ data: null, error: meldungFuerStufe(ROLE_RANK.producer) })
+  }
+
+  const gewuenscht = req.body?.client_id == null ? null : Number(req.body.client_id)
+  if (gewuenscht !== null) {
+    // Nur ein Kunde der verknüpften Firma: Die Rechnung zum Projekt schlägt
+    // ihn vor, ein fremder stünde dort mit Anschrift
+    const kunde = Number.isInteger(gewuenscht) && gewuenscht > 0 && projekt.company_id
+      ? await db.get('SELECT id FROM company_clients WHERE id = ? AND company_id = ?', [gewuenscht, projekt.company_id])
+      : null
+    if (!kunde) return res.status(400).json({ data: null, error: 'Der Auftraggeber gehört nicht zur Firma des Projekts' })
+  }
+  await db.run('UPDATE projects SET client_id = ?, updated_at = NOW() WHERE id = ?', [gewuenscht, projectId])
+  return res.json({ data: { client_id: gewuenscht }, error: null })
 })
 
 // POST /api/projects - set owner, add creator as admin member
@@ -202,20 +239,32 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
   // Spalten; Fertigstellung aus dem Postplan (AP ST1, R-1 bis R-4)
   // Regie, Drehbuch, Produktion und Bildgestaltung aus dem Stab (AP ST3, R-8, R-9)
   // Vorstopp des Werks aus den Szenen, ohne entfallene (AP ST4, R-7)
-  // Die verknüpfte Produktionsfirma (AP ST5)
-  const [drehzeitraum, fertigstellung, koepfe, szenen, firma] = await Promise.all([
+  // Die verknüpfte Produktionsfirma (AP ST5) und der Auftraggeber (AP ST6)
+  const [drehzeitraum, fertigstellung, koepfe, szenen, firma, auftraggeber] = await Promise.all([
     drehzeitraumLaden(db, project),
     fertigstellungLaden(db, projectId),
     koepfeLaden(db, projectId),
     db.all('SELECT pretimed_seconds, eighths FROM scenes WHERE project_id = ? AND omitted = false', [projectId]) as Promise<any[]>,
     firmaLaden(project.company_id),
+    auftraggeberLaden(project.client_id),
   ])
   // Einordnung nach FFG § 40 aus Laufzeit, Format und Herkunftsland (AP ST4, R-6)
   const ffg_einordnung = ffgEinordnung(project, (settings as any)?.country)
   const vorstopp = werkVorstopp(szenen ?? [])
 
-  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, ffg_einordnung, vorstopp, firma, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
+  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, ffg_einordnung, vorstopp, firma, auftraggeber, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
 })
+
+/**
+ * Der Auftraggeber mit Namen - oder null (AP ST6). Mit Namen, weil nur die
+ * Firma ihre Kundenliste lesen darf; die Regie sieht ihn trotzdem. Auch ein
+ * archivierter Kunde bleibt stehen, wie auf seinen Rechnungen.
+ */
+async function auftraggeberLaden(clientId: unknown) {
+  if (!clientId) return null
+  const zeile = await db.get('SELECT id, name FROM company_clients WHERE id = ?', [clientId]) as any
+  return zeile ? { id: Number(zeile.id), name: zeile.name ?? '' } : null
+}
 
 /**
  * Die verknüpfte Produktionsfirma mit Firmierung und Sitz - oder null (Plan

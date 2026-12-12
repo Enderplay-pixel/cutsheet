@@ -5,7 +5,7 @@ type Text = Record<Lang, string>
 /**
  * Texte der Stammdaten (Plan "CutSheet Seitenaufbau - Stammdaten", Abschnitt
  * Texte). Seit AP ST1 der Zeitplan, seit ST2 die Rechte, seit ST3 die Köpfe, seit ST4
- * Werk und Technik, seit ST5 die Produktionsfirma; die übrigen
+ * Werk und Technik, seit ST5 die Produktionsfirma, seit ST6 der Auftraggeber; die übrigen
  * Schlüssel und `masterT` kommen mit AP ST8 hierher.
  */
 export const stammdatenT = {
@@ -53,4 +53,7 @@ export const stammdatenT = {
   produktionsfirma: { de: 'Produktionsfirma', en: 'Production company', fr: 'Société de production' },
   firmaVerknuepfen: { de: 'Firma verknüpfen', en: 'Link company', fr: 'Lier une société' },
   firmaSitz: { de: 'Sitz: {ort}', en: 'Based in {ort}', fr: 'Siège : {ort}' },
+  // Auftraggeber bei Werbe- und Imagefilm (AP ST6)
+  auftraggeber: { de: 'Auftraggeber', en: 'Client', fr: 'Client' },
+  erstFirma: { de: 'Erst eine Firma verknüpfen, dann ihre Kunden wählen.', en: 'Link a company first, then choose from its clients.', fr: "Lie d'abord une société, puis choisis parmi ses clients." },
 } satisfies Record<string, Text>

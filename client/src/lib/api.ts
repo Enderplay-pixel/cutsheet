@@ -133,6 +133,8 @@ export const api = {
     archive: (id: number, archived: boolean) => req<any>(`/projects/${id}/archive`, { method: 'PATCH', body: JSON.stringify({ archived }) }),
     firmaSetzen: (id: number, companyId: number | null) =>
       req<{ company_id: number | null }>(`/projects/${id}/company`, { method: 'PATCH', body: JSON.stringify({ company_id: companyId }) }),
+    auftraggeberSetzen: (id: number, clientId: number | null) =>
+      req<{ client_id: number | null }>(`/projects/${id}/client`, { method: 'PATCH', body: JSON.stringify({ client_id: clientId }) }),
   },
 
   // ─── Creator-Modus (YouTube / Content) ─────────────────────────────────────

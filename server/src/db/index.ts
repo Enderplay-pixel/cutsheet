@@ -2633,6 +2633,11 @@ export async function initDatabase() {
   await db.exec(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS aspect_ratio TEXT NOT NULL DEFAULT ''`)
   await formateBereinigen()
 
+  // Auftraggeber bei Werbe- und Imagefilm (Plan Seitenaufbau Stammdaten, E6,
+  // AP ST6): ein Kunde der verknüpften Firma; eine neue Rechnung zum Projekt
+  // schlägt ihn vor
+  await db.exec(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS client_id INTEGER REFERENCES company_clients(id) ON DELETE SET NULL`)
+
   await geldspaltenAufBigint()
 
   // Check if empty - seed demo data on first run

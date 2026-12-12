@@ -15,6 +15,7 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Die Sprachen haben höchstens 200 Zeichen': { en: 'The languages have at most 200 characters', fr: 'Les langues comptent au plus 200 caractères' },
   'Das Aufnahmeformat hat höchstens 200 Zeichen': { en: 'The shooting format has at most 200 characters', fr: 'Le format de tournage compte au plus 200 caractères' },
   'Das Bildformat hat höchstens 200 Zeichen': { en: 'The aspect ratio has at most 200 characters', fr: "Le format d'image compte au plus 200 caractères" },
+  'Der Auftraggeber gehört nicht zur Firma des Projekts': { en: "The client does not belong to the project's company", fr: "Le client n'appartient pas à la société du projet" },
   'Ohne Leistungsdatum keine Rechnung - bitte „Leistung von“ eintragen (§ 14 Abs. 4 Nr. 6 UStG)': { en: 'No invoice without a date of service - please enter “Service from” (§ 14 (4) No. 6 UStG)', fr: 'Pas de facture sans date de prestation - veuillez saisir « Prestation du » (§ 14 al. 4 n° 6 UStG)' },
   'Das Ende der Leistung liegt vor ihrem Beginn': { en: 'The end of the service is before its start', fr: 'La fin de la prestation précède son début' },
   'Gagen, Kalkulation und Verträge sieht nur die Produktion.': { en: 'Fees, the budget and contracts are visible to the production only.', fr: 'Seule la production voit les cachets, le budget et les contrats.' },

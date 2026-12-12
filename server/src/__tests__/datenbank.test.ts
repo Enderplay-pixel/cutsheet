@@ -7056,6 +7056,63 @@ describe('Stammdaten: Produktionsfirma (Seitenaufbau Stammdaten, AP ST5)', () =>
   })
 })
 
+describe('Stammdaten: Auftraggeber bei Werbung (Seitenaufbau Stammdaten, AP ST6)', () => {
+  const firmaSetzen = (p: number, company_id: number | null) =>
+    hole(`/api/projects/${p}/company`, tokenInhaber, { method: 'PATCH', body: JSON.stringify({ company_id }) })
+  const setzen = (p: number, client_id: number | null) =>
+    hole(`/api/projects/${p}/client`, tokenInhaber, { method: 'PATCH', body: JSON.stringify({ client_id }) })
+  const auftraggeber = async (p: number) => (await hole(`/api/projects/${p}`, tokenInhaber)).daten.auftraggeber
+  const FREMD = 'Der Auftraggeber gehört nicht zur Firma des Projekts'
+
+  it('speichert nur einen Kunden der verknüpften Firma; mit der Firma geht er', async () => {
+    const firma = (await db.run("INSERT INTO companies (name, owner_id) VALUES ('Werbefirma ST6', ?)", [nutzerId])).id
+    const andere = (await db.run("INSERT INTO companies (name, owner_id) VALUES ('Andere ST6', ?)", [nutzerId])).id
+    const kunde = (await db.run("INSERT INTO company_clients (company_id, name) VALUES (?, 'Stadtwerke')", [firma])).id
+    const fremd = (await db.run("INSERT INTO company_clients (company_id, name) VALUES (?, 'Fremdkunde')", [andere])).id
+    const p = (await db.run("INSERT INTO projects (title, owner_id, format) VALUES ('Spot ST6', ?, 'Werbefilm')", [nutzerId])).id
+
+    // Ohne Firma gibt es keine Kunden
+    const ohneFirma = await setzen(p, kunde)
+    expect([ohneFirma.status, ohneFirma.fehler]).toEqual([400, FREMD])
+    expect(await auftraggeber(p)).toBeNull()
+
+    expect((await firmaSetzen(p, firma)).status).toBe(200)
+    expect((await setzen(p, kunde)).status).toBe(200)
+    expect(await auftraggeber(p)).toEqual({ id: kunde, name: 'Stadtwerke' })
+
+    // Ein Kunde einer fremden Firma: 400, der bisherige bleibt
+    const abgelehnt = await setzen(p, fremd)
+    expect([abgelehnt.status, abgelehnt.fehler]).toEqual([400, FREMD])
+    expect((await auftraggeber(p)).id).toBe(kunde)
+
+    // Dieselbe Firma noch einmal gewählt: bleibt; eine andere Firma: geht
+    expect((await firmaSetzen(p, firma)).status).toBe(200)
+    expect((await auftraggeber(p)).id).toBe(kunde)
+    expect((await firmaSetzen(p, andere)).status).toBe(200)
+    expect(await auftraggeber(p)).toBeNull()
+
+    // Gelöst, auch ohne Firma
+    expect((await setzen(p, fremd)).status).toBe(200)
+    expect((await firmaSetzen(p, null)).status).toBe(200)
+    expect(await auftraggeber(p)).toBeNull()
+    expect((await setzen(p, null)).status).toBe(200)
+  })
+
+  it('wird leer, wenn der Kunde gelöscht wird; archiviert bleibt er stehen', async () => {
+    const firma = (await db.run("INSERT INTO companies (name, owner_id) VALUES ('Imagefirma ST6', ?)", [nutzerId])).id
+    const kunde = (await db.run("INSERT INTO company_clients (company_id, name) VALUES (?, 'Messe')", [firma])).id
+    const p = (await db.run("INSERT INTO projects (title, owner_id, format, company_id, client_id) VALUES ('Image ST6', ?, 'Imagefilm', ?, ?)",
+      [nutzerId, firma, kunde])).id
+
+    expect((await hole(`/api/companies/${firma}/clients/${kunde}`, tokenInhaber, { method: 'DELETE' })).status).toBe(200)
+    expect(await auftraggeber(p)).toEqual({ id: kunde, name: 'Messe' })
+
+    await db.run('DELETE FROM company_clients WHERE id = ?', [kunde])
+    expect(((await db.get('SELECT client_id FROM projects WHERE id = ?', [p])) as any).client_id).toBeNull()
+    expect(await auftraggeber(p)).toBeNull()
+  })
+})
+
 describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
   const sende = (pfad: string, koerper: any = {}, methode = 'POST', token = tokenInhaber) =>
     hole(pfad, token, { method: methode, body: JSON.stringify(koerper) })

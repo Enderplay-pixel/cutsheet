@@ -26,6 +26,8 @@ import { stammdatenT } from '@/lib/texte/Stammdaten'
 import type { Drehzeitraum, Zeitraum } from '@/lib/drehzeitraum'
 import { KoepfeFelder } from '@/components/stammdaten/Koepfe'
 import { ProduktionsfirmaFeld } from '@/components/stammdaten/Produktionsfirma'
+import { AuftraggeberFeld } from '@/components/stammdaten/Auftraggeber'
+import { mitAuftraggeber } from '@/lib/auftraggeber'
 import { Checkbox } from '@/components/ui/checkbox'
 
 const FORMATS = ALL_FORMATS
@@ -514,6 +516,12 @@ export function Component() {
         {/* Verknüpfte Firma mit Firmierung und Sitz, der Freitext nur ohne (AP ST5) */}
         <ProduktionsfirmaFeld pid={pid} firma={project?.firma ?? null} darf={darf('production_company')}
           freitext={formData.production_company || ''} onFreitext={v => update('production_company', v)} />
+        {/* Auftraggeber nur bei Werbe- und Imagefilm, aus den Kunden der Firma (AP ST6);
+            wählen darf, wer die Firma setzt */}
+        {film && mitAuftraggeber(formData.format) && (
+          <AuftraggeberFeld pid={pid} firma={project?.firma ?? null} auftraggeber={project?.auftraggeber ?? null}
+            darf={darf('production_company')} />
+        )}
       </FormSection>
 
       <FormSection icon={Calendar} title={tt(masterT.zeitraum)} anker="zeitraum" hinweise={ausDrehplan ? [] : hinweise(['shoot_start', 'shoot_end'])}>

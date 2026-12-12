@@ -26,6 +26,7 @@ import { rechnungenT as T } from '@/lib/texte/Rechnungen'
 import { parseISO } from 'date-fns'
 import { heuteISO } from '@/lib/utils'
 import { ZahlungenDialog } from './OffenePosten'
+import { auftraggeberNachProjekt } from '@/lib/auftraggeber'
 
 const STATUS: Record<string, { label: Record<Lang, string>; klasse: string }> = {
   entwurf:    { label: T.entwurf,    klasse: 'bg-muted text-muted-foreground' },
@@ -557,8 +558,13 @@ function RechnungBearbeiten({ firmaId, id }: { firmaId: number; id: number }) {
             </div>
             <div>
               <Label className="text-xs">{tt(T.projekt)}</Label>
+              {/* Ein Projekt mit Auftraggeber schlägt ihn vor, solange keiner gewählt ist (Stammdaten, AP ST6) */}
               <Select value={werte.project_id ? String(werte.project_id) : 'keines'}
-                onValueChange={v => setKopf({ ...werte, project_id: v === 'keines' ? null : Number(v) })}
+                onValueChange={v => {
+                  const projektId = v === 'keines' ? null : Number(v)
+                  const projekt = firmenProjekte.find((p: any) => Number(p.id) === projektId)
+                  setKopf({ ...werte, project_id: projektId, client_id: auftraggeberNachProjekt(werte.client_id, projekt, kunden || []) })
+                }}
                 disabled={!istEntwurf}>
                 <SelectTrigger aria-label={tt(T.projekt)} className="h-8 text-sm mt-1"><SelectValue placeholder={tt(T.ohneProjekt)} /></SelectTrigger>
                 <SelectContent>

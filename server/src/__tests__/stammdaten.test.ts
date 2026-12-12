@@ -18,7 +18,11 @@ vi.mock('../db', () => ({
       }
       if (sql.includes('SELECT owner_id FROM projects')) return { owner_id: 1 }
       if (sql.includes('FROM projects WHERE id')) {
-        return { id: 1, owner_id: 1, title: 'SALZWIND', synopsis: 'Alt', length_minutes: 118, status: 'Vorproduktion', format: 'Spielfilm', shoot_start: null }
+        return { id: 1, owner_id: 1, title: 'SALZWIND', synopsis: 'Alt', length_minutes: 118, status: 'Vorproduktion', format: 'Spielfilm', shoot_start: null, company_id: 7 }
+      }
+      // Kunde 11 gehört zur Firma 7 des Projekts, jeder andere nicht (AP ST6)
+      if (sql.includes('FROM company_clients WHERE id = ? AND company_id = ?')) {
+        return (werte ?? [])[0] === 11 && (werte ?? [])[1] === 7 ? { id: 11 } : undefined
       }
       return undefined
     }),
@@ -136,6 +140,8 @@ describe('Rechte der Stammdaten je Rolle', () => {
     ['Einstellungen', 'PUT', '/api/projects/1/settings', { currency: 'USD' }, ['200', '200', PRODUKTION, PRODUKTION, PRODUKTION]],
     // Produktionsfirma weiter nur Besitz, Admin und Produktion (AP ST5)
     ['Firma', 'PATCH', '/api/projects/1/company', { company_id: null }, ['200', '200', PRODUKTION, PRODUKTION, LESEN]],
+    // Auftraggeber wie die Firma (AP ST6)
+    ['Auftraggeber', 'PATCH', '/api/projects/1/client', { client_id: 11 }, ['200', '200', PRODUKTION, PRODUKTION, LESEN]],
   ]
 
   for (const [was, methode, pfad, rumpf, erwartet] of MATRIX) {
@@ -159,6 +165,18 @@ describe('Rechte der Stammdaten je Rolle', () => {
     expect(update[0]).toContain('languages=?, shooting_format=?, aspect_ratio=?')
     expect(update[1]).toEqual(expect.arrayContaining(Object.values(werk)))
     expect(await ruf('producer', 'PUT', '/api/projects/1', { aspect_ratio: 'x'.repeat(201) })).toBe('400 Das Bildformat hat höchstens 200 Zeichen')
+  })
+
+  // Ein Kunde einer fremden Firma stünde mit Anschrift auf der Rechnung zum Projekt (AP ST6)
+  it('nimmt als Auftraggeber nur einen Kunden der Firma des Projekts', async () => {
+    const { db } = await import('../db')
+    const FREMD = '400 Der Auftraggeber gehört nicht zur Firma des Projekts'
+    expect(await ruf('producer', 'PATCH', '/api/projects/1/client', { client_id: 11 })).toBe('200')
+    const update = vi.mocked(db.run).mock.calls.filter(([sql]) => String(sql).includes('SET client_id = ?')).at(-1)!
+    expect(update[1]).toEqual([11, 1])
+    expect(await ruf('producer', 'PATCH', '/api/projects/1/client', { client_id: 12 })).toBe(FREMD)
+    expect(await ruf('producer', 'PATCH', '/api/projects/1/client', { client_id: 'x' })).toBe(FREMD)
+    expect(await ruf('producer', 'PATCH', '/api/projects/1/client', { client_id: null })).toBe('200')
   })
 
   it('nennt bei mehreren gesperrten Feldern die Stufe, die alle erlaubt', async () => {
