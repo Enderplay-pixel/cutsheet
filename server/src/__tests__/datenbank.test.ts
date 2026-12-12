@@ -6920,6 +6920,22 @@ describe('Stammdaten: Drehzeitraum aus dem Drehplan (Seitenaufbau Stammdaten, AP
     const liste = (await hole('/api/projects', tokenInhaber)).daten
     expect(liste.find((x: any) => x.id === p).drehzeitraum).toEqual(projekt.drehzeitraum)
   })
+
+  // AP ST8: Status mit Phase wie im Dashboard (lib/phase.ts, R-5). Gemessen
+  // am 05.12.2026 standen 173 von 179 Filmprojekten auf "Vorproduktion" (S8)
+  it('GET /:id liefert die Phase aus den Drehtagen und den Hinweis status_veraltet', async () => {
+    const p = (await db.run("INSERT INTO projects (title, owner_id, status) VALUES (?, ?, 'Vorproduktion')", ['Phase ST8', nutzerId])).id
+    expect((await hole(`/api/projects/${p}`, tokenInhaber)).daten.phase).toEqual({ phase: 'vorbereitung', hinweis: null })
+
+    // Ein vergangener Drehtag, ein Reservetag danach zählt nicht (R-1)
+    await db.run("INSERT INTO shoot_days (project_id, day_number, date, status) VALUES (?, 1, '2020-01-10', 'Geplant'), (?, 2, '2020-01-20', 'Reserve')", [p, p])
+    expect((await hole(`/api/projects/${p}`, tokenInhaber)).daten.phase).toEqual({
+      phase: 'post', hinweis: { code: 'status_veraltet', letzter_drehtag: '2020-01-10', status: 'Vorproduktion' },
+    })
+
+    await db.run("UPDATE projects SET status = 'Postproduktion' WHERE id = ?", [p])
+    expect((await hole(`/api/projects/${p}`, tokenInhaber)).daten.phase).toEqual({ phase: 'post', hinweis: null })
+  })
 })
 
 describe('Stammdaten: Köpfe aus dem Stab (Seitenaufbau Stammdaten, AP ST3)', () => {

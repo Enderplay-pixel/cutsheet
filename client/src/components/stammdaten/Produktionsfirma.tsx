@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
 import { useT } from '@/lib/useT'
-import { masterT, projectsT } from '@/lib/i18n'
+import { projectsT } from '@/lib/i18n'
+import { FELD, TIPP } from './Abschnitt'
 import { stammdatenT } from '@/lib/texte/Stammdaten'
 
 /** Die verknüpfte Firma, wie `GET /projects/:id` sie schickt (`firmaLaden`). */
@@ -42,7 +43,7 @@ export function ProduktionsfirmaFeld({ pid, firma, darf, freitext, onFreitext }:
       // Die Seite Firma zählt ihre Projekte
       qc.invalidateQueries({ queryKey: ['firmen'] })
     },
-    onError: (e: any) => toast({ title: tt(masterT.speicherFehler), description: e?.message, variant: 'destructive' }),
+    onError: (e: any) => toast({ title: tt(stammdatenT.speicherFehler), description: e?.message, variant: 'destructive' }),
   })
 
   const titel = tt(stammdatenT.produktionsfirma)
@@ -54,24 +55,24 @@ export function ProduktionsfirmaFeld({ pid, firma, darf, freitext, onFreitext }:
   const anzeige = firma ? (firma.firmierung || firma.name) : ''
 
   return (
-    <div className="col-span-2">
+    <div className="sm:col-span-2">
       <Label className="text-xs text-muted-foreground">{titel}</Label>
       <div className="mt-1 space-y-2">
         {firma ? (
           <div className="text-sm">
             {eigene
-              ? <Link to={`/firma/${firma.id}`} className="font-medium underline-offset-2 hover:underline">{anzeige}</Link>
+              ? <Link to={`/firma/${firma.id}`} className={`${TIPP} font-medium underline-offset-2 hover:underline`}>{anzeige}</Link>
               : <span className="font-medium">{anzeige}</span>}
             {firma.ort && <p className="text-xs text-muted-foreground">{tt(stammdatenT.firmaSitz).replace('{ort}', firma.ort)}</p>}
           </div>
         ) : (
           <Input disabled={!darf} value={freitext} onChange={(e) => onFreitext(e.target.value)}
-            aria-label={titel} placeholder={tt(masterT.phFirma)} className="h-9" />
+            aria-label={titel} placeholder={tt(stammdatenT.phFirma)} className={FELD} />
         )}
         {darf && auswahl.length > 0 && (
           <Select value={firma ? String(firma.id) : ''} disabled={setzen.isPending}
             onValueChange={(v) => setzen.mutate(v === 'keine' ? null : Number(v))}>
-            <SelectTrigger className="h-9 w-full sm:w-72" aria-label={`${titel}: ${tt(stammdatenT.firmaVerknuepfen)}`}>
+            <SelectTrigger className={`${FELD} w-full sm:w-72`} aria-label={`${titel}: ${tt(stammdatenT.firmaVerknuepfen)}`}>
               <SelectValue placeholder={tt(stammdatenT.firmaVerknuepfen)} />
             </SelectTrigger>
             <SelectContent>

@@ -45,9 +45,11 @@ export const arbeitszeitT = {
     en: 'Travel time is entered per timesheet in minutes. Whether it is working time is set by your contract; unticked it does not count.',
     fr: 'Le temps de trajet se saisit par feuille de temps, en minutes. Votre contrat dit s’il compte ; sans coche, il ne compte pas.',
   },
+  // Die Daten füllt die Seite im Format der Sprache (AP ST8). Gemessen am
+  // 05.12.2026: en und fr zeigten "14.11.2026" im deutschen Format (S13)
   quelle: {
-    de: 'Quellen, Stand 14.11.2026: Arbeitszeitgesetz (§ 3 höchstens 10 Stunden, § 4 Pausen, § 5 elf Stunden Ruhezeit, § 11 Ersatzruhetag; Nachtzeit 23 bis 6 Uhr nach § 2). TV FFS laut ver.di vom 12.10.2024: höchstens 12 Stunden am Tag, über 10 zuschlagspflichtig. Die Prüfung meldet nach eingestellter Regel, sie sperrt nichts.',
-    en: 'Sources as of 14.11.2026: German Working Hours Act (§ 3 at most 10 hours, § 4 breaks, § 5 eleven hours of rest, § 11 substitute rest day; night 23:00 to 6:00 per § 2). TV FFS per ver.di of 12.10.2024: at most 12 hours a day, above 10 subject to surcharge. The check reports under the configured rule; it blocks nothing.',
-    fr: 'Sources au 14.11.2026 : loi allemande sur le temps de travail (§ 3 au plus 10 heures, § 4 pauses, § 5 onze heures de repos, § 11 jour de repos compensateur ; nuit de 23 h à 6 h selon § 2). TV FFS selon ver.di du 12.10.2024 : au plus 12 heures par jour, majoration au-delà de 10. Le contrôle signale selon la règle choisie, il ne bloque rien.',
+    de: 'Quellen, Stand {stand}: Arbeitszeitgesetz (§ 3 höchstens 10 Stunden, § 4 Pausen, § 5 elf Stunden Ruhezeit, § 11 Ersatzruhetag; Nachtzeit 23 bis 6 Uhr nach § 2). TV FFS laut ver.di vom {verdi}: höchstens 12 Stunden am Tag, über 10 zuschlagspflichtig. Die Prüfung meldet nach eingestellter Regel, sie sperrt nichts.',
+    en: 'Sources as of {stand}: German Working Hours Act (§ 3 at most 10 hours, § 4 breaks, § 5 eleven hours of rest, § 11 substitute rest day; night 23:00 to 6:00 per § 2). TV FFS per ver.di of {verdi}: at most 12 hours a day, above 10 subject to surcharge. The check reports under the configured rule; it blocks nothing.',
+    fr: 'Sources au {stand} : loi allemande sur le temps de travail (§ 3 au plus 10 heures, § 4 pauses, § 5 onze heures de repos, § 11 jour de repos compensateur ; nuit de 23 h à 6 h selon § 2). TV FFS selon ver.di du {verdi} : au plus 12 heures par jour, majoration au-delà de 10. Le contrôle signale selon la règle choisie, il ne bloque rien.',
   },
 } satisfies Record<string, Text>

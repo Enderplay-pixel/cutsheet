@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
 import { useT } from '@/lib/useT'
-import { masterT } from '@/lib/i18n'
+import { FELD, TIPP } from './Abschnitt'
 import { stammdatenT } from '@/lib/texte/Stammdaten'
 import { GRUPPEN, type Gruppe, type Koepfe } from '@/lib/koepfe'
 
@@ -47,7 +47,7 @@ export function KoepfeFelder({ pid, koepfe, darf }: { pid: number; koepfe: Koepf
     // Die Projektliste nennt die Regie
     qc.invalidateQueries({ queryKey: ['projects'] })
   }
-  const fehler = (e: any) => toast({ title: tt(masterT.speicherFehler), description: e?.message, variant: 'destructive' })
+  const fehler = (e: any) => toast({ title: tt(stammdatenT.speicherFehler), description: e?.message, variant: 'destructive' })
 
   const waehlen = useMutation({
     mutationFn: ({ eintrag, gruppe }: { eintrag: any; gruppe: Gruppe }) => api.crew.update(eintrag.id, { ...eintrag, role: NEU[gruppe].role }),
@@ -87,7 +87,7 @@ export function KoepfeFelder({ pid, koepfe, darf }: { pid: number; koepfe: Koepf
         const titel = tt(stammdatenT[g])
         const name = neu[g].trim()
         return (
-          <div key={g} className="col-span-2">
+          <div key={g} className="sm:col-span-2">
             <Label className="text-xs text-muted-foreground">{titel}</Label>
             <div className="mt-1 space-y-2">
               {gruppe.personen.length > 0 && (
@@ -95,7 +95,7 @@ export function KoepfeFelder({ pid, koepfe, darf }: { pid: number; koepfe: Koepf
                   {gruppe.personen.map((p, i) => (
                     <span key={p.crew_id}>
                       {i > 0 && ', '}
-                      <Link to={`/projects/${pid}/stabliste?person=${p.crew_id}`} className="font-medium underline-offset-2 hover:underline">{p.name}</Link>
+                      <Link to={`/projects/${pid}/stabliste?person=${p.crew_id}`} className={`${TIPP} font-medium underline-offset-2 hover:underline`}>{p.name}</Link>
                     </span>
                   ))}
                 </p>
@@ -105,7 +105,7 @@ export function KoepfeFelder({ pid, koepfe, darf }: { pid: number; koepfe: Koepf
                   <span className="font-medium">{gruppe.rueckfall}</span>
                   <span className="text-xs text-muted-foreground">{tt(stammdatenT.nichtImStab)}</span>
                   {darf && SPALTE[g] && (
-                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs" disabled={beschaeftigt}
+                    <Button type="button" size="sm" variant="outline" className="h-11 sm:h-7 text-xs" disabled={beschaeftigt}
                       onClick={() => uebernehmen.mutate({ name: gruppe.rueckfall!, gruppe: g })}>
                       {tt(stammdatenT.inStabUebernehmen)}
                     </Button>
@@ -125,7 +125,7 @@ export function KoepfeFelder({ pid, koepfe, darf }: { pid: number; koepfe: Koepf
                       const eintrag = waehlbar.find((c) => String(c.id) === id)
                       if (eintrag) waehlen.mutate({ eintrag, gruppe: g })
                     }}>
-                      <SelectTrigger className="h-9 w-full sm:w-56" aria-label={`${titel}: ${tt(stammdatenT.ausStab)}`}>
+                      <SelectTrigger className={`${FELD} w-full sm:w-56`} aria-label={`${titel}: ${tt(stammdatenT.ausStab)}`}>
                         <SelectValue placeholder={tt(stammdatenT.ausStab)} />
                       </SelectTrigger>
                       <SelectContent>
@@ -140,8 +140,8 @@ export function KoepfeFelder({ pid, koepfe, darf }: { pid: number; koepfe: Koepf
                     if (name && !beschaeftigt) anlegen.mutate({ name, gruppe: g })
                   }}>
                     <Input value={neu[g]} onChange={(e) => setNeu((n) => ({ ...n, [g]: e.target.value }))} maxLength={200}
-                      placeholder={tt(stammdatenT.neuImStab)} aria-label={`${titel}: ${tt(stammdatenT.neuImStab)}`} className="h-9" />
-                    <Button type="submit" size="sm" variant="outline" className="h-9 shrink-0" disabled={!name || beschaeftigt}
+                      placeholder={tt(stammdatenT.neuImStab)} aria-label={`${titel}: ${tt(stammdatenT.neuImStab)}`} className={FELD} />
+                    <Button type="submit" size="sm" variant="outline" className={`${FELD} shrink-0`} disabled={!name || beschaeftigt}
                       aria-label={`${titel}: ${tt(stammdatenT.neuImStab)}`}>
                       <Plus className="w-4 h-4" />
                     </Button>

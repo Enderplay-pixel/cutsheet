@@ -4,7 +4,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
 import { useT } from '@/lib/useT'
-import { masterT } from '@/lib/i18n'
+import { FELD } from './Abschnitt'
 import { stammdatenT } from '@/lib/texte/Stammdaten'
 import { rechnungenT } from '@/lib/texte/Rechnungen'
 import type { Firma } from './Produktionsfirma'
@@ -44,7 +44,7 @@ export function AuftraggeberFeld({ pid, firma, auftraggeber, darf }: {
       // Die Rechnung liest den Vorschlag aus der Projektliste
       qc.invalidateQueries({ queryKey: ['projects'] })
     },
-    onError: (e: any) => toast({ title: tt(masterT.speicherFehler), description: e?.message, variant: 'destructive' }),
+    onError: (e: any) => toast({ title: tt(stammdatenT.speicherFehler), description: e?.message, variant: 'destructive' }),
   })
 
   const titel = tt(stammdatenT.auftraggeber)
@@ -54,13 +54,13 @@ export function AuftraggeberFeld({ pid, firma, auftraggeber, darf }: {
   const waehlbar = darf && eigene && auswahl.length > 0
 
   return (
-    <div className="col-span-2">
+    <div className="sm:col-span-2">
       <Label className="text-xs text-muted-foreground">{titel}</Label>
       <div className="mt-1">
         {waehlbar ? (
           <Select value={auftraggeber ? String(auftraggeber.id) : ''} disabled={setzen.isPending}
             onValueChange={(v) => setzen.mutate(v === 'keiner' ? null : Number(v))}>
-            <SelectTrigger className="h-9 w-full sm:w-72" aria-label={titel}>
+            <SelectTrigger className={`${FELD} w-full sm:w-72`} aria-label={titel}>
               <SelectValue placeholder={tt(rechnungenT.waehlen)} />
             </SelectTrigger>
             <SelectContent>

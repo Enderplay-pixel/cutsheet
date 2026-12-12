@@ -225,21 +225,24 @@ export const uebersicht: Record<string, Schritt[]> = {
     },
   ],
 
+  // Stammdaten (Plan "CutSheet Seitenaufbau - Stammdaten", Abschnitt
+  // Einführung, AP ST8): Ziele sind die Anker der sieben Abschnitte; fehlt
+  // einer (Technik bei Creator, Geld und Absicherung unter der Produktion),
+  // fällt der Schritt weg. stammdatenSeite.test.ts hält Ziele und Anker zusammen.
   stammdaten: [
     {
       ziel: 'titel',
-      titel: { de: 'Die Grunddaten des Projekts', en: 'The project’s basic data', fr: 'Les données de base du projet' },
+      titel: { de: 'Alles über dein Projekt an einer Stelle', en: 'Everything about your project in one place', fr: 'Tout ton projet au même endroit' },
       text: {
-        de: 'Alles, was das Projekt als Ganzes beschreibt. Es gibt keinen Speichern-Knopf: Jede Eingabe wird nach einem Moment gespeichert, die Anzeige oben sagt, wann.',
-        en: 'Everything that describes the project as a whole. There is no save button: each entry is saved after a moment, and the indicator at the top tells you when.',
-        fr: "Tout ce qui décrit le projet dans son ensemble. Pas de bouton Enregistrer : chaque saisie est enregistrée après un instant, l'indicateur en haut te dit quand.",
+        de: 'Was hier steht, gilt überall: in Dispo, PDFs, Verträgen und im Förderantrag. Was andere Seiten pflegen, siehst du hier mit Link.',
+        en: 'What is entered here applies everywhere: call sheets, PDFs, contracts and the funding application. What other pages maintain is shown here with a link.',
+        fr: "Ce qui est saisi ici vaut partout : feuilles de service, PDF, contrats et dossier de financement. Ce que d'autres pages gèrent s'affiche ici avec un lien.",
       },
     },
     {
-      ziel: 'basisdaten',
-      titel: { de: 'Basisdaten', en: 'Basic data', fr: 'Données de base' },
+      ziel: 'werk',
+      titel: { de: 'Das Werk', en: 'The work', fr: "L'œuvre" },
       text: {
-        // Text des Plans für "Das Werk" (AP ST4); Überschrift und Anker bleiben bis ST8
         de: 'Titel, Format, Laufzeit, Sprachen und Kurzinhalt. Neben der Laufzeit steht, wie lang das Drehbuch ungefähr ist und wie das FFG den Film einordnet.',
         en: "Title, format, running time, languages and synopsis. Next to the running time: the script's estimated length and how the German FFG classifies the film.",
         fr: "Titre, format, durée, langues et résumé. À côté de la durée : la longueur estimée du scénario et le classement selon le FFG allemand.",
@@ -247,8 +250,8 @@ export const uebersicht: Record<string, Schritt[]> = {
       wirktAuf: [''],
     },
     {
-      ziel: 'kreativteam',
-      titel: { de: 'Kreativteam', en: 'Creative team', fr: 'Équipe créative' },
+      ziel: 'koepfe',
+      titel: { de: 'Wer es macht', en: 'Who makes it', fr: 'Qui le fait' },
       text: {
         de: 'Regie, Drehbuch, Produktion und Bildgestaltung kommen aus dem Stab. Wer fehlt, wird von hier aus im Stab angelegt. Dazu die Produktionsfirma.',
         en: 'Director, screenwriter, producer and cinematographer come from the crew list. Anyone missing is added to the crew from here. Plus the production company.',
@@ -257,17 +260,17 @@ export const uebersicht: Record<string, Schritt[]> = {
       wirktAuf: ['drehplan', 'stabliste', 'besetzung'],
     },
     {
-      ziel: 'zeitraum',
-      titel: { de: 'Zeitraum', en: 'Time frame', fr: 'Période' },
+      ziel: 'zeitplan',
+      titel: { de: 'Zeitplan', en: 'Schedule', fr: 'Calendrier' },
       text: {
-        de: 'Drehbeginn und Drehschluss. Sie gehen in den Förderantrag, den du im Budget ausgibst. Liegt das Ende vor dem Beginn, sagt die Seite es dir.',
-        en: 'First and last shoot day. They go into the funding application you export from the budget. If the end lies before the start, the page tells you.',
-        fr: "Début et fin du tournage. Ils figurent dans la demande d'aide que tu exportes depuis le budget. Si la fin précède le début, la page te le signale.",
+        de: 'Drehtage je Unit aus dem Drehplan, Fertigstellung aus dem Postplan. Solange der Drehplan leer ist, trägst du hier den geplanten Zeitraum ein.',
+        en: 'Shoot days per unit from the shooting schedule, completion from the post schedule. While the schedule is empty, enter the planned period here.',
+        fr: "Jours de tournage par équipe d'après le plan de travail, achèvement d'après le planning de post. Tant que le plan est vide, saisis ici la période prévue.",
       },
       wirktAuf: ['budget'],
     },
     {
-      // Aufnahme- und Bildformat (AP ST4); nur bei Filmprojekten, ohne Anker fällt der Schritt weg
+      // Nur bei Filmprojekten, ohne Anker fällt der Schritt weg
       ziel: 'technik',
       titel: { de: 'Technik', en: 'Technical', fr: 'Technique' },
       text: {
@@ -278,8 +281,8 @@ export const uebersicht: Record<string, Schritt[]> = {
       wirktAuf: ['kameraberichte', 'shotlist'],
     },
     {
-      // Geld und Absicherung (AP ST7); nur für die Produktion, ohne Anker fällt der Schritt weg.
-      // Kein "wirkt auf": Der Abschnitt liest nur, was Budget und Versicherungen pflegen
+      // Nur für die Produktion, ohne Anker fällt der Schritt weg. Kein "wirkt
+      // auf": Der Abschnitt liest nur, was Budget und Versicherungen pflegen
       ziel: 'absicherung',
       titel: { de: 'Geld und Absicherung', en: 'Money and cover', fr: 'Financement et assurances' },
       text: {
@@ -289,24 +292,14 @@ export const uebersicht: Record<string, Schritt[]> = {
       },
     },
     {
-      ziel: 'grundeinstellungen',
-      titel: { de: 'Grundeinstellungen für den Dreh', en: 'Basic settings for the shoot', fr: 'Réglages de base du tournage' },
+      ziel: 'regeln',
+      titel: { de: 'Regeln des Projekts', en: 'Project rules', fr: 'Règles du projet' },
       text: {
-        de: 'Standard-Calltime und Drehschluss übernimmt jede neue Tagesdispo und jeder neue Tagesbericht; mit dem Drehschluss rechnet auch der Jugendschutz, wenn die Dispo keine eigene Zeit hat. Die Mindestruhezeit prüfen Konfliktradar und Stundenzettel. Währung und Akzentfarbe gelten in den PDFs. Ändern dürfen das nur Admins des Projekts.',
-        en: 'Every new call sheet and daily report takes over the default call and wrap time; youth protection also uses the wrap time when the call sheet has no time of its own. The conflict radar and timesheets check the minimum rest period. Currency and accent colour apply in the PDFs. Only project admins can change these.',
-        fr: "Chaque nouvelle feuille de service et chaque nouveau rapport reprennent l'heure d'appel et de fin par défaut ; la protection des mineurs utilise aussi l'heure de fin si la feuille n'a pas d'heure propre. Le radar des conflits et les feuilles de temps vérifient le repos minimal. Devise et couleur d'accent valent pour les PDF. Seuls les admins du projet peuvent les modifier.",
+        de: 'Calltime, Ruhezeit, Arbeitstage, Bundesland und Arbeitszeit. Bei jeder Regel steht, wo sie wirkt.',
+        en: 'Call time, rest period, working days, federal state and working hours. Each rule shows where it applies.',
+        fr: 'Heure de convocation, repos, jours ouvrés, Land et temps de travail. Chaque règle indique où elle agit.',
       },
       wirktAuf: ['tagesdispo', 'tagesbericht', 'konfliktradar', 'timesheets'],
-    },
-    {
-      ziel: 'arbeitszeit',
-      titel: { de: 'Arbeitszeit nach Gesetz oder Tarif', en: 'Working time by law or agreement', fr: 'Temps de travail selon la loi ou la convention' },
-      text: {
-        de: 'Hier wählst du, wonach geprüft wird: Arbeitszeitgesetz oder Tarifvertrag (TV FFS). Stunden je Tagesgage ergeben den Stundensatz, die Sätze in Prozent die Zuschläge; ob die Fahrzeit zählt, ist ein Haken. Stundenzettel, Dispo, Konfliktradar und Lohnexport rechnen damit. Die Prüfung meldet, sie sperrt nichts.',
-        en: 'Here you choose what the check follows: the Working Hours Act or the collective agreement (TV FFS). Hours per day rate give the hourly rate, the percentages the surcharges; whether travel time counts is a tick box. Timesheets, call sheet, conflict radar and payroll export calculate with them. The check reports; it blocks nothing.',
-        fr: "Ici tu choisis la base du contrôle : la loi sur le temps de travail ou la convention collective (TV FFS). Les heures par cachet donnent le taux horaire, les pourcentages les majorations ; une case dit si le trajet compte. Feuilles de temps, feuille de service, radar des conflits et export de paie s'en servent. Le contrôle signale, il ne bloque rien.",
-      },
-      wirktAuf: ['timesheets', 'tagesdispo', 'konfliktradar'],
     },
     {
       ziel: 'team',

@@ -5,6 +5,7 @@ import { effektiveUnit } from '../lib/units'
 import { drehzeitraeume, drehzeitraumLaden, fertigstellungLaden } from '../lib/drehzeitraum'
 import { koepfeFuerProjekte, koepfeLaden } from '../lib/koepfe'
 import { ffgEinordnung, werkVorstopp } from '../lib/ffg'
+import { phase } from '../lib/phase'
 import { validate } from '../middleware/validate'
 import { ProjectSchema } from '../schemas'
 import { getUserProjectRole, requireMember, ROLE_RANK, EINSTELLUNGEN_STUFE, meldungFuerStufe } from '../middleware/projectAuth'
@@ -242,19 +243,25 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
   // Regie, Drehbuch, Produktion und Bildgestaltung aus dem Stab (AP ST3, R-8, R-9)
   // Vorstopp des Werks aus den Szenen, ohne entfallene (AP ST4, R-7)
   // Die verknüpfte Produktionsfirma (AP ST5) und der Auftraggeber (AP ST6)
-  const [drehzeitraum, fertigstellung, koepfe, szenen, firma, auftraggeber] = await Promise.all([
+  // Die Drehtage für die Phase wie das Dashboard (AP ST8, R-5)
+  const [drehzeitraum, fertigstellung, koepfe, szenen, firma, auftraggeber, tage] = await Promise.all([
     drehzeitraumLaden(db, project),
     fertigstellungLaden(db, projectId),
     koepfeLaden(db, projectId),
     db.all('SELECT pretimed_seconds, eighths FROM scenes WHERE project_id = ? AND omitted = false', [projectId]) as Promise<any[]>,
     firmaLaden(project.company_id),
     auftraggeberLaden(project.client_id),
+    db.all('SELECT id, date, status FROM shoot_days WHERE project_id = ?', [projectId]) as Promise<any[]>,
   ])
   // Einordnung nach FFG § 40 aus Laufzeit, Format und Herkunftsland (AP ST4, R-6)
   const ffg_einordnung = ffgEinordnung(project, (settings as any)?.country)
   const vorstopp = werkVorstopp(szenen ?? [])
+  // Phase aus den Drehtagen und der Hinweis status_veraltet, dieselbe Rechnung
+  // wie das Dashboard (lib/phase.ts, unverändert). Gemessen am 05.12.2026:
+  // 173 von 179 Filmprojekten standen auf "Vorproduktion" (S8).
+  const projektPhase = phase(project, tage ?? [], heuteISO())
 
-  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, ffg_einordnung, vorstopp, firma, auftraggeber, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
+  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, ffg_einordnung, vorstopp, firma, auftraggeber, phase: projektPhase, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
 })
 
 /**

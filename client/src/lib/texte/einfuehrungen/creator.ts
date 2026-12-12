@@ -497,8 +497,9 @@ export const creator: Record<string, Schritt[]> = {
       },
     },
     {
-      ziel: 'basisdaten',
-      titel: { de: 'Basisdaten', en: 'Basic data', fr: 'Données de base' },
+      // Seit AP ST8 heißt der Abschnitt "Das Werk", Anker werk
+      ziel: 'werk',
+      titel: { de: 'Das Werk', en: 'The work', fr: "L'œuvre" },
       text: {
         de: "Titel, Format, Status und Kurzinhalt. Der Titel steht sofort in Kopfleiste, Seitenleiste und auf der Hauptseite.",
         en: "Title, format, status and synopsis. The title shows at once in the header, sidebar and on the main page.",

@@ -20,7 +20,7 @@ type Absicherung = {
   versicherungshinweis: { code: 'keine' | 'endet'; datum: string } | null
 }
 
-const zeile = 'block rounded-md px-2 py-1.5 -mx-2 text-sm hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const zeile = 'block rounded-md px-2 py-3 sm:py-1.5 -mx-2 text-sm hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const warnung = 'flex items-start gap-1.5 text-amber-700 dark:text-amber-300'
 
 /**
@@ -47,7 +47,7 @@ export function AbsicherungFelder({ pid }: { pid: number }) {
 
   return (
     <>
-      <div className="col-span-2 sm:col-span-1">
+      <div className="min-w-0">
         <Label className="text-xs text-muted-foreground">{tt(stammdatenT.herstellungskosten)}</Label>
         <Link to={budget} className={zeile}>
           {data.herstellungskosten ? (
@@ -59,7 +59,7 @@ export function AbsicherungFelder({ pid }: { pid: number }) {
         </Link>
       </div>
 
-      <div className="col-span-2 sm:col-span-1">
+      <div className="min-w-0">
         <Label className="text-xs text-muted-foreground">{tt(stammdatenT.finanzierung)}</Label>
         <Link to={budget} className={zeile}>
           {f ? (
@@ -75,7 +75,7 @@ export function AbsicherungFelder({ pid }: { pid: number }) {
       </div>
 
       {(data.foerderer.length > 0 || kennzeichen > 0) && (
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           {kennzeichen > 0 && (
             <Link to={budget} className={`${zeile} ${warnung}`}>
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
@@ -102,7 +102,7 @@ export function AbsicherungFelder({ pid }: { pid: number }) {
         </div>
       )}
 
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <Label className="text-xs text-muted-foreground">{tt(versicherungenT.titel)}</Label>
         {hinweis && (
           <Link to={versicherungen} className={`${zeile} ${warnung}`}>
