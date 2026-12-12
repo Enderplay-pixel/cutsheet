@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useState, useRef, useEffect } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useNeueZeile } from '@/lib/neueZeile'
 import { meldeMassenLoeschung } from '@/lib/loeschen'
 import { massT } from '@/lib/texte/Massenaktion'
@@ -264,6 +264,10 @@ export function Component() {
 
   // Nach dem Anlegen steht der Cursor im Namen der neuen Zeile (AP D10)
   const neueZeile = useNeueZeile()
+  // Verweis aus den Stammdaten (AP ST3): ?person=<id> springt auf den Eintrag
+  const [suche] = useSearchParams()
+  const person = suche.get('person')
+  useEffect(() => { if (person) neueZeile(Number(person)) }, [person, neueZeile])
   const createMutation = useMutation({
     mutationFn: (dept: string) => api.crew.create(pid, { name: tt(crewT.neuesMitglied), department: dept, role: '' }),
     onSuccess: (neu: any) => { queryClient.invalidateQueries({ queryKey: ['crew', pid] }); neueZeile(neu?.id) },

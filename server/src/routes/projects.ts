@@ -3,6 +3,7 @@ import { db } from '../db'
 import { drehstand, istAktiv } from '../lib/drehstand'
 import { effektiveUnit } from '../lib/units'
 import { drehzeitraeume, drehzeitraumLaden, fertigstellungLaden } from '../lib/drehzeitraum'
+import { koepfeFuerProjekte, koepfeLaden } from '../lib/koepfe'
 import { validate } from '../middleware/validate'
 import { ProjectSchema } from '../schemas'
 import { getUserProjectRole, requireMember, ROLE_RANK, EINSTELLUNGEN_STUFE, meldungFuerStufe } from '../middleware/projectAuth'
@@ -23,8 +24,12 @@ const router = Router()
  * der Haupteinheit ist der 30.03.2027.
  */
 async function mitDrehzeitraum(projekte: any[]) {
-  const zeitraeume = await drehzeitraeume(db, projekte)
-  return projekte.map((p) => ({ ...p, drehzeitraum: zeitraeume.get(Number(p.id)) }))
+  // Dazu die Köpfe aus dem Stab (AP ST3): Die Liste nennt die Regie
+  const [zeitraeume, koepfe] = await Promise.all([
+    drehzeitraeume(db, projekte),
+    koepfeFuerProjekte(db, projekte.map((p) => p.id)),
+  ])
+  return projekte.map((p) => ({ ...p, drehzeitraum: zeitraeume.get(Number(p.id)), koepfe: koepfe.get(Number(p.id)) }))
 }
 
 /**
@@ -192,12 +197,14 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
   const my_role = (req as any).projectRole ?? 'admin'
   // Drehtage je Unit aus dem Drehplan, sonst der geplante Zeitraum der
   // Spalten; Fertigstellung aus dem Postplan (AP ST1, R-1 bis R-4)
-  const [drehzeitraum, fertigstellung] = await Promise.all([
+  // Regie, Drehbuch, Produktion und Bildgestaltung aus dem Stab (AP ST3, R-8, R-9)
+  const [drehzeitraum, fertigstellung, koepfe] = await Promise.all([
     drehzeitraumLaden(db, project),
     fertigstellungLaden(db, projectId),
+    koepfeLaden(db, projectId),
   ])
 
-  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
+  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, koepfe, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
 })
 
 /**

@@ -33,6 +33,7 @@ import { kalkulationsAufbau } from '../lib/kalkulationsAufbau'
 import { fassungenVergleichen, VERGLEICH_ART } from '../lib/kalkulation'
 import { istRaster, type Raster } from '../lib/cashflow'
 import { ladeCashflow } from '../lib/cashflowProjekt'
+import { koepfeLaden, kopfNamen } from '../lib/koepfe'
 
 const router = Router()
 
@@ -444,6 +445,8 @@ router.get('/projects/:projectId/pdf/drehplan', async (req: Request, res: Respon
 
   const openEighths = unscheduled.reduce((sum: number, sc: any) => sum + (Number(sc.eighths) || 0), 0)
 
+  // Regie und Produktion aus dem Stab (AP ST3)
+  const koepfe = kopfNamen(await koepfeLaden(db, req.params.projectId))
   const html = renderDocument({
     kind: 'Drehplan',
     title: project.title,
@@ -453,8 +456,8 @@ router.get('/projects/:projectId/pdf/drehplan', async (req: Request, res: Respon
       ? `${days.length} Drehtage · ${fmtDate(days[0].date)} bis ${fmtDate(days[days.length - 1].date)}`
       : 'Noch keine Drehtage angelegt',
     meta: [
-      { label: 'Regie', value: project.director },
-      { label: 'Produktion', value: project.producer },
+      { label: 'Regie', value: koepfe.regie },
+      { label: 'Produktion', value: koepfe.produktion },
       { label: 'Stand', value: fmtDate(new Date().toISOString()) },
     ],
     body:
@@ -635,6 +638,8 @@ export async function buildTagesdispoHtml(dayId: number | string): Promise<{ htm
 
   const html = renderCallSheetHtml({
     project,
+    // Regie und Produktion im Kopf aus dem Stab (AP ST3)
+    koepfe: kopfNamen(await koepfeLaden(db, day.project_id)),
     day,
     sheet,
     firma,
@@ -717,6 +722,7 @@ router.get('/projects/:projectId/pdf/stabliste', async (req, res) => {
     section(dept, table({ columns, rows: members }), `${members.length} Personen`)
   ).join('')
 
+  const koepfe = kopfNamen(await koepfeLaden(db, req.params.projectId))
   const html = renderDocument({
     kind: 'Stabliste',
     title: project.title,
@@ -724,8 +730,8 @@ router.get('/projects/:projectId/pdf/stabliste', async (req, res) => {
     accent: accentColor,
     subtitle: `${crew.length} Personen in ${Object.keys(byDept).length} Abteilungen`,
     meta: [
-      { label: 'Regie', value: project.director },
-      { label: 'Produktion', value: project.producer },
+      { label: 'Regie', value: koepfe.regie },
+      { label: 'Produktion', value: koepfe.produktion },
       { label: 'Stand', value: fmtDate(new Date().toISOString()) },
     ],
     footnote: 'Kontaktdaten - vertraulich, nur für den internen Gebrauch',
@@ -746,6 +752,7 @@ router.get('/projects/:projectId/pdf/besetzungsliste', async (req, res) => {
     [req.params.projectId]
   ) as any[]
 
+  const koepfe = kopfNamen(await koepfeLaden(db, req.params.projectId))
   const html = renderDocument({
     kind: 'Besetzungsliste',
     title: project.title,
@@ -753,7 +760,7 @@ router.get('/projects/:projectId/pdf/besetzungsliste', async (req, res) => {
     accent: accentColor,
     subtitle: `${cast.length} Rollen besetzt`,
     meta: [
-      { label: 'Regie', value: project.director },
+      { label: 'Regie', value: koepfe.regie },
       { label: 'Stand', value: fmtDate(new Date().toISOString()) },
     ],
     footnote: 'Kontaktdaten - vertraulich, nur für den internen Gebrauch',
@@ -1063,7 +1070,7 @@ router.get('/shoot-days/:dayId/pdf/tagesbericht', async (req: Request, res: Resp
   const user = (req as any).user
   if (!user) return res.status(401).json({ data: null, error: 'Nicht authentifiziert' })
 
-  const day = await db.get('SELECT sd.*, p.title as project_title, p.director, p.producer, p.id as project_id FROM shoot_days sd JOIN projects p ON sd.project_id = p.id WHERE sd.id = ?', [req.params.dayId]) as any
+  const day = await db.get('SELECT sd.*, p.title as project_title, p.id as project_id FROM shoot_days sd JOIN projects p ON sd.project_id = p.id WHERE sd.id = ?', [req.params.dayId]) as any
   if (!day) return res.status(404).json({ data: null, error: 'Drehtag nicht gefunden' })
 
   if (user.role !== 'admin' && await getUserProjectRole(user.id, day.project_id) === null)
@@ -1091,7 +1098,7 @@ router.get('/shoot-days/:dayId/pdf/tagesbericht', async (req: Request, res: Resp
     subtitle: fmtDateLong(day.date),
     meta: [
       { label: 'Projekt', value: day.project_title },
-      { label: 'Regie', value: day.director },
+      { label: 'Regie', value: kopfNamen(await koepfeLaden(db, day.project_id)).regie },
       { label: 'Stand', value: fmtDate(new Date().toISOString()) },
     ],
     body:
@@ -1191,10 +1198,11 @@ router.get('/projects/:projectId/pdf/shotlist', async (req, res) => {
     }
   }
 
+  const koepfe = kopfNamen(await koepfeLaden(db, req.params.projectId))
   const html = renderShotlistHtml({
     projectTitle: project.title,
-    director: project.director,
-    dop: project.dop,
+    director: koepfe.regie,
+    dop: koepfe.bildgestaltung,
     accent: accentColor,
     mode,
     groups: groupShots(shots, scenes, days, mode),
@@ -1339,11 +1347,14 @@ router.get('/projects/:projectId/pdf/screenplay', async (req, res) => {
 
   const scriptPages = layoutScreenplay(sceneInputs, { includeAnnotations })
 
+  // Autor ist das Drehbuch aus dem Stab, ohne Drehbuch keiner (AP ST3).
+  // Vorher stand hier die Regie als Autorin.
+  const koepfe = kopfNamen(await koepfeLaden(db, req.params.projectId))
   const front: typeof scriptPages = [
     buildTitlePage({
       title: project.title || 'Drehbuch',
-      author: project.director || undefined,
-      producer: project.producer || undefined,
+      author: koepfe.drehbuch || undefined,
+      producer: koepfe.produktion || undefined,
       dateLine: `Stand: ${new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: 'long', year: 'numeric' })}`,
       draftNote: includeAnnotations ? 'Fassung mit Notizen' : undefined,
     }),

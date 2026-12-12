@@ -5,6 +5,7 @@ import { requireAuth } from '../middleware/auth'
 import { sendEmail, isSmtpConfigured, appBaseUrl } from './emailService'
 import { maskiere } from '../lib/mailvorlagen'
 import { ROLE_RANK } from '../middleware/projectAuth'
+import { koepfeLaden, kopfNamen } from '../lib/koepfe'
 
 const router = Router()
 
@@ -136,7 +137,7 @@ router.delete('/projects/:id/invites/:iid', requireAuth, async (req: Request, re
 router.get('/invites/:token', async (req: Request, res: Response) => {
   const invite = await db.get(`
     SELECT pi.id, pi.token, pi.role, pi.label, pi.project_id, pi.expires_at,
-           p.title as project_title, p.director, p.genre, p.format
+           p.title as project_title, p.genre, p.format
     FROM project_invites pi
     JOIN projects p ON pi.project_id = p.id
     WHERE pi.token = ?
@@ -148,7 +149,9 @@ router.get('/invites/:token', async (req: Request, res: Response) => {
     return res.status(410).json({ data: null, error: 'Dieser Einladungslink ist abgelaufen' })
   }
 
-  return res.json({ data: invite, error: null })
+  // Regie aus dem Stab, sonst die alte Spalte (AP ST3)
+  const director = kopfNamen(await koepfeLaden(db, invite.project_id)).regie
+  return res.json({ data: { ...invite, director }, error: null })
 })
 
 // POST /api/invites/:token/accept  (requires auth)

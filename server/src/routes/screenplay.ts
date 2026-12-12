@@ -7,6 +7,7 @@ import { requireMember, getUserProjectRole, requireMemberVia, projectIdFromTable
 import { leseUeberschrift, mitUeberschrift } from '../lib/szenenUeberschrift'
 import { motivVerknuepfen } from '../lib/motive'
 import { fountainZeilen } from '../lib/fountainExport'
+import { koepfeLaden, kopfNamen } from '../lib/koepfe'
 import { figurVerknuepfen } from '../lib/figuren'
 import { ordneZu, naechsteNummer as buchstabenNummer, farbeFuer, fassungsName, vergleiche, FARBSCHLUESSEL, drehbuchGesperrt, type SzenenText, type Vorhandene } from '../lib/fassungen'
 
@@ -69,8 +70,11 @@ router.get('/projects/:projectId/screenplay', async (req, res) => {
 // ─── GET /api/projects/:projectId/screenplay/export.fountain ─────────────────
 // Drehbuch-Export im Fountain-Format (PreProducer-Parität: Export, nicht nur Import)
 router.get('/projects/:projectId/screenplay/export.fountain', async (req, res) => {
-  const project = await db.get('SELECT title, director FROM projects WHERE id = ?', [req.params.projectId]) as any
+  const project = await db.get('SELECT title FROM projects WHERE id = ?', [req.params.projectId]) as any
   if (!project) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
+  // Autor ist das Drehbuch aus dem Stab, ohne Drehbuch keiner (AP ST3).
+  // Gemessen am 05.12.2026: SALZWIND nannte hier die Regie als Autorin.
+  const autor = kopfNamen(await koepfeLaden(db, req.params.projectId)).drehbuch
 
   const scenes = await db.all(
     'SELECT * FROM scenes WHERE project_id = ? ORDER BY sort_order ASC, scene_number ASC',
@@ -79,7 +83,7 @@ router.get('/projects/:projectId/screenplay/export.fountain', async (req, res) =
 
   const lines: string[] = [
     `Title: ${project.title}`,
-    project.director ? `Author: ${project.director}` : '',
+    autor ? `Author: ${autor}` : '',
     `Draft date: ${new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}`,
     '',
   ].filter(l => l !== '')

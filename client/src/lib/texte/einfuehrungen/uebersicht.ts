@@ -249,9 +249,9 @@ export const uebersicht: Record<string, Schritt[]> = {
       ziel: 'kreativteam',
       titel: { de: 'Kreativteam', en: 'Creative team', fr: 'Équipe créative' },
       text: {
-        de: 'Regie, Produktion, Kamera und Produktionsfirma. Die Regie steht im Kopf von Drehplan-, Stab- und Besetzungsliste als PDF.',
-        en: 'Director, producer, camera and production company. The director appears in the header of the schedule, crew list and cast list PDFs.',
-        fr: "Réalisation, production, image et société de production. La réalisation figure en tête des PDF du plan de tournage, de la liste d'équipe et de la distribution.",
+        de: 'Regie, Drehbuch, Produktion und Bildgestaltung kommen aus dem Stab. Wer fehlt, wird von hier aus im Stab angelegt. Dazu die Produktionsfirma.',
+        en: 'Director, screenwriter, producer and cinematographer come from the crew list. Anyone missing is added to the crew from here. Plus the production company.',
+        fr: "Réalisation, scénario, production et image viennent de la liste équipe. Qui manque y est ajouté d'ici. Plus la société de production.",
       },
       wirktAuf: ['drehplan', 'stabliste', 'besetzung'],
     },

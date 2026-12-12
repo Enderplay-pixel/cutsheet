@@ -182,7 +182,8 @@ describe('parseDeptNotes', () => {
 
 describe('renderCallSheetHtml', () => {
   const data = {
-    project: { title: 'Sprachlos', director: 'Sarah Müller', producer: 'Lars Weber', production_company: 'RuhrCut' },
+    project: { title: 'Sprachlos', production_company: 'RuhrCut' },
+    koepfe: { regie: 'Sarah Müller', produktion: 'Lars Weber' },
     day: { day_number: 1, date: '2026-07-03' },
     sheet: {
       general_call: 7 * 60, shooting_call: 9 * 60, lunch_call: 13 * 60,

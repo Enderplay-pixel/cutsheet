@@ -5,6 +5,7 @@ import { generatePdf } from './pdf'
 import { kalkulationsAufbau } from '../lib/kalkulationsAufbau'
 import { ausKalkulation, zeilenAusKalkulation } from '../lib/kalkulation'
 import { drehzeitraumLaden } from '../lib/drehzeitraum'
+import { koepfeLaden, kopfNamen } from '../lib/koepfe'
 import {
   renderDocument, table, stats, section, definitions, badge, fmtMoney, fmtDate,
 } from '../lib/documentLayout'
@@ -31,6 +32,8 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
   // jeder Drehtag, auch Reserve, ausgefallene Tage und die 2. Unit, und der
   // Zeitraum kam aus den Spalten (SALZWIND: bis 26.03.2027 statt 30.03.2027).
   const zeitraum = await drehzeitraumLaden(db, project)
+  // Regie und Produktion aus dem Stab, sonst die alte Spalte (AP ST3)
+  const koepfe = kopfNamen(await koepfeLaden(db, pid))
   const drehtage = zeitraum.haupt?.tage ?? 0
   const von = zeitraum.haupt?.von ?? zeitraum.geplant?.von ?? null
   const bis = zeitraum.haupt?.bis ?? zeitraum.geplant?.bis ?? null
@@ -91,8 +94,8 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
       format: project.format,
       length_minutes: project.length_minutes,
       status: project.status,
-      director: project.director,
-      producer: project.producer,
+      director: koepfe.regie,
+      producer: koepfe.produktion,
       production_company: project.production_company,
       shoot_start: von,
       shoot_end: bis,
@@ -141,7 +144,7 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
         .filter(Boolean).join(' · '),
       meta: [
         { label: 'Produktionsfirma', value: project.production_company },
-        { label: 'Regie', value: project.director },
+        { label: 'Regie', value: koepfe.regie },
         { label: 'Stand', value: fmtDate(new Date().toISOString()) },
       ],
       body:
@@ -160,8 +163,8 @@ router.get('/projects/:pid/foerderantrag/export', async (req: Request, res: Resp
           { label: 'Genre', value: project.genre },
           { label: 'Format', value: project.format },
           { label: 'Laufzeit', value: project.length_minutes ? `${project.length_minutes} Min.` : null },
-          { label: 'Regie', value: project.director },
-          { label: 'Produktion', value: project.producer },
+          { label: 'Regie', value: koepfe.regie },
+          { label: 'Produktion', value: koepfe.produktion },
           { label: 'Produktionsfirma', value: project.production_company },
           // Geplant heißt: Der Drehplan hat noch keinen Tag (R-3)
           { label: 'Drehzeitraum', value: von && bis

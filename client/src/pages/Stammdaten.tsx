@@ -24,11 +24,14 @@ import { BUNDESLAENDER } from '@/lib/texte/Bundeslaender'
 import { arbeitszeitT as AZ } from '@/lib/texte/Arbeitszeit'
 import { stammdatenT } from '@/lib/texte/Stammdaten'
 import type { Drehzeitraum, Zeitraum } from '@/lib/drehzeitraum'
+import { KoepfeFelder } from '@/components/stammdaten/Koepfe'
 import { Checkbox } from '@/components/ui/checkbox'
 
 const FORMATS = ALL_FORMATS
 const STATUSES = ['Entwicklung', 'Vorproduktion', 'Produktion', 'Postproduktion', 'Abgeschlossen', 'Archiviert']
 const WAEHRUNGEN = ['EUR', 'USD', 'GBP', 'CHF']
+/** Die alten Freitextfelder der Köpfe, nur noch Rückfall (AP ST3, R-9) */
+const KOPF_SPALTEN = ['director', 'producer', 'dop']
 
 function FormSection({ icon: Icon, title, anker, hinweise = [], children }: { icon: any; title: string; anker?: string; hinweise?: string[]; children: React.ReactNode }) {
   return (
@@ -342,8 +345,10 @@ export function Component() {
       if (!(jahr >= 1900 && jahr <= 2200)) return
     }
     // Nur die Felder, die diese Rolle ändern darf: Ein inzwischen von der
-    // Produktion geänderter Titel käme sonst als alter Stand zurück
-    debouncedSave(Object.fromEntries(Object.entries(next).filter(([feld]) => darf(feld))))
+    // Produktion geänderter Titel käme sonst als alter Stand zurück. Die
+    // alten Spalten der Köpfe nie: Sie ändert nur "In den Stab übernehmen"
+    // (AP ST3), und der Stand beim Öffnen schriebe den Namen zurück.
+    debouncedSave(Object.fromEntries(Object.entries(next).filter(([feld]) => darf(feld) && !KOPF_SPALTEN.includes(feld))))
   }
 
   const [settingsData, setSettingsData] = useState<any>(null)
@@ -467,18 +472,8 @@ export function Component() {
       </FormSection>
 
       <FormSection icon={Building2} title={tt(masterT.kreativteam)} anker="kreativteam" hinweise={hinweise(['director', 'producer', 'dop', 'production_company'])}>
-        <Field label={tt(masterT.regie)}>
-          <Input disabled={!darf('director')} value={formData.director || ''} onChange={e => update('director', e.target.value)}
-            aria-label={tt(masterT.regie)} placeholder={tt(masterT.phRegie)} className="h-9" />
-        </Field>
-        <Field label={tt(masterT.produktion)}>
-          <Input disabled={!darf('producer')} value={formData.producer || ''} onChange={e => update('producer', e.target.value)}
-            aria-label={tt(masterT.produktion)} placeholder={tt(masterT.phProduktion)} className="h-9" />
-        </Field>
-        <Field label={tt(masterT.kamera)}>
-          <Input disabled={!darf('dop')} value={formData.dop || ''} onChange={e => update('dop', e.target.value)}
-            aria-label={tt(masterT.kamera)} placeholder={tt(masterT.phKamera)} className="h-9" />
-        </Field>
+        {/* Regie, Drehbuch, Produktion, Bildgestaltung aus dem Stab (AP ST3) */}
+        <KoepfeFelder pid={pid} koepfe={project?.koepfe} darf={darf('director')} />
         <Field label={tt(masterT.firma)}>
           <Input disabled={!darf('production_company')} value={formData.production_company || ''} onChange={e => update('production_company', e.target.value)}
             aria-label={tt(masterT.firma)} placeholder={tt(masterT.phFirma)} className="h-9" />

@@ -178,6 +178,8 @@ export function balanceColumns(
 
 export interface CallSheetData {
   project: any
+  /** Regie und Produktion aus dem Stab, sonst die alte Spalte (`lib/koepfe.ts`, AP ST3). */
+  koepfe?: { regie: string; produktion: string }
   day: any
   sheet: any
   /** Szenen des Tages inklusive Motiv und Figuren. */
@@ -214,7 +216,7 @@ const DEPT_NOTE_ROWS = [
 
 export function renderCallSheetHtml(data: CallSheetData): string {
   const accent = resolveAccent(data.accent)
-  const { project, day, sheet, scenes, cast, background, crew, advance, totalDays, firma, drehschluss, aufnahmeleitung } = data
+  const { project, day, sheet, scenes, cast, background, crew, advance, totalDays, firma, drehschluss, aufnahmeleitung, koepfe } = data
   const unitZeile = data.unit ? `<div class="n">${esc(data.unit)}</div>` : ''
   // Fahrdispo als eigener Block (AP E7)
   const fahrtenBlock = (data.fahrten ?? []).length === 0 ? '' : `
@@ -400,7 +402,7 @@ export function renderCallSheetHtml(data: CallSheetData): string {
       <b>${esc(firma?.name || project?.production_company || project?.title)}</b><br>
       ${firma && anschrift(firma.address, firma.zip, firma.city) ? `${esc(anschrift(firma.address, firma.zip, firma.city))}<br>` : ''}
       ${firma && (firma.phone || firma.email) ? `${esc([firma.phone, firma.email].filter(Boolean).join(' · '))}<br>` : ''}
-      ${project?.producer ? `${esc(project.producer)}<br>` : ''}
+      ${koepfe?.produktion ? `${esc(koepfe.produktion)}<br>` : ''}
       ${aufnahmeleitung ? `<b>${esc(aufnahmeleitung.rolle || 'Aufnahmeleitung')}:</b> ${esc([aufnahmeleitung.name, aufnahmeleitung.telefon].filter(Boolean).join(', '))}<br>` : ''}
       ${s.basecamp ? `<b>Basecamp:</b> ${esc(s.basecamp)}<br>` : ''}
     </td>
@@ -424,7 +426,7 @@ export function renderCallSheetHtml(data: CallSheetData): string {
 
 <table>
   <tr>
-    <td style="width:16%"><b>Regie</b><br>${esc(project?.director || '')}</td>
+    <td style="width:16%"><b>Regie</b><br>${esc(koepfe?.regie || '')}</td>
     <td style="width:24%"><b>Drehort</b><br>${esc(s.location_name || '')}
       ${anschrift(s.location_address, s.location_zip, s.location_city) ? `<br>${esc(anschrift(s.location_address, s.location_zip, s.location_city))}` : ''}</td>
     <td style="width:22%"><b>Nächstes Krankenhaus</b><br>${esc(s.hospital_name || '')}<br>${esc(s.hospital_address || '')}</td>

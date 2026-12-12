@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { OnboardingWizard } from '@/components/OnboardingWizard'
 import { useT } from '@/lib/useT'
 import { projectsT, uiT } from '@/lib/i18n'
+import { kopfText } from '@/lib/koepfe'
 import { useAuth } from '@/contexts/AuthContext'
 import { onboardingFormatT } from '@/lib/texte/komponenten/OnboardingWizard'
 
@@ -288,7 +289,8 @@ export function Component() {
                         <span className="mt-0.5 block text-[13px] text-muted-foreground truncate">
                           {[project.format ? formatName(project.format, tt) : null, project.genre,
                             project.length_minutes ? tt(projectsT.minuten).replace('{n}', String(project.length_minutes)) : null,
-                            project.director ? tt(projectsT.regieVon).replace('{name}', project.director) : null]
+                            // Regie aus dem Stab, sonst die alte Spalte (AP ST3)
+                            kopfText(project.koepfe?.regie) ? tt(projectsT.regieVon).replace('{name}', kopfText(project.koepfe?.regie)) : null]
                             .filter(Boolean).join(' · ')}
                         </span>
                       </span>

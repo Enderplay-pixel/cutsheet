@@ -6919,6 +6919,40 @@ describe('Stammdaten: Drehzeitraum aus dem Drehplan (Seitenaufbau Stammdaten, AP
   })
 })
 
+describe('Stammdaten: Köpfe aus dem Stab (Seitenaufbau Stammdaten, AP ST3)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+
+  // Gemessen am 05.12.2026: Der Fountain-Export von SALZWIND nannte die Regie
+  // als Autorin; Regie, Produktion und Kamera standen als Freitext neben dem Stab
+  it('GET /:id und die Liste liefern koepfe, der Fountain-Export nennt das Drehbuch', async () => {
+    const p = (await db.run('INSERT INTO projects (title, owner_id, director, producer) VALUES (?, ?, ?, ?)',
+      ['Köpfe ST3', nutzerId, 'Nele Brandt', 'Produktion Alt'])).id
+    const fountain = async () => (await fetch(`${basis}/api/projects/${p}/screenplay/export.fountain`,
+      { headers: { Authorization: `Bearer ${tokenInhaber}` } })).text()
+
+    let projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.koepfe.regie).toEqual({ personen: [], rueckfall: 'Nele Brandt' })
+    expect(projekt.koepfe.drehbuch).toEqual({ personen: [], rueckfall: null })
+    expect(await fountain()).not.toContain('Author:')
+
+    // "In den Stab übernehmen": Eintrag über die Stab-Route, dann die Spalte leeren
+    const regie = (await sende(`/api/projects/${p}/crew`, { name: 'Nele Brandt', role: 'Regie', department: 'Regie' })).daten
+    expect((await sende(`/api/projects/${p}`, { director: '' }, 'PUT')).status).toBe(200)
+    const buch = (await sende(`/api/projects/${p}/crew`, { name: 'Jo Autorin', role: 'Drehbuch', department: 'Regie' })).daten
+
+    projekt = (await hole(`/api/projects/${p}`, tokenInhaber)).daten
+    expect(projekt.director).toBe('')
+    expect(projekt.koepfe.regie).toEqual({ personen: [{ crew_id: regie.id, name: 'Nele Brandt' }], rueckfall: null })
+    expect(projekt.koepfe.drehbuch).toEqual({ personen: [{ crew_id: buch.id, name: 'Jo Autorin' }], rueckfall: null })
+    expect(projekt.koepfe.produktion).toEqual({ personen: [], rueckfall: 'Produktion Alt' })
+    expect(await fountain()).toContain('Author: Jo Autorin')
+
+    const liste = (await hole('/api/projects', tokenInhaber)).daten
+    expect(liste.find((x: any) => x.id === p).koepfe).toEqual(projekt.koepfe)
+  })
+})
+
 describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
   const sende = (pfad: string, koerper: any = {}, methode = 'POST', token = tokenInhaber) =>
     hole(pfad, token, { method: methode, body: JSON.stringify(koerper) })

@@ -14,6 +14,7 @@ import { drehstand, istAktiv, istHaupt, type Drehstand } from '../lib/drehstand'
 import { zeitText } from '../lib/vorstopp'
 import { wetterDerTage } from '../services/wetter'
 import { LAGE_DE, type Tageswetter } from '../lib/wetter'
+import { koepfeLaden, kopfNamen } from '../lib/koepfe'
 
 const router = Router()
 
@@ -100,7 +101,8 @@ router.get('/shoot-days/:dayId/morning-brief', async (req: Request, res: Respons
 
   res.json({
     data: {
-      project: { title: project.title, director: project.director },
+      // Regie aus dem Stab, sonst die alte Spalte (AP ST3)
+      project: { title: project.title, director: kopfNamen(await koepfeLaden(db, shootDay.project_id)).regie },
       shoot_day: { id: shootDay.id, day_number: shootDay.day_number, date: shootDay.date, status: shootDay.status, notes: shootDay.notes },
       general_call: generalCall,
       first_scene: scenes[0] || null,
@@ -368,7 +370,7 @@ router.get('/shoot-days/:dayId/morning-brief/pdf', async (req: Request, res: Res
     extraCss: TAGESBLATT_CSS,
     meta: [
       { label: 'Projekt', value: project.title },
-      { label: 'Regie', value: project.director },
+      { label: 'Regie', value: kopfNamen(await koepfeLaden(db, shootDay.project_id)).regie },
     ],
     body:
       stats([
