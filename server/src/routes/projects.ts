@@ -5,7 +5,7 @@ import { effektiveUnit } from '../lib/units'
 import { drehzeitraeume, drehzeitraumLaden, fertigstellungLaden } from '../lib/drehzeitraum'
 import { validate } from '../middleware/validate'
 import { ProjectSchema } from '../schemas'
-import { getUserProjectRole, requireMember, ROLE_RANK } from '../middleware/projectAuth'
+import { getUserProjectRole, requireMember, ROLE_RANK, EINSTELLUNGEN_STUFE, meldungFuerStufe } from '../middleware/projectAuth'
 import { requireAuth } from '../middleware/auth'
 import { heuteISO } from '../lib/datum'
 import { wochentageAus } from '../lib/board'
@@ -197,8 +197,69 @@ router.get('/:id', requireAuth, async (req: Request, res: Response) => {
     fertigstellungLaden(db, projectId),
   ])
 
-  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung }, error: null })
+  res.json({ data: { ...project as object, settings, my_role, drehzeitraum, fertigstellung, schreibbare_felder: schreibbareFelder(my_role) }, error: null })
 })
+
+/**
+ * Wer welches Feld der Stammdaten ändern darf (Plan Seitenaufbau Stammdaten,
+ * E3, AP ST2): Werk, Köpfe, Firma und geplanter Zeitraum ab Produktion, der
+ * Kurzinhalt ab Regie, die Technik ab Abteilungsleitung (die Spalten
+ * `shooting_format` und `aspect_ratio` kommen mit ST4). PUT /:id prüft danach,
+ * GET /:id schickt daraus `schreibbare_felder`.
+ *
+ * Gemessen am 05.12.2026 auf 767: Regie und Abteilungsleitung änderten Titel,
+ * Status und Drehzeitraum, weil PUT /:id ab Abteilungsleitung alles annahm.
+ */
+export const FELD_STUFE: Record<string, number> = {
+  title: ROLE_RANK.producer,
+  genre: ROLE_RANK.producer,
+  format: ROLE_RANK.producer,
+  length_minutes: ROLE_RANK.producer,
+  status: ROLE_RANK.producer,
+  director: ROLE_RANK.producer,
+  producer: ROLE_RANK.producer,
+  dop: ROLE_RANK.producer,
+  production_company: ROLE_RANK.producer,
+  shoot_start: ROLE_RANK.producer,
+  shoot_end: ROLE_RANK.producer,
+  synopsis: ROLE_RANK.director,
+  shooting_format: ROLE_RANK.dept_head,
+  aspect_ratio: ROLE_RANK.dept_head,
+}
+
+/**
+ * Felder, die diese Rolle ändern darf. `settings` steht für den ganzen Block
+ * PUT /:id/settings, dessen Stufe der Wächter prüft (`EINSTELLUNGEN_STUFE`).
+ */
+export function schreibbareFelder(rolle: string): string[] {
+  const rang = ROLE_RANK[rolle] ?? 0
+  const felder = Object.keys(FELD_STUFE).filter((feld) => rang >= FELD_STUFE[feld])
+  return rang >= EINSTELLUNGEN_STUFE ? [...felder, 'settings'] : felder
+}
+
+/** Gleich im Sinne der Rechteprüfung: leer ist leer, 118 ist "118". */
+function gleicherWert(alt: unknown, neu: unknown): boolean {
+  const norm = (w: unknown) => (w === null || w === undefined ? '' : String(w))
+  return norm(alt) === norm(neu)
+}
+
+/**
+ * Die Mindeststufe für eine Änderung an PUT /:id - oder 0, wenn die Rolle
+ * alles darf, was sich ändert. Geprüft wird nur, was sich gegenüber dem
+ * gespeicherten Stand ändert: Ältere Oberflächen schicken den ganzen
+ * Datensatz zurück, und der unveränderte Titel darf die Regie nicht daran
+ * hindern, den Kurzinhalt zu speichern.
+ */
+export function fehlendeStufe(rolle: string, bisher: Record<string, unknown>, body: Record<string, unknown>): number {
+  const rang = ROLE_RANK[rolle] ?? 0
+  let noetig = 0
+  for (const [feld, wert] of Object.entries(body)) {
+    const stufe = FELD_STUFE[feld]
+    if (stufe === undefined || wert === undefined || rang >= stufe) continue
+    if (!gleicherWert(bisher[feld], wert)) noetig = Math.max(noetig, stufe)
+  }
+  return noetig
+}
 
 /** Ein Datum im Format JJJJ-MM-TT zwischen 1900 und 2200, sonst false. */
 function gueltigesDatum(wert: unknown): boolean {
@@ -227,6 +288,14 @@ export function stammdatenFehler(laufzeit: unknown, beginn: unknown, ende: unkno
 router.put('/:id', requireAuth, async (req, res) => {
   const bisher = await db.get('SELECT * FROM projects WHERE id = ?', [req.params.id]) as any
   if (!bisher) return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
+
+  // Rechte je Feld (AP ST2, Tabelle FELD_STUFE)
+  const user = (req as any).user
+  const rolle = user.role === 'admin' ? 'admin' : await getUserProjectRole(user.id, Number(req.params.id))
+  if (rolle === null) return res.status(403).json({ data: null, error: 'Kein Zugriff auf dieses Projekt' })
+  const stufe = fehlendeStufe(rolle, bisher, req.body ?? {})
+  if (stufe > 0) return res.status(403).json({ data: null, error: meldungFuerStufe(stufe) })
+
   // Was nicht mitkommt, bleibt (vorher: NULL bzw. leere Synopsis)
   const b = { ...bisher, ...Object.fromEntries(Object.entries(req.body ?? {}).filter(([, w]) => w !== undefined)) }
   const { title, genre, format, length_minutes, status, synopsis, director, producer, dop, production_company, shoot_start, shoot_end } = b

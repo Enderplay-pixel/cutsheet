@@ -4,8 +4,8 @@ type Text = Record<Lang, string>
 
 /**
  * Texte der Stammdaten (Plan "CutSheet Seitenaufbau - Stammdaten", Abschnitt
- * Texte). Seit AP ST1 der Zeitplan; die übrigen Schlüssel und `masterT`
- * kommen mit AP ST8 hierher.
+ * Texte). Seit AP ST1 der Zeitplan, seit ST2 die Rechte; die übrigen
+ * Schlüssel und `masterT` kommen mit AP ST8 hierher.
  */
 export const stammdatenT = {
   drehtage: { de: '{n} Drehtage · {von} bis {bis}', en: '{n} shoot days · {von} to {bis}', fr: '{n} jours de tournage · du {von} au {bis}' },
@@ -16,4 +16,9 @@ export const stammdatenT = {
   geplant: { de: 'Geplant, solange der Drehplan keine Tage hat', en: 'Planned until the schedule has days', fr: "Prévu tant que le plan de travail n'a pas de jours" },
   kalendertage: { de: '{n} Kalendertage', en: '{n} calendar days', fr: '{n} jours calendaires' },
   fertigstellung: { de: 'Fertigstellung laut Postplan: {datum}', en: 'Completion per post schedule: {datum}', fr: 'Achèvement selon le planning de post : {datum}' },
+  // Rechte (AP ST2): gleichlautend mit den Meldungen des Servers
+  // (meldungFuerStufe in server/src/middleware/projectAuth.ts, MELDUNGEN in
+  // server/src/lib/meldungenText.ts); stammdaten.test.ts hält beide zusammen
+  nurProduktion: { de: 'Nur die Produktion kann das ändern.', en: 'Only production can change this.', fr: 'Seule la production peut modifier cela.' },
+  nurRegie: { de: 'Nur Regie und Produktion können das ändern.', en: 'Only the director and production can change this.', fr: 'Seules la réalisation et la production peuvent modifier cela.' },
 } satisfies Record<string, Text>

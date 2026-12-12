@@ -12,7 +12,8 @@ export interface ProjectPermissions {
   canEdit: boolean
   /** Darf Budget und Finanzierung bearbeiten (producer+) */
   canEditBudget: boolean
-  /** Darf Projekteinstellungen, Mitglieder, Einladungen verwalten (admin) */
+  /** Darf Mitglieder und Einladungen verwalten (admin). Die Regeln des Projekts
+   *  ändert seit AP ST2 die Produktion (`schreibbare_felder` aus GET /projects/:id) */
   canAdmin: boolean
   /** Mindestrang-Check */
   hasRole: (min: ProjectRole) => boolean

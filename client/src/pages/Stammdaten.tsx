@@ -22,7 +22,6 @@ import { masterT, navT, projectsT } from '@/lib/i18n'
 import { onboardingFormatT } from '@/lib/texte/komponenten/OnboardingWizard'
 import { BUNDESLAENDER } from '@/lib/texte/Bundeslaender'
 import { arbeitszeitT as AZ } from '@/lib/texte/Arbeitszeit'
-import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { stammdatenT } from '@/lib/texte/Stammdaten'
 import type { Drehzeitraum, Zeitraum } from '@/lib/drehzeitraum'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -31,7 +30,7 @@ const FORMATS = ALL_FORMATS
 const STATUSES = ['Entwicklung', 'Vorproduktion', 'Produktion', 'Postproduktion', 'Abgeschlossen', 'Archiviert']
 const WAEHRUNGEN = ['EUR', 'USD', 'GBP', 'CHF']
 
-function FormSection({ icon: Icon, title, anker, children }: { icon: any; title: string; anker?: string; children: React.ReactNode }) {
+function FormSection({ icon: Icon, title, anker, hinweise = [], children }: { icon: any; title: string; anker?: string; hinweise?: string[]; children: React.ReactNode }) {
   return (
     <div data-einfuehrung={anker} className="bg-card border border-border/60 rounded-xl p-6">
       <div className="flex items-center gap-2 mb-5">
@@ -39,6 +38,8 @@ function FormSection({ icon: Icon, title, anker, children }: { icon: any; title:
         <h2 className="text-sm font-semibold">{title}</h2>
       </div>
       <div className="grid grid-cols-2 gap-4">
+        {/* Einmal je Abschnitt, wer die gesperrten Felder ändern darf (AP ST2) */}
+        {hinweise.map(h => <p key={h} className="col-span-2 -mt-2 text-xs text-muted-foreground">{h}</p>)}
         {children}
       </div>
     </div>
@@ -282,8 +283,6 @@ function InviteSection({ pid }: { pid: number }) {
 }
 
 export function Component() {
-  const { darfSchreiben } = useSchreibrecht()
-  const { canAdmin } = useProjectPerms()
   const tt = useT()
   const { projectId } = useParams()
   const pid = Number(projectId)
@@ -321,6 +320,17 @@ export function Component() {
     onError: (e: any) => toast({ title: tt(masterT.speicherFehler), description: e?.message, variant: 'destructive' }),
   })
 
+  // Was diese Rolle ändern darf, sagt der Server (AP ST2, `FELD_STUFE` in
+  // server/src/routes/projects.ts); `settings` steht für die Regeln des
+  // Projekts. Vorher sperrte die Seite nur für Lesezugriff und die
+  // Einstellungen für alle außer Projekt-Admins - gemessen am 05.12.2026.
+  const schreibbar = new Set<string>(project?.schreibbare_felder ?? [])
+  const darf = (feld: string) => schreibbar.has(feld)
+  const darfRegeln = darf('settings')
+  // Einmal je Abschnitt, wer die gesperrten Felder ändern darf
+  const hinweise = (felder: string[]) => [...new Set(felder.filter(f => !darf(f))
+    .map(f => tt(f === 'synopsis' ? stammdatenT.nurRegie : stammdatenT.nurProduktion)))]
+
   const debouncedSave = useAutosave((data: any) => mutation.mutateAsync(data), 600).spaeter
   const update = (key: string, value: any) => {
     const next = { ...formData, [key]: value }
@@ -331,7 +341,9 @@ export function Component() {
       const jahr = Number(String(value).slice(0, 4))
       if (!(jahr >= 1900 && jahr <= 2200)) return
     }
-    debouncedSave(next)
+    // Nur die Felder, die diese Rolle ändern darf: Ein inzwischen von der
+    // Produktion geänderter Titel käme sonst als alter Stand zurück
+    debouncedSave(Object.fromEntries(Object.entries(next).filter(([feld]) => darf(feld))))
   }
 
   const [settingsData, setSettingsData] = useState<any>(null)
@@ -422,58 +434,58 @@ export function Component() {
         </div>
       </div>
 
-      <FormSection icon={Film} title={tt(masterT.basisdaten)} anker="basisdaten">
+      <FormSection icon={Film} title={tt(masterT.basisdaten)} anker="basisdaten" hinweise={hinweise(['title', 'format', 'status', 'genre', 'length_minutes', 'synopsis'])}>
         <Field label={tt(masterT.labelTitle)} full>
-          <Input disabled={!darfSchreiben} value={formData.title || ''} onChange={e => update('title', e.target.value)}
+          <Input disabled={!darf('title')} value={formData.title || ''} onChange={e => update('title', e.target.value)}
             aria-label={tt(masterT.labelTitle)} placeholder={tt(masterT.phTitel)} className="h-9 text-base font-medium" />
         </Field>
         <Field label={tt(masterT.labelFormat)}>
-          <Select value={formData.format || 'Kurzfilm'} onValueChange={v => update('format', v)} disabled={!darfSchreiben}>
+          <Select value={formData.format || 'Kurzfilm'} onValueChange={v => update('format', v)} disabled={!darf('format')}>
             <SelectTrigger className="h-9" aria-label={tt(masterT.labelFormat)}><SelectValue /></SelectTrigger>
             <SelectContent>{FORMATS.map(f => <SelectItem key={f} value={f}>{formatName(f)}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
         <Field label={tt(masterT.labelStatus)}>
-          <Select value={formData.status || 'Vorproduktion'} onValueChange={v => update('status', v)} disabled={!darfSchreiben}>
+          <Select value={formData.status || 'Vorproduktion'} onValueChange={v => update('status', v)} disabled={!darf('status')}>
             <SelectTrigger className="h-9" aria-label={tt(masterT.labelStatus)}><SelectValue /></SelectTrigger>
             <SelectContent>{STATUSES.map(s => <SelectItem key={s} value={s}>{statusName(s)}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
         <Field label={tt(masterT.labelGenre)}>
-          <Input disabled={!darfSchreiben} value={formData.genre || ''} onChange={e => update('genre', e.target.value)}
+          <Input disabled={!darf('genre')} value={formData.genre || ''} onChange={e => update('genre', e.target.value)}
             aria-label={tt(masterT.labelGenre)} placeholder={tt(masterT.phGenre)} className="h-9" />
         </Field>
         <Field label={tt(masterT.labelMinutes)}>
-          <Input disabled={!darfSchreiben} type="number" min={0} max={10000} value={formData.length_minutes || ''}
+          <Input disabled={!darf('length_minutes')} type="number" min={0} max={10000} value={formData.length_minutes || ''}
             onChange={e => update('length_minutes', Number(e.target.value))}
             aria-label={tt(masterT.labelMinutes)} placeholder={tt(masterT.phMinuten)} className="h-9" />
         </Field>
         <Field label={tt(masterT.labelSynopsis)} full>
-          <Textarea disabled={!darfSchreiben} value={formData.synopsis || ''} onChange={e => update('synopsis', e.target.value)}
+          <Textarea disabled={!darf('synopsis')} value={formData.synopsis || ''} onChange={e => update('synopsis', e.target.value)}
             aria-label={tt(masterT.labelSynopsis)} rows={3} className="resize-none text-sm" placeholder={tt(masterT.phSynopsis)} />
         </Field>
       </FormSection>
 
-      <FormSection icon={Building2} title={tt(masterT.kreativteam)} anker="kreativteam">
+      <FormSection icon={Building2} title={tt(masterT.kreativteam)} anker="kreativteam" hinweise={hinweise(['director', 'producer', 'dop', 'production_company'])}>
         <Field label={tt(masterT.regie)}>
-          <Input disabled={!darfSchreiben} value={formData.director || ''} onChange={e => update('director', e.target.value)}
+          <Input disabled={!darf('director')} value={formData.director || ''} onChange={e => update('director', e.target.value)}
             aria-label={tt(masterT.regie)} placeholder={tt(masterT.phRegie)} className="h-9" />
         </Field>
         <Field label={tt(masterT.produktion)}>
-          <Input disabled={!darfSchreiben} value={formData.producer || ''} onChange={e => update('producer', e.target.value)}
+          <Input disabled={!darf('producer')} value={formData.producer || ''} onChange={e => update('producer', e.target.value)}
             aria-label={tt(masterT.produktion)} placeholder={tt(masterT.phProduktion)} className="h-9" />
         </Field>
         <Field label={tt(masterT.kamera)}>
-          <Input disabled={!darfSchreiben} value={formData.dop || ''} onChange={e => update('dop', e.target.value)}
+          <Input disabled={!darf('dop')} value={formData.dop || ''} onChange={e => update('dop', e.target.value)}
             aria-label={tt(masterT.kamera)} placeholder={tt(masterT.phKamera)} className="h-9" />
         </Field>
         <Field label={tt(masterT.firma)}>
-          <Input disabled={!darfSchreiben} value={formData.production_company || ''} onChange={e => update('production_company', e.target.value)}
+          <Input disabled={!darf('production_company')} value={formData.production_company || ''} onChange={e => update('production_company', e.target.value)}
             aria-label={tt(masterT.firma)} placeholder={tt(masterT.phFirma)} className="h-9" />
         </Field>
       </FormSection>
 
-      <FormSection icon={Calendar} title={tt(masterT.zeitraum)} anker="zeitraum">
+      <FormSection icon={Calendar} title={tt(masterT.zeitraum)} anker="zeitraum" hinweise={ausDrehplan ? [] : hinweise(['shoot_start', 'shoot_end'])}>
         {ausDrehplan && zeitraum ? (
           // Aus dem Drehplan nur lesend: Haupteinheit und weitere Units
           // getrennt, nie zusammengezählt (R-2)
@@ -493,10 +505,10 @@ export function Component() {
           <>
             <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{tt(stammdatenT.geplant)}</p>
             <Field label={tt(masterT.drehbeginn)}>
-              <Input disabled={!darfSchreiben} type="date" min="1900-01-01" max="2200-12-31" value={formData.shoot_start || ''} onChange={e => update('shoot_start', e.target.value)} aria-label={tt(masterT.drehbeginn)} className="h-9" />
+              <Input disabled={!darf('shoot_start')} type="date" min="1900-01-01" max="2200-12-31" value={formData.shoot_start || ''} onChange={e => update('shoot_start', e.target.value)} aria-label={tt(masterT.drehbeginn)} className="h-9" />
             </Field>
             <Field label={tt(masterT.drehschluss)}>
-              <Input disabled={!darfSchreiben} type="date" min={formData.shoot_start || '1900-01-01'} max="2200-12-31" value={formData.shoot_end || ''} onChange={e => update('shoot_end', e.target.value)} aria-label={tt(masterT.drehschluss)} className="h-9" />
+              <Input disabled={!darf('shoot_end')} type="date" min={formData.shoot_start || '1900-01-01'} max="2200-12-31" value={formData.shoot_end || ''} onChange={e => update('shoot_end', e.target.value)} aria-label={tt(masterT.drehschluss)} className="h-9" />
             </Field>
             {endeVorBeginn ? (
               // Vorher stand hier eine negative Zahl ("-2 Drehtage" bei drei Tagen Rückstand)
@@ -518,13 +530,9 @@ export function Component() {
       </FormSection>
 
       {settingsData && (
-        <FormSection icon={Settings2} title={tt(masterT.einstellungen)} anker="grundeinstellungen">
-          {/* Der Server nimmt Einstellungen nur von Projekt-Admins an. Vorher
-              waren die Felder für alle mit Schreibrecht offen, gespeichert
-              wurde nichts (403) - gemessen am 01.11.2026 mit einem Produktionskonto. */}
-          {!canAdmin && <p className="col-span-2 text-xs text-muted-foreground">{tt(masterT.nurAdmins)}</p>}
+        <FormSection icon={Settings2} title={tt(masterT.einstellungen)} anker="grundeinstellungen" hinweise={hinweise(['settings'])}>
           <Field label={tt(masterT.labelDefaultCall)}>
-            <TimeInput disabled={!canAdmin}
+            <TimeInput disabled={!darfRegeln}
               value={settingsData.default_call_time}
               onChange={v => updateSetting('default_call_time', v)}
               label={tt(masterT.labelDefaultCall)}
@@ -532,7 +540,7 @@ export function Component() {
             />
           </Field>
           <Field label={tt(masterT.wrap)}>
-            <TimeInput disabled={!canAdmin}
+            <TimeInput disabled={!darfRegeln}
               value={settingsData.default_wrap_time}
               onChange={v => updateSetting('default_wrap_time', v)}
               label={tt(masterT.wrap)}
@@ -540,7 +548,7 @@ export function Component() {
             />
           </Field>
           <Field label={tt(masterT.turnaround)}>
-            <Input disabled={!canAdmin}
+            <Input disabled={!darfRegeln}
               type="number"
               min={8}
               max={24}
@@ -552,7 +560,7 @@ export function Component() {
             />
           </Field>
           <Field label={tt(masterT.waehrung)}>
-            <Select value={settingsData.currency || 'EUR'} onValueChange={v => updateSetting('currency', v)} disabled={!canAdmin}>
+            <Select value={settingsData.currency || 'EUR'} onValueChange={v => updateSetting('currency', v)} disabled={!darfRegeln}>
               <SelectTrigger className="h-9" aria-label={tt(masterT.waehrung)}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {WAEHRUNGEN.map(w => <SelectItem key={w} value={w}>{tt(masterT.waehrungen[w])}</SelectItem>)}
@@ -560,7 +568,7 @@ export function Component() {
             </Select>
           </Field>
           <Field label={tt(masterT.land)}>
-            <Input disabled={!canAdmin}
+            <Input disabled={!darfRegeln}
               value={settingsData.country ?? 'Deutschland'}
               onChange={e => updateSetting('country', e.target.value)}
               aria-label={tt(masterT.land)}
@@ -569,7 +577,7 @@ export function Component() {
             />
           </Field>
           <Field label={tt(masterT.bundesland)}>
-            <Select value={settingsData.state || 'keins'} onValueChange={v => updateSetting('state', v === 'keins' ? '' : v)} disabled={!canAdmin}>
+            <Select value={settingsData.state || 'keins'} onValueChange={v => updateSetting('state', v === 'keins' ? '' : v)} disabled={!darfRegeln}>
               <SelectTrigger className="h-9" aria-label={tt(masterT.bundesland)}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="keins">{tt(masterT.bundeslandKeins)}</SelectItem>
@@ -583,7 +591,7 @@ export function Component() {
                 <button
                   key={i}
                   type="button"
-                  disabled={!canAdmin}
+                  disabled={!darfRegeln}
                   aria-pressed={arbeitstage.has(i)}
                   aria-label={tt(masterT.arbeitstagName).replace('{tag}', wochentagName(i))}
                   onClick={() => arbeitstagUmschalten(i)}
@@ -602,10 +610,10 @@ export function Component() {
                 value={accentOf(settingsData.header_color)}
                 onChange={e => updateSetting('header_color', e.target.value)}
                 aria-label={tt(masterT.akzentWaehlen)}
-                disabled={!canAdmin}
+                disabled={!darfRegeln}
                 className="h-9 w-12 rounded cursor-pointer border border-border/60 bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-50"
               />
-              <Input disabled={!canAdmin}
+              <Input disabled={!darfRegeln}
                 value={accentOf(settingsData.header_color)}
                 onChange={e => updateSetting('header_color', e.target.value)}
                 className="h-9 font-mono"
@@ -630,9 +638,9 @@ export function Component() {
         }
         const tarif = settingsData.worktime_rule === 'tarif'
         return (
-          <FormSection icon={Clock} title={tt(AZ.abschnitt)} anker="arbeitszeit">
+          <FormSection icon={Clock} title={tt(AZ.abschnitt)} anker="arbeitszeit" hinweise={hinweise(['settings'])}>
             <Field label={tt(AZ.regel)}>
-              <Select value={settingsData.worktime_rule || 'gesetz'} onValueChange={v => updateSetting('worktime_rule', v)} disabled={!canAdmin}>
+              <Select value={settingsData.worktime_rule || 'gesetz'} onValueChange={v => updateSetting('worktime_rule', v)} disabled={!darfRegeln}>
                 <SelectTrigger className="h-9" aria-label={tt(AZ.regel)}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="gesetz">{tt(AZ.gesetz)}</SelectItem>
@@ -641,7 +649,7 @@ export function Component() {
               </Select>
             </Field>
             <Field label={tt(AZ.stundenJeGage)}>
-              <Input disabled={!canAdmin} type="number" min={1} max={24}
+              <Input disabled={!darfRegeln} type="number" min={1} max={24}
                 value={settingsData.hours_per_day_rate ?? 10}
                 onChange={e => updateSetting('hours_per_day_rate', Number(e.target.value))}
                 aria-label={tt(AZ.stundenJeGage)} className="h-9" />
@@ -652,7 +660,7 @@ export function Component() {
                 {(['elfte', 'ab_zwoelfte', 'nacht', 'sonntag', 'feiertag'] as const).map(art => (
                   <label key={art} className="text-[11px] text-muted-foreground space-y-1">
                     <span className="block">{tt(AZ[art])}</span>
-                    <Input disabled={!canAdmin} inputMode="decimal" placeholder="0"
+                    <Input disabled={!darfRegeln} inputMode="decimal" placeholder="0"
                       defaultValue={saetze[art] ?? ''}
                       onBlur={e => satzSetzen(art, e.target.value)}
                       aria-label={`${tt(AZ[art])} %`} className="h-9" />
@@ -662,15 +670,15 @@ export function Component() {
               <p className="text-[11px] text-muted-foreground mt-1">{tarif ? tt(AZ.tarifHinweis) : tt(AZ.gesetzHinweis)}</p>
             </Field>
             <Field label={tt(AZ.nachtVon)}>
-              <TimeInput disabled={!canAdmin} value={settingsData.night_from ?? 1380} onChange={v => updateSetting('night_from', v)} label={tt(AZ.nachtVon)} className="h-9 w-full" />
+              <TimeInput disabled={!darfRegeln} value={settingsData.night_from ?? 1380} onChange={v => updateSetting('night_from', v)} label={tt(AZ.nachtVon)} className="h-9 w-full" />
             </Field>
             <Field label={tt(AZ.nachtBis)}>
-              <TimeInput disabled={!canAdmin} value={settingsData.night_to ?? 360} onChange={v => updateSetting('night_to', v)} label={tt(AZ.nachtBis)} className="h-9 w-full" />
+              <TimeInput disabled={!darfRegeln} value={settingsData.night_to ?? 360} onChange={v => updateSetting('night_to', v)} label={tt(AZ.nachtBis)} className="h-9 w-full" />
             </Field>
             {/* Fahrzeit als Arbeitszeit: Schalter der Projektregel, Vorgabe aus (AP E8) */}
             <Field label={tt(AZ.fahrzeit)} full>
               <label className="flex items-start gap-2 text-sm">
-                <Checkbox disabled={!canAdmin} checked={settingsData.travel_counts === true}
+                <Checkbox disabled={!darfRegeln} checked={settingsData.travel_counts === true}
                   onCheckedChange={v => updateSetting('travel_counts', v === true)}
                   aria-label={tt(AZ.fahrzeitZaehlt)} className="mt-0.5" />
                 <span>
@@ -680,7 +688,7 @@ export function Component() {
               </label>
             </Field>
             {/* Beim Tarif die Nachtzeit vorschlagen, nicht still umstellen (Plan) */}
-            {tarif && canAdmin && (settingsData.night_from ?? 1380) !== 1320 && (
+            {tarif && darfRegeln && (settingsData.night_from ?? 1380) !== 1320 && (
               <Field label="" full>
                 <p className="text-[11px] text-muted-foreground">
                   {tt(AZ.nachtVorschlag)}{' '}

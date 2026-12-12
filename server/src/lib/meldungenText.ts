@@ -152,8 +152,10 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'drehtage muss eine Liste von Drehtag-Kennungen sein': { en: 'drehtage must be a list of shoot day ids', fr: 'drehtage doit être une liste d’identifiants de jours de tournage' },
   'entries muss eine Liste sein': { en: 'entries must be a list', fr: 'entries doit être une liste' },
   'Du hast nur Lesezugriff auf dieses Projekt.': { en: 'You only have read access to this project.', fr: 'Tu as uniquement un accès en lecture à ce projet.' },
-  'Diese Aktion erfordert mindestens Produzenten-Zugriff.': { en: 'This action requires at least producer access.', fr: 'Cette action nécessite au moins un accès producteur.' },
-  'Keine Berechtigung für diese Aktion.': { en: 'No permission for this action.', fr: 'Aucune autorisation pour cette action.' },
+  // Rechte je Stufe (meldungFuerStufe, AP ST2); Produktion und Regie gleichlautend mit stammdatenT
+  'Nur Projekt-Admins können das ändern.': { en: 'Only project admins can change this.', fr: 'Seuls les admins du projet peuvent modifier cela.' },
+  'Nur die Produktion kann das ändern.': { en: 'Only production can change this.', fr: 'Seule la production peut modifier cela.' },
+  'Nur Regie und Produktion können das ändern.': { en: 'Only the director and production can change this.', fr: 'Seules la réalisation et la production peuvent modifier cela.' },
   'Ein Drehtag braucht ein Datum (JJJJ-MM-TT)': { en: 'A shooting day needs a date (YYYY-MM-DD)', fr: 'Un jour de tournage a besoin d\'une date (AAAA-MM-JJ)' },
   'order muss eine Liste sein': { en: 'order must be a list', fr: 'order doit être une liste' },
   'Eintrag nicht gefunden': { en: 'Entry not found', fr: 'Entrée introuvable' },

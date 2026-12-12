@@ -262,14 +262,40 @@ export async function extractProjectId(method: string, path: string, body: any):
   return null
 }
 
+/**
+ * Die Regeln des Projekts (PUT /projects/:id/settings: Calltime, Ruhezeit,
+ * Währung, Bundesland, Arbeitstage, Arbeitszeit, Akzentfarbe) ändert die
+ * Produktion. Bis zum 12.12.2026 nur Projekt-Admins - gemessen am 05.12.2026
+ * auf 767: Die Produktion bekam 403 und durfte weder Währung noch Bundesland
+ * setzen, obwohl sie nach FFG § 40 Abs. 5 die Verantwortung trägt (Plan
+ * Seitenaufbau Stammdaten, E3, AP ST2). Auch GET /projects/:id liest diese
+ * Stufe für `schreibbare_felder`.
+ */
+export const EINSTELLUNGEN_STUFE = ROLE_RANK.producer
+
+/**
+ * Die Meldung nennt die Stufe, die eine Aktion verlangt, nicht die Rolle der
+ * Person. Gemessen am 05.12.2026 auf 767 (AP ST2, Befund S6): An den
+ * Einstellungen, die damals nur Projekt-Admins änderten, bekamen Regie und
+ * Abteilungsleitung "mindestens Produzenten-Zugriff", die Produktion "Keine
+ * Berechtigung". Die Sätze für Produktion und Regie stehen gleichlautend in
+ * client/src/lib/texte/Stammdaten.ts (`nurProduktion`, `nurRegie`).
+ */
+export function meldungFuerStufe(rang: number): string {
+  if (rang >= ROLE_RANK.admin) return 'Nur Projekt-Admins können das ändern.'
+  if (rang >= ROLE_RANK.producer) return 'Nur die Produktion kann das ändern.'
+  if (rang >= ROLE_RANK.director) return 'Nur Regie und Produktion können das ändern.'
+  return 'Du hast nur Lesezugriff auf dieses Projekt.'
+}
+
 // ─── Route-level permission matrix ────────────────────────────────────────────
 // Maps path pattern → minimum role rank required to mutate
 const ROUTE_OVERRIDES: Array<[RegExp, number]> = [
   // Budget: producer+ only
   [/\/budget/,    ROLE_RANK.producer],
   [/\/financing/, ROLE_RANK.producer],
-  // Project settings, invites, members: admin only
-  [/\/settings$/, ROLE_RANK.admin],
+  // Regeln des Projekts ab Produktion; Einladungen und Mitglieder nur Admin
+  [/\/settings$/, EINSTELLUNGEN_STUFE],
   [/\/invites/,   ROLE_RANK.admin],
   [/\/members/,   ROLE_RANK.admin],
   // Drehplan versions: producer+
@@ -341,13 +367,7 @@ export async function projectWriteGuard(req: Request, res: Response, next: NextF
   const requiredRank = minRankForPath(path)
 
   if (userRank < requiredRank) {
-    const roleLabels: Record<string, string> = {
-      read_only: 'Du hast nur Lesezugriff auf dieses Projekt.',
-      dept_head: 'Diese Aktion erfordert mindestens Produzenten-Zugriff.',
-      director:  'Diese Aktion erfordert mindestens Produzenten-Zugriff.',
-    }
-    const msg = roleLabels[role] ?? 'Keine Berechtigung für diese Aktion.'
-    return res.status(403).json({ data: null, error: msg })
+    return res.status(403).json({ data: null, error: meldungFuerStufe(requiredRank) })
   }
 
   // Attach resolved role to request for downstream use

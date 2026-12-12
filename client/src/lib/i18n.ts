@@ -764,7 +764,6 @@ export const masterT = {
   drehschluss:        { en: 'Last shoot day',        de: 'Drehschluss',             fr: 'Fin du tournage'         },
   endeVorBeginn:      { en: 'The last shoot day is before the first', de: 'Drehschluss liegt vor dem Drehbeginn', fr: 'La fin du tournage précède le début' },
   einstellungen:      { en: 'Production settings',   de: 'Produktionseinstellungen', fr: 'Paramètres de production' },
-  nurAdmins:          { en: 'Only project admins can change the production settings.', de: 'Nur Projekt-Admins können die Produktionseinstellungen ändern.', fr: 'Seuls les administrateurs du projet peuvent modifier les paramètres de production.' },
   wrap:               { en: 'Default wrap time',     de: 'Standard-Drehschluss', fr: 'Heure de fin par défaut (wrap)' },
   turnaround:         { en: 'Minimum turnaround (hours)', de: 'Mindest-Ruhezeit (Stunden)', fr: 'Temps de repos minimum (heures)' },
   waehrung:           { en: 'Currency',              de: 'Währung',                 fr: 'Devise'                  },
