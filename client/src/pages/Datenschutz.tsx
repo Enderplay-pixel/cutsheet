@@ -24,6 +24,8 @@ export function Component() {
       <p>{tt(d.mailText)}</p>
       <h3>{tt(d.pushTitel)}</h3>
       <p>{tt(d.pushText)}</p>
+      <h3>{tt(d.aboTitel)}</h3>
+      <p>{tt(d.aboText)}</p>
       <h3>{tt(d.analyseTitel)}</h3>
       <p>{tt(d.analyseText)}</p>
       <h3>{tt(d.lokalTitel)}</h3>

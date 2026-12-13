@@ -1,26 +1,104 @@
 import { Router, Request, Response } from 'express'
+import crypto from 'crypto'
 import ical from 'ical-generator'
 import { db } from '../db'
 import { optionalAuth } from '../middleware/auth'
+import { requireMember, getUserProjectRole } from '../middleware/projectAuth'
 import { berlinZeitpunkt } from '../lib/datum'
 import { fristVon, FRIST_DREHTAG_SQL } from '../lib/aufgabenFrist'
 import { darfSehen } from '../lib/aufgabenRechte'
 import { istEigeneAufgabe } from '../lib/konto'
 import { plusTage } from '../lib/board'
-import { kontoLesen } from './tasks'
+import { kontoVon } from './tasks'
 
 const router = Router()
+
+/** Das Konto, für das der Kalender gebaut wird: angemeldet (Knopf) oder aus dem Abo. */
+type KalenderKonto = { id: number; role?: string }
 
 // GET /api/projects/:pid/calendar/export.ics
 // Optional query: ?from=YYYY-MM-DD&to=YYYY-MM-DD
 router.get('/projects/:pid/calendar/export.ics', optionalAuth, async (req: Request, res: Response) => {
-  const projectId = parseInt(req.params.pid)
   const { from, to } = req.query as { from?: string; to?: string }
-
-  const project = await db.get('SELECT id, title FROM projects WHERE id = ?', [projectId])
-  if (!project) {
+  const kalender = await kalenderBauen(parseInt(req.params.pid), (req as any).user, from, to)
+  if (kalender === null) {
     return res.status(404).json({ data: null, error: 'Projekt nicht gefunden' })
   }
+  return kalenderSenden(res, kalender)
+})
+
+// ── Kalender-Abo mit eigener Adresse (Aufgaben-Plan AU4b) ────────────────────
+//
+// Florian, 13.12.2026: "Ja, echtes Abo", je Konto und Projekt. Bis dahin gab es
+// die Datei nur hinter dem Knopf mit Anmeldung; ein Kalenderprogramm kann so
+// nichts abonnieren und holt nie von selbst nach. Die Adresse trägt einen
+// Schlüssel mit 256 Bit Zufall, gespeichert ist nur sein SHA-256. Hinter ihr
+// steht dieselbe Funktion wie hinter dem Knopf (`kalenderBauen`), kein zweiter
+// Weg zu den Daten; die Rolle wird bei jedem Abruf neu gelesen.
+
+/** base64url von 32 Byte: 43 Zeichen. Alles andere ist kein Schlüssel. */
+const SCHLUESSEL = /^[A-Za-z0-9_-]{43}$/
+const hashVon = (schluessel: string) => crypto.createHash('sha256').update(schluessel, 'utf8').digest('hex')
+
+// GET /api/projects/:projectId/kalender-abo - ob das eigene Abo besteht. Die
+// Adresse selbst gibt es nur beim Erzeugen, danach steht nur ihr Hash da.
+router.get('/projects/:projectId/kalender-abo', requireMember, async (req: Request, res: Response) => {
+  const abo = await db.get('SELECT created_at FROM kalender_abos WHERE user_id = ? AND project_id = ?',
+    [(req as any).user.id, Number(req.params.projectId)])
+  return res.json({ data: { aktiv: !!abo, angelegt_am: abo?.created_at ?? null }, error: null })
+})
+
+// POST /api/projects/:projectId/kalender-abo - neue Adresse. Gab es schon
+// eine, gilt sie ab sofort nicht mehr ("Link erneuern").
+router.post('/projects/:projectId/kalender-abo', requireMember, async (req: Request, res: Response) => {
+  const schluessel = crypto.randomBytes(32).toString('base64url')
+  const abo = await db.get(
+    `INSERT INTO kalender_abos (user_id, project_id, schluessel_hash) VALUES (?, ?, ?)
+     ON CONFLICT (user_id, project_id) DO UPDATE SET schluessel_hash = EXCLUDED.schluessel_hash, created_at = NOW()
+     RETURNING created_at`,
+    [(req as any).user.id, Number(req.params.projectId), hashVon(schluessel)])
+  return res.json({ data: { aktiv: true, angelegt_am: abo.created_at, pfad: `/api/kalender-abo/${schluessel}.ics` }, error: null })
+})
+
+// DELETE /api/projects/:projectId/kalender-abo - Abo beenden, die Adresse gilt ab sofort nicht mehr
+router.delete('/projects/:projectId/kalender-abo', requireMember, async (req: Request, res: Response) => {
+  await db.run('DELETE FROM kalender_abos WHERE user_id = ? AND project_id = ?',
+    [(req as any).user.id, Number(req.params.projectId)])
+  return res.json({ data: { aktiv: false, angelegt_am: null }, error: null })
+})
+
+// GET /api/kalender-abo/:schluessel.ics - ohne Anmeldung, für das Kalenderprogramm.
+// Wer nicht mehr Mitglied ist, bekommt 404 wie bei einem unbekannten
+// Schlüssel; wessen Rolle gesunken ist, bekommt, was die neue Rolle sieht.
+router.get('/kalender-abo/:schluessel.ics', async (req: Request, res: Response) => {
+  const { schluessel } = req.params
+  const abo = SCHLUESSEL.test(schluessel)
+    ? await db.get(
+        `SELECT a.project_id, u.id, u.role FROM kalender_abos a JOIN users u ON u.id = a.user_id
+          WHERE a.schluessel_hash = ?`, [hashVon(schluessel)])
+    : null
+  const mitglied = abo && (abo.role === 'admin' || await getUserProjectRole(abo.id, abo.project_id) !== null)
+  const kalender = mitglied ? await kalenderBauen(abo.project_id, { id: abo.id, role: abo.role }) : null
+  if (kalender === null) {
+    return res.status(404).json({ data: null, error: 'Kalender-Abo nicht gefunden' })
+  }
+  return kalenderSenden(res, kalender)
+})
+
+function kalenderSenden(res: Response, kalender: string) {
+  res.set('Content-Type', 'text/calendar; charset=utf-8')
+  res.set('Content-Disposition', 'attachment; filename="cutsheet.ics"')
+  return res.send(kalender)
+}
+
+/**
+ * Der Kalender eines Projekts, wie ihn ein Konto sieht: Termine und Drehtage
+ * für alle, Call Times und Fristen des Kontos. Knopf und Abo (AU4b) lesen
+ * beide hier. `null`, wenn es das Projekt nicht gibt.
+ */
+async function kalenderBauen(projectId: number, konto: KalenderKonto | undefined, from?: string, to?: string): Promise<string | null> {
+  const project = await db.get('SELECT id, title FROM projects WHERE id = ?', [projectId])
+  if (!project) return null
 
   const cal = ical({ name: project.title || 'CutSheet Kalender' })
 
@@ -71,8 +149,8 @@ router.get('/projects/:pid/calendar/export.ics', optionalAuth, async (req: Reque
   }
 
   // ── Authenticated user's call sheet entries ───────────────────────────────
-  if (req.user) {
-    const userId = req.user.id
+  if (konto) {
+    const userId = konto.id
 
     // Find all crew/cast records linked to this user (by email match)
     const userRecord = await db.get('SELECT email FROM users WHERE id = ?', [userId])
@@ -94,13 +172,11 @@ router.get('/projects/:pid/calendar/export.ics', optionalAuth, async (req: Reque
       }
     }
 
-    await appendAufgabenFristen(cal, req, projectId, from, to)
+    await appendAufgabenFristen(cal, konto, projectId, from, to)
   }
 
-  res.set('Content-Type', 'text/calendar; charset=utf-8')
-  res.set('Content-Disposition', 'attachment; filename="cutsheet.ics"')
-  return res.send(cal.toString())
-})
+  return cal.toString()
+}
 
 /**
  * Fristen der eigenen offenen Aufgaben als ganztägige Termine (Aufgaben-Plan
@@ -113,8 +189,8 @@ router.get('/projects/:pid/calendar/export.ics', optionalAuth, async (req: Reque
  * Drehtag. Die UID ist je Aufgabe fest: ein Kalender, der die Datei neu
  * einliest, verschiebt den Termin, statt einen zweiten anzulegen.
  */
-async function appendAufgabenFristen(cal: ReturnType<typeof ical>, req: Request, projectId: number, from?: string, to?: string) {
-  const konto = await kontoLesen(req, projectId)
+async function appendAufgabenFristen(cal: ReturnType<typeof ical>, wer: KalenderKonto, projectId: number, from?: string, to?: string) {
+  const konto = await kontoVon(wer, projectId)
   const eigen = { userId: konto.kontoId, crew: konto.personen, abteilungen: konto.abteilungen }
   const aufgaben = await db.all(
     `SELECT t.id, t.title, t.description, t.due_date, t.due_offset_days, t.shoot_day_id,

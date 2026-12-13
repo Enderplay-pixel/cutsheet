@@ -7598,6 +7598,89 @@ describe('Fristen im Kalender-Abo (Aufgaben-Plan AU4)', () => {
   })
 })
 
+describe('Kalender-Abo mit eigener Adresse (Aufgaben-Plan AU4b)', () => {
+  it('liefert ohne Anmeldung dieselbe Datei wie der Knopf, nur der Hash steht in der Tabelle, Rechte gelten beim Abruf', async () => {
+    const { signToken } = await import('../middleware/auth')
+    const crypto = await import('crypto')
+    const neu = async (sql: string, werte: any[]) => (await db.run(sql, werte)).id as number
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU4b Abo', nutzerId])
+    const mail = `au4b-kamera-${p}@example.com`
+    const konto = await neu("INSERT INTO users (email, password_hash, name, role) VALUES (?, 'x', ?, 'user')", [mail, mail])
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'dept_head')", [p, konto])
+    const token = signToken({ id: konto, email: mail, name: mail, role: 'user' })
+    const nele = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Nele Krüger', 'Kamera', ?)", [p, mail])
+    await neu("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-04-10')", [p])
+    const aufgabe = (titel: string, crew: number | null, abteilung: string, datum: string) =>
+      neu("INSERT INTO project_tasks (project_id, title, assignee_crew_id, department, due_date, status) VALUES (?, ?, ?, ?, ?, 'offen')",
+        [p, titel, crew, abteilung, datum])
+    const filterset = await aufgabe('Filterset bestätigen', nele, 'Produktion', '2027-04-05')
+    const akkus = await aufgabe('Akkus laden', null, 'Kamera', '2027-04-07')
+
+    /** Ohne Zeitstempel und ohne die zufälligen UIDs der Termine ohne feste UID. */
+    const vergleichbar = (text: string) => text.replace(/\r\n[ \t]/g, '').split('\r\n')
+      .filter((z) => !z.startsWith('DTSTAMP:') && !(z.startsWith('UID:') && !z.startsWith('UID:aufgabe-'))).join('\n')
+    const fristen = (text: string) => [...text.matchAll(/^UID:(aufgabe-\d+)@cutsheet/gm)].map((m) => m[1]).sort()
+    const abrufen = async (pfad: string) => {
+      const antwort = await fetch(`${basis}${pfad}`)
+      return { status: antwort.status, text: await antwort.text(), typ: antwort.headers.get('content-type') }
+    }
+    const aboAnlegen = async () => {
+      const r = await hole(`/api/projects/${p}/kalender-abo`, token, { method: 'POST' })
+      expect(r.status).toBe(200)
+      return r.daten.pfad as string
+    }
+
+    expect((await hole(`/api/projects/${p}/kalender-abo`, token)).daten).toEqual({ aktiv: false, angelegt_am: null })
+    const pfad = await aboAnlegen()
+    expect(pfad).toMatch(/^\/api\/kalender-abo\/[A-Za-z0-9_-]{43}\.ics$/)
+    const schluessel = pfad.slice('/api/kalender-abo/'.length, -'.ics'.length)
+    // In der Tabelle nur der Hash, nie der Schlüssel; der Status nennt die Adresse nicht
+    const zeile = await db.get('SELECT schluessel_hash FROM kalender_abos WHERE user_id = ? AND project_id = ?', [konto, p])
+    expect(zeile.schluessel_hash).toBe(crypto.createHash('sha256').update(schluessel).digest('hex'))
+    expect(zeile.schluessel_hash).not.toContain(schluessel)
+    const status = (await hole(`/api/projects/${p}/kalender-abo`, token)).daten
+    expect(status.aktiv).toBe(true)
+    expect(status.pfad).toBeUndefined()
+
+    // Ohne Anmeldung dieselbe Datei wie hinter dem Knopf
+    const knopf = await fetch(`${basis}/api/projects/${p}/calendar/export.ics`, { headers: { Authorization: `Bearer ${token}` } })
+    const ueberKnopf = await knopf.text()
+    const ueberAbo = await abrufen(pfad)
+    expect(ueberAbo.status).toBe(200)
+    expect(ueberAbo.typ).toContain('text/calendar')
+    expect(vergleichbar(ueberAbo.text)).toBe(vergleichbar(ueberKnopf))
+    expect(fristen(ueberAbo.text)).toEqual([`aufgabe-${akkus}`, `aufgabe-${filterset}`].sort())
+
+    // Link erneuern: die alte Adresse ist sofort weg, die neue liefert die Fristen
+    const neuerPfad = await aboAnlegen()
+    expect(neuerPfad).not.toBe(pfad)
+    expect((await abrufen(pfad)).status).toBe(404)
+    expect(fristen((await abrufen(neuerPfad)).text)).toEqual([`aufgabe-${akkus}`, `aufgabe-${filterset}`].sort())
+    expect((await db.get('SELECT COUNT(*)::int AS n FROM kalender_abos WHERE user_id = ?', [konto])).n).toBe(1)
+
+    // Rolle sinkt auf Nur lesen: nur noch die eigene Person, nicht die Abteilung ohne Person (AU2)
+    await db.run("UPDATE project_members SET role = 'read_only' WHERE project_id = ? AND user_id = ?", [p, konto])
+    expect(fristen((await abrufen(neuerPfad)).text)).toEqual([`aufgabe-${filterset}`])
+    // Aus dem Projekt entfernt: nichts mehr
+    await db.run('DELETE FROM project_members WHERE project_id = ? AND user_id = ?', [p, konto])
+    expect((await abrufen(neuerPfad)).status).toBe(404)
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'dept_head')", [p, konto])
+    expect((await abrufen(neuerPfad)).status).toBe(200)
+
+    // Abo beenden: die Adresse gilt nicht mehr
+    expect((await hole(`/api/projects/${p}/kalender-abo`, token, { method: 'DELETE' })).status).toBe(200)
+    expect((await abrufen(neuerPfad)).status).toBe(404)
+    expect((await hole(`/api/projects/${p}/kalender-abo`, token)).daten).toEqual({ aktiv: false, angelegt_am: null })
+    // Kein Schlüssel, falsches Format, fremdes Projekt
+    expect((await abrufen(`/api/kalender-abo/${'A'.repeat(43)}.ics`)).status).toBe(404)
+    expect((await abrufen('/api/kalender-abo/kurz.ics')).status).toBe(404)
+    const fremdMail = `au4b-fremd-${p}@example.com`
+    const fremdId = await neu("INSERT INTO users (email, password_hash, name, role) VALUES (?, 'x', ?, 'user')", [fremdMail, fremdMail])
+    const fremd = signToken({ id: fremdId, email: fremdMail, name: fremdMail, role: 'user' })
+    expect((await hole(`/api/projects/${p}/kalender-abo`, fremd, { method: 'POST' })).status).toBe(403)
+  })
+})
+
 describe('Radarmeldungen mit Code, Datum und Sprache (Dashboard-Plan, AP DA3)', () => {
   it('jede Meldung trägt Code, Werte und Datum; der Tag einer 2. Unit kommt als Kürzel; vergangen an der Tagesgrenze', async () => {
     const { ladeKonflikte } = await import('../lib/konflikteProjekt')

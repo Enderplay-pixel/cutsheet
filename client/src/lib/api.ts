@@ -737,6 +737,11 @@ export const api = {
       if (to) qs.set('to', to)
       return `/api/projects/${projectId}/calendar/export.ics?${qs}`
     },
+    // Abo mit eigener Adresse (AU4b): `pfad` gibt es nur in der Antwort auf das Anlegen
+    abo: (projectId: number) => req<{ aktiv: boolean; angelegt_am: string | null }>(`/projects/${projectId}/kalender-abo`),
+    aboAnlegen: (projectId: number) =>
+      req<{ aktiv: true; angelegt_am: string; pfad: string }>(`/projects/${projectId}/kalender-abo`, { method: 'POST' }),
+    aboBeenden: (projectId: number) => req<{ aktiv: false; angelegt_am: null }>(`/projects/${projectId}/kalender-abo`, { method: 'DELETE' }),
   },
 
   // ─── Camera Reports (D1) ───────────────────────────────────────────────────

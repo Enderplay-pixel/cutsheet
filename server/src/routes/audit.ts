@@ -68,6 +68,7 @@ const ENTITAET: Record<string, string> = {
   moodboard: 'Moodboard', events: 'Termin', 'blackout-dates': 'Sperrtag', invites: 'Einladung', members: 'Mitglied',
   settings: 'Einstellungen', blocks: 'Drehbuchblock', screenplay: 'Drehbuch', drehplan: 'Drehplan',
   regionen: 'Region', units: 'Unit', 'call-sheet-rides': 'Fahrt', rides: 'Fahrt', 'zeiten-verschieben': 'Zeiten der Dispo', genehmigungen: 'Genehmigung', sets: 'Set', 'location-sets': 'Set', 'drehplan-versions': 'Drehplan-Version', drehbuch: 'Drehbuch', fassungen: 'Drehbuch-Fassung', 'shoot-day-banners': 'Banner im Drehplan', banner: 'Banner im Drehplan', projects: 'Projekt', catering: 'Catering', releases: 'Motivvertrag',
+  'kalender-abo': 'Kalender-Abo',
 }
 
 const AKTION: Record<string, string> = { POST: 'angelegt', PUT: 'geändert', PATCH: 'geändert', DELETE: 'gelöscht' }

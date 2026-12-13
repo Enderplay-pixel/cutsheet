@@ -204,6 +204,9 @@ const OHNE_PROJEKT = [
   /^\/api\/companies\//,         // Firmenrechte, eigene Prüfung
   /^\/api\/(feedback|push)\b/,   // Konto, nicht Projekt
   /^\/api\/invites\/abc\/accept$/, // Einladung annehmen
+  // Das eigene Kalender-Abo darf jedes Mitglied anlegen und beenden: es ändert
+  // nichts im Projekt (Aufgaben-Plan AU4b). Gegen Fremde gilt es oben weiter.
+  /^\/api\/projects\/1\/kalender-abo$/,
 ]
 
 describe('Schreibschutz gegen Leser', () => {

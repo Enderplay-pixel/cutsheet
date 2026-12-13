@@ -412,6 +412,10 @@ router.get('/me/export', requireAuth, async (req: Request, res: Response) => {
     `SELECT c.name, cm.role, cm.created_at FROM company_members cm
      JOIN companies c ON c.id = cm.company_id WHERE cm.user_id = ?`, [uid])
   const faktor = await db.get('SELECT confirmed_at, created_at FROM user_totp WHERE user_id = ?', [uid]) as any
+  // Ohne den Hash: er ist der Zugang, nicht die Auskunft (AU4b)
+  const kalenderAbos = await db.all(
+    `SELECT a.project_id, p.title, a.created_at FROM kalender_abos a
+     JOIN projects p ON p.id = a.project_id WHERE a.user_id = ?`, [uid])
 
   res.setHeader('Content-Disposition', 'attachment; filename="cutsheet-datenexport.json"')
   res.setHeader('Content-Type', 'application/json')
@@ -428,6 +432,7 @@ router.get('/me/export', requireAuth, async (req: Request, res: Response) => {
     sessions: sitzungen,
     // Der Schlüssel selbst bleibt drinnen: Mit ihm ließe sich der Code erzeugen.
     two_factor: faktor ? { eingerichtet_am: faktor.created_at, aktiv_seit: faktor.confirmed_at } : null,
+    calendar_subscriptions: kalenderAbos,
   })
 })
 

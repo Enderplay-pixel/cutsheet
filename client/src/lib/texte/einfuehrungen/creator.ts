@@ -627,9 +627,9 @@ export const creator: Record<string, Schritt[]> = {
       ziel: 'aktionen',
       titel: { de: 'In deinen eigenen Kalender', en: 'Into your own calendar', fr: 'Dans ton propre agenda' },
       text: {
-        de: "\"Neuer Termin\" öffnet einen Termin, vorbelegt mit heute. Der Export bringt alle Termine als Datei in Google, Apple oder Outlook.",
-        en: "\"New appointment\" opens an appointment preset to today. The export brings all appointments as a file into Google, Apple or Outlook.",
-        fr: "« Nouveau rendez-vous » en ouvre un, prérempli à aujourd'hui. L'export envoie tous les rendez-vous en fichier vers Google, Apple ou Outlook.",
+        de: "\"Neuer Termin\" öffnet einen Termin, vorbelegt mit heute. Der Export bringt alle Termine als Datei in Google, Apple oder Outlook. \"Abonnieren\" gibt dir eine eigene Adresse dafür: dein Kalenderprogramm holt Änderungen dann von selbst nach.",
+        en: "\"New appointment\" opens an appointment preset to today. The export brings all appointments as a file into Google, Apple or Outlook. \"Subscribe\" gives you your own address for it: your calendar app then picks up changes by itself.",
+        fr: "« Nouveau rendez-vous » en ouvre un, prérempli à aujourd'hui. L'export envoie tous les rendez-vous en fichier vers Google, Apple ou Outlook. « S'abonner » te donne ta propre adresse : ton agenda récupère alors les changements tout seul.",
       },
     },
   ],

@@ -115,6 +115,7 @@ export const OHNE_PAPIERKORB: Record<string, string> = {
   '/call-sheets/:id/entries/:entryId': 'Verknüpfung: Person von der Dispo nehmen',
   '/projects/:pid/email/outbox/:id': 'verschickte und geplante Mails sind Belege',
   '/projects/:projectId/creator/youtube': 'Verbindung zu YouTube trennen, kein Inhalt',
+  '/projects/:projectId/kalender-abo': 'eigenes Kalender-Abo beenden: ein Zugang, kein Inhalt; zurückgeholt gälte eine Adresse wieder, die beendet sein soll (AU4b)',
   '/companies/:companyId/invoices/:invoiceId': 'Buchhaltung der Firma: Rechnungen werden storniert',
   '/companies/:companyId/invoices/:invoiceId/payments/:paymentId': 'Buchhaltung der Firma: Erfassungsfehler einer Zahlung',
   '/companies/:companyId/quotes/:quoteId': 'Buchhaltung der Firma: Angebotsentwurf',

@@ -23,7 +23,11 @@ const VALID_STATUS = ['offen', 'in_arbeit', 'abnahme', 'erledigt']
  * mit (AU4), damit es dieselben Aufgaben sieht wie die Seite.
  */
 export async function kontoLesen(req: Request, projektId: number): Promise<AufgabenKonto> {
-  const user = (req as any).user
+  return kontoVon((req as any).user, projektId)
+}
+
+/** Wie `kontoLesen`, für das Abo mit eigener Adresse ohne Anmeldung (AU4b). */
+export async function kontoVon(user: { id?: number; role?: string } | undefined, projektId: number): Promise<AufgabenKonto> {
   const kontoId: number | undefined = user?.id
   const [rolle, personen, abteilungen] = await Promise.all([
     user?.role === 'admin' ? 'admin' : kontoId ? getUserProjectRole(kontoId, projektId) : null,

@@ -187,6 +187,7 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Interner Serverfehler beim Import': { en: 'Internal server error during import', fr: "Erreur interne du serveur lors de l'import" },
   'KI nicht konfiguriert - ANTHROPIC_API_KEY fehlt': { en: 'AI not configured - ANTHROPIC_API_KEY missing', fr: 'IA non configurée - ANTHROPIC_API_KEY manquante' },
   'KI-Antwort konnte nicht verarbeitet werden': { en: 'The AI response could not be processed', fr: "La réponse de l'IA n'a pas pu être traitée" },
+  'Kalender-Abo nicht gefunden': { en: 'Calendar subscription not found', fr: 'Abonnement au calendrier introuvable' },
   'Kalkulation nicht gefunden': { en: 'Budget not found', fr: 'Budget introuvable' },
   'Kalkulationszeile nicht gefunden': { en: 'Budget line not found', fr: 'Ligne de budget introuvable' },
   'Kamera-Preset nicht gefunden': { en: 'Camera preset not found', fr: 'Préréglage caméra introuvable' },

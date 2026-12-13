@@ -1346,6 +1346,20 @@ export async function initDatabase() {
   await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS due_offset_days INTEGER`)
   const verknuepft = await zustaendigeVerknuepfen(db)
   if (verknuepft) console.log(`[DB] ${verknuepft} Aufgaben mit ihrer Person im Stab verknüpft`)
+  // Kalender-Abo mit geheimer Adresse, je Konto und Projekt (Aufgaben-Plan
+  // AU4b, Florian 13.12.2026). Gespeichert ist nur der SHA-256 des
+  // Schlüssels; die Adresse sieht die Person einmal beim Erzeugen. Die
+  // Sicherung nimmt die Tabelle nicht mit (routes/backup.ts).
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS kalender_abos (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      schluessel_hash TEXT NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (user_id, project_id)
+    )
+  `)
   await db.exec(`
     CREATE TABLE IF NOT EXISTS expenses (
       id SERIAL PRIMARY KEY,

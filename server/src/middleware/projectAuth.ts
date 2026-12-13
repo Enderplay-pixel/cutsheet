@@ -302,6 +302,9 @@ const ROUTE_OVERRIDES: Array<[RegExp, number]> = [
   [/\/drehplan-versions/, ROLE_RANK.producer],
   // Drehbuch sperren und entsperren: ab Produktion (AP A3)
   [/\/drehbuch\/(sperren|entsperren)$/, ROLE_RANK.producer],
+  // Das eigene Kalender-Abo legt jedes Mitglied an, auch Nur lesen: es ändert
+  // nichts im Projekt und liest nur, was die Rolle sieht (Aufgaben-Plan AU4b)
+  [/\/projects\/\d+\/kalender-abo$/, ROLE_RANK.read_only],
 ]
 
 function minRankForPath(path: string): number {

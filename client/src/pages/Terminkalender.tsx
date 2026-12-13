@@ -24,6 +24,7 @@ import { tagNummer } from '@/lib/units'
 import type { Lang } from '@/lib/i18n'
 import { terminkalenderT as T, terminTypT } from '@/lib/texte/Terminkalender'
 import { aufgabenT } from '@/lib/texte/Aufgaben'
+import { KalenderAbo } from '@/components/KalenderAbo'
 
 const EVENT_TYPES = [
   { value: 'Drehtag', color: '#f59e0b' },
@@ -275,6 +276,7 @@ export function Component() {
               onClick={() => download(api.ical.export(pid), 'cutsheet-kalender.ics')}>
               <Download className="w-4 h-4 mr-2" />{tt(T.icsKnopf)}
             </Button>
+            <KalenderAbo projectId={pid} />
             {darfSchreiben && (
               <Button size="sm" onClick={() => { setAddDate(new Date()); setAddOpen(true) }}>
                 <Plus className="w-4 h-4 mr-2" />{tt(T.termin)}
