@@ -1328,6 +1328,8 @@ export const api = {
   // ─── Aufgaben (Tasks mit Abnahmeschleife) ──────────────────────────────────
   tasks: {
     list: (projectId: number) => req<any[]>(`/projects/${projectId}/tasks`),
+    /** Wem eine Aufgabe gehören kann (AU1) und die eigene Person (AU5) */
+    auswahl: (projectId: number) => req<any>(`/projects/${projectId}/tasks/auswahl`),
     create: (projectId: number, data: any) => req<any>(`/projects/${projectId}/tasks`, { method: 'POST', body: JSON.stringify(data) }),
     update: (id: number, data: any) => req<any>(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id: number) => req<any>(`/tasks/${id}`, { method: 'DELETE' }),

@@ -312,41 +312,53 @@ export const uebersicht: Record<string, Schritt[]> = {
     },
   ],
 
+  // Aufgaben-Plan AU5, Abschnitt "Einführung" (ersetzt die vier Schritte von
+  // vorher: "offen und erledigt" im Kopf und die Stufe "Abnahme" gibt es nicht mehr)
   aufgaben: [
     {
       ziel: 'titel',
-      titel: { de: 'Die To-do-Liste des Projekts', en: 'The project’s to-do list', fr: 'La liste de tâches du projet' },
+      titel: { de: 'Was fällig ist', en: "What's due", fr: 'Ce qui est dû' },
       text: {
-        de: 'Für alles, was jemand tun muss und was sonst in einer Nachricht untergeht. Oben steht, wie viel offen und wie viel erledigt ist.',
-        en: 'For everything someone has to do that would otherwise get lost in a message. At the top you see how much is open and how much is done.',
-        fr: "Pour tout ce que quelqu'un doit faire et qui se perdrait sinon dans un message. En haut, tu vois ce qui est ouvert et ce qui est terminé.",
+        de: 'Oben steht, was überfällig, heute und in den nächsten sieben Tagen fällig ist. Ein Klick auf eine Zahl zeigt genau diese Aufgaben.',
+        en: 'At the top you see what is overdue, due today and due within seven days. Click a number to see exactly those tasks.',
+        fr: 'En haut, tu vois ce qui est en retard, dû aujourd\'hui et dans les sept prochains jours. Un clic sur un chiffre affiche exactement ces tâches.',
+      },
+    },
+    {
+      ziel: 'ansichten',
+      titel: { de: 'Meine, von mir, alle', en: 'Mine, created by me, all', fr: 'Les miennes, créées par moi, toutes' },
+      text: {
+        de: '"Meine" zeigt, was dir oder deiner Abteilung gehört. Nach Abteilung geordnet ist es die Liste für die Produktionsbesprechung.',
+        en: '"Mine" shows what belongs to you or your department. Grouped by department, it is the list for the production meeting.',
+        fr: '"Les miennes" montre ce qui revient à toi ou à ton département. Regroupée par département, c\'est la liste pour la réunion de production.',
       },
     },
     {
       ziel: 'neu',
-      titel: { de: 'Eine Aufgabe in einer Zeile', en: 'A task in one line', fr: 'Une tâche en une ligne' },
+      titel: { de: 'Eine Zeile, Enter', en: 'One line, Enter', fr: 'Une ligne, Entrée' },
       text: {
-        de: 'Was zu tun ist, wer es macht und bis wann - Enter legt sie an. Nur der Titel ist Pflicht.',
-        en: 'What needs doing, who does it and by when - Enter adds it. Only the title is required.',
-        fr: "Ce qu'il faut faire, qui s'en charge et pour quand - Entrée l'ajoute. Seul le titre est obligatoire.",
+        de: 'Der Titel reicht. Was du gerade filterst, wird vorbelegt; den Rest trägst du im Detail ein.',
+        en: 'The title is enough. Whatever you are filtering by is filled in; add the rest in the details.',
+        fr: 'Le titre suffit. Ce que tu filtres est prérempli ; le reste se complète dans le détail.',
       },
+    },
+    {
+      ziel: 'frist',
+      titel: { de: 'Frist am Drehtag', en: 'Due date on the shoot day', fr: 'Échéance au jour de tournage' },
+      text: {
+        de: 'Hängt eine Aufgabe an einem Drehtag, kann ihre Frist "n Tage vorher" heißen. Wird der Drehtag verschoben, wandert die Frist mit.',
+        en: 'If a task is linked to a shoot day, its due date can be "n days before". If the shoot day moves, the due date moves with it.',
+        fr: 'Si une tâche est liée à un jour de tournage, son échéance peut être "n jours avant". Si le jour est déplacé, l\'échéance suit.',
+      },
+      wirktAuf: ['drehplan'],
     },
     {
       ziel: 'status',
-      titel: { de: 'Status mit einem Klick', en: 'Status with one click', fr: 'Le statut en un clic' },
+      titel: { de: 'Vier Stufen', en: 'Four stages', fr: 'Quatre étapes' },
       text: {
-        de: 'Jeder Klick auf das Zeichen schiebt die Aufgabe einen Schritt weiter: offen, in Arbeit, Abnahme, erledigt. So sieht jeder, wo etwas hängt.',
-        en: 'Each click on the icon moves the task one step on: open, in progress, review, done. That way everyone sees where something is stuck.',
-        fr: "Chaque clic sur l'icône fait avancer la tâche d'une étape : ouverte, en cours, validation, terminée. Ainsi chacun voit où ça bloque.",
-      },
-    },
-    {
-      ziel: 'liste',
-      titel: { de: 'Offen oben, erledigt unten', en: 'Open on top, done below', fr: 'Ouvert en haut, terminé en bas' },
-      text: {
-        de: 'Überfällige stehen rot da. Erledigte rutschen durchgestrichen nach unten; ein Klick holt sie zurück. Gelöschte liegen noch 30 Tage im Papierkorb.',
-        en: 'Overdue tasks show in red. Done ones slide down crossed out; one click brings them back. Deleted ones stay in the bin for 30 days.',
-        fr: "Les tâches en retard s'affichent en rouge. Les terminées descendent, barrées ; un clic les fait revenir. Les supprimées restent 30 jours dans la corbeille.",
+        de: 'Offen, in Arbeit, zur Prüfung, erledigt. Zur Prüfung liegt sie bei der Person, die sie angelegt hat. Gelöschte liegen noch 30 Tage im Papierkorb.',
+        en: 'Open, in progress, in review, done. In review, it waits for the person who created it. Deleted tasks stay in the bin for 30 days.',
+        fr: 'Ouverte, en cours, à vérifier, terminée. À vérifier, elle attend la personne qui l\'a créée. Les tâches supprimées restent 30 jours dans la corbeille.',
       },
       wirktAuf: ['papierkorb'],
     },

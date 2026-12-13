@@ -1,4 +1,5 @@
 import type { Schritt } from '@/lib/einfuehrung'
+import { uebersicht } from './uebersicht'
 
 /**
  * Einführungen der Creator-Projekte: die Kanal-Seiten und die Fassungen
@@ -550,6 +551,9 @@ export const creator: Record<string, Schritt[]> = {
       wirktAuf: ['kontakte'],
     },
   ],
+
+  // Creator-Projekte haben keine Bezüge und keine Frist am Drehtag (Aufgaben-Plan E3, AU5)
+  'creator:aufgaben': uebersicht.aufgaben.filter((s) => s.ziel !== 'frist'),
 
   'creator:stabliste': [
     {

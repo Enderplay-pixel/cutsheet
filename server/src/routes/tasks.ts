@@ -232,12 +232,15 @@ router.get('/projects/:projectId/tasks', requireAuth, requireMember, async (req:
  * (AU1): Personen des Stabs, Mitglieder ohne Stabeintrag, die Abteilungen des
  * Stabs. Ein Aufruf statt drei. `hat_konto`: ein Konto mit derselben E-Mail
  * ist Mitglied des Projekts - nur dann sieht die Person ihre Aufgaben.
+ * `ich.crew_id` (AU5): die erste Person des anfragenden Kontos im Stab, für
+ * die Vorbelegung in "Meine" und den Hinweis, dass das Konto mit keiner
+ * Person verbunden ist.
  */
 router.get('/projects/:projectId/tasks/auswahl', requireAuth, requireMember, async (req: Request, res: Response) => {
   const projektId = Number(req.params.projectId)
   const MITGLIED = `(u.id = (SELECT owner_id FROM projects WHERE id = ?)
                      OR EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = ? AND m.user_id = u.id))`
-  const [personen, mitglieder] = await Promise.all([
+  const [personen, mitglieder, eigene] = await Promise.all([
     db.all(
       `SELECT c.id AS crew_id, c.name, c.department AS abteilung,
               EXISTS (SELECT 1 FROM users u WHERE c.email <> '' AND LOWER(u.email) = LOWER(c.email) AND ${MITGLIED}) AS hat_konto
@@ -248,10 +251,14 @@ router.get('/projects/:projectId/tasks/auswahl', requireAuth, requireMember, asy
         WHERE ${MITGLIED}
           AND NOT EXISTS (SELECT 1 FROM crew c WHERE c.project_id = ? AND c.email <> '' AND LOWER(c.email) = LOWER(u.email))`,
       [projektId, projektId, projektId]),
+    personenDesKontos(db, projektId, (req as any).user?.id),
   ])
   const nachName = (a: any, b: any) => String(a.name ?? '').localeCompare(String(b.name ?? ''), 'de')
   const abteilungen = [...new Set(personen.map((p) => String(p.abteilung ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'))
-  return res.json({ data: { personen: personen.sort(nachName), mitglieder: mitglieder.sort(nachName), abteilungen }, error: null })
+  return res.json({ data: {
+    personen: personen.sort(nachName), mitglieder: mitglieder.sort(nachName), abteilungen,
+    ich: { crew_id: eigene.crew.length ? Math.min(...eigene.crew) : null },
+  }, error: null })
 })
 
 // POST /api/projects/:projectId/tasks

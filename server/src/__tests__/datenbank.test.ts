@@ -7292,6 +7292,13 @@ describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
     expect(a.mitglieder).toEqual([{ user_id: nutzerId, name: 'Inhaberin' }])
     expect(a.abteilungen).toEqual(['Ausstattung', 'Ton'])
     expect((await hole(`/api/projects/${p}/tasks/auswahl`, tokenFremd)).status).toBe(403)
+
+    // Die eigene Person (AU5): ohne Stabeintrag keine, mit derselben E-Mail die erste
+    expect(a.ich).toEqual({ crew_id: null })
+    const { email } = await db.get('SELECT email FROM users WHERE id = ?', [nutzerId]) as any
+    const ich = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Inhaberin', 'Produktion', ?)", [p, String(email).toUpperCase()])
+    await db.run("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Inhaberin 2', 'Regie', ?)", [p, email])
+    expect((await hole(`/api/projects/${p}/tasks/auswahl`, tokenInhaber)).daten.ich).toEqual({ crew_id: ich })
   })
 
   it('Sicherung und Import schreiben die Person auf die Kopie um und leeren fremde Konten', async () => {
