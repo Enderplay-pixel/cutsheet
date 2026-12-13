@@ -7129,6 +7129,52 @@ describe('Stammdaten: Auftraggeber bei Werbung (Seitenaufbau Stammdaten, AP ST6)
   })
 })
 
+describe('Stammdaten: Sicherung zurückspielen (Seitenaufbau Stammdaten, AP ST9)', () => {
+  const zurueckspielen = async (p: number) => {
+    const sicherung = (await hole(`/api/projects/${p}/backup`, tokenInhaber)).daten
+    const antwort = await hole('/api/projects/import', tokenInhaber, { method: 'POST', body: JSON.stringify({ data: sicherung }) })
+    expect(antwort.status).toBe(201)
+    const zeile = await db.get(
+      'SELECT project_kind, company_id, client_id, languages, shooting_format, aspect_ratio FROM projects WHERE id = ?',
+      [antwort.daten.projectId])
+    return { zeile, ausgelassen: antwort.daten.bericht.ausgelassen.filter((x: any) => x.tabelle === 'projects') }
+  }
+  const projekt = async (titel: string, format: string, kind: string, firma: number | null, kunde: number | null) => {
+    const p = (await db.run(
+      `INSERT INTO projects (title, owner_id, format, project_kind, company_id, client_id, languages, shooting_format, aspect_ratio)
+       VALUES (?, ?, ?, ?, ?, ?, 'Deutsch, Polnisch', '35 mm', '1.43:1, geschützt 2.39:1')`,
+      [titel, nutzerId, format, kind, firma, kunde])).id
+    await db.run("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, 'admin')", [p, nutzerId])
+    return p
+  }
+
+  it('bringt Projektart, Firma, Auftraggeber, Sprachen, Aufnahme- und Bildformat zurück', async () => {
+    const firma = (await db.run("INSERT INTO companies (name, owner_id) VALUES ('Firma ST9', ?)", [nutzerId])).id
+    const kunde = (await db.run("INSERT INTO company_clients (company_id, name) VALUES (?, 'Kunde ST9')", [firma])).id
+    const { zeile, ausgelassen } = await zurueckspielen(await projekt('Spot ST9', 'Werbefilm', 'film', firma, kunde))
+    expect(zeile).toEqual({
+      project_kind: 'film', company_id: firma, client_id: kunde,
+      languages: 'Deutsch, Polnisch', shooting_format: '35 mm', aspect_ratio: '1.43:1, geschützt 2.39:1',
+    })
+    expect(ausgelassen).toEqual([])
+
+    // Creator bleibt Creator, auch ohne Firma
+    const creator = await zurueckspielen(await projekt('Kanal ST9', 'YouTube-Video', 'creator', null, null))
+    expect([creator.zeile.project_kind, creator.zeile.company_id, creator.zeile.client_id]).toEqual(['creator', null, null])
+  })
+
+  it('übernimmt eine fremde Firma nicht und sagt es im Bericht', async () => {
+    const fremdeFirma = (await db.run("INSERT INTO companies (name, owner_id) VALUES ('Fremdfirma ST9', ?)", [fremdeId])).id
+    const kunde = (await db.run("INSERT INTO company_clients (company_id, name) VALUES (?, 'Fremdkunde ST9')", [fremdeFirma])).id
+    const { zeile, ausgelassen } = await zurueckspielen(await projekt('Fremd ST9', 'Imagefilm', 'film', fremdeFirma, kunde))
+    expect([zeile.company_id, zeile.client_id, zeile.languages]).toEqual([null, null, 'Deutsch, Polnisch'])
+    expect(ausgelassen).toEqual([
+      { tabelle: 'projects', grund: 'company_id gehört zu einer fremden Firma', anzahl: 1 },
+      { tabelle: 'projects', grund: 'client_id nicht auflösbar', anzahl: 1 },
+    ])
+  })
+})
+
 describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
   const sende = (pfad: string, koerper: any = {}, methode = 'POST', token = tokenInhaber) =>
     hole(pfad, token, { method: methode, body: JSON.stringify(koerper) })

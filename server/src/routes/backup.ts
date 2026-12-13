@@ -2,7 +2,8 @@ import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { requireAuth } from '../middleware/auth'
 import { requireMember } from '../middleware/projectAuth'
-import { importiereInhalt, istGeheimnis } from '../lib/wiederherstellung'
+import { importiereInhalt, istGeheimnis, type Bericht } from '../lib/wiederherstellung'
+import { gehoertZurFirma, isCreatorFormat } from './projects'
 
 const router = Router()
 
@@ -149,13 +150,32 @@ router.post('/projects/import', requireAuth, async (req: Request, res: Response)
 
     const nutzerId = (req as any).user.id
 
+    // Projektart, Firma, Auftraggeber, Sprachen, Aufnahme- und Bildformat
+    // gingen hier verloren (in ST4 gelesen, Seitenaufbau Stammdaten AP ST9).
+    // Die Projektart wie beim Duplizieren: die gesicherte, sonst aus dem
+    // Format. Die Firma nur, wenn die importierende Person dazugehört (wie
+    // beim Anlegen), der Auftraggeber nur als Kunde dieser Firma (wie
+    // PATCH /:id/client). Was nicht passt, steht im Bericht.
+    const format = String(originalProject['format'] || 'Kurzfilm')
+    const art = originalProject['project_kind']
+    const projectKind = art === 'film' || art === 'creator' ? art : (isCreatorFormat(format) ? 'creator' : 'film')
+    const firmaAlt = Number(originalProject['company_id']) || null
+    const firmaId = firmaAlt && await gehoertZurFirma(Number(nutzerId), firmaAlt) ? firmaAlt : null
+    const kundeAlt = Number(originalProject['client_id']) || null
+    const kundeId = firmaId && kundeAlt && await db.get('SELECT id FROM company_clients WHERE id = ? AND company_id = ?', [kundeAlt, firmaId])
+      ? kundeAlt : null
+    const nichtUebernommen: Bericht['ausgelassen'] = []
+    if (firmaAlt && !firmaId) nichtUebernommen.push({ tabelle: 'projects', grund: 'company_id gehört zu einer fremden Firma', anzahl: 1 })
+    if (kundeAlt && !kundeId) nichtUebernommen.push({ tabelle: 'projects', grund: 'client_id nicht auflösbar', anzahl: 1 })
+
     const newProjectResult = await db.run(`
-      INSERT INTO projects (title, genre, format, length_minutes, status, synopsis, director, producer, dop, production_company, shoot_start, shoot_end, owner_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO projects (title, genre, format, length_minutes, status, synopsis, director, producer, dop, production_company, shoot_start, shoot_end, owner_id,
+        project_kind, company_id, client_id, languages, shooting_format, aspect_ratio)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       `${originalProject['title']} (Import)`,
       originalProject['genre'] || '',
-      originalProject['format'] || 'Kurzfilm',
+      format,
       originalProject['length_minutes'] || 0,
       originalProject['status'] || 'Vorproduktion',
       originalProject['synopsis'] || '',
@@ -166,6 +186,12 @@ router.post('/projects/import', requireAuth, async (req: Request, res: Response)
       originalProject['shoot_start'] || null,
       originalProject['shoot_end'] || null,
       nutzerId,
+      projectKind,
+      firmaId,
+      kundeId,
+      originalProject['languages'] || '',
+      originalProject['shooting_format'] || '',
+      originalProject['aspect_ratio'] || '',
     ])
     newProjectId = Number(newProjectResult.id)
 
@@ -175,6 +201,7 @@ router.post('/projects/import', requireAuth, async (req: Request, res: Response)
     )
 
     const bericht = await importiereInhalt(importData, Number(newProjectId), Number(nutzerId))
+    bericht.ausgelassen.push(...nichtUebernommen)
 
     const newProject = await db.get('SELECT * FROM projects WHERE id = ?', [newProjectId])
     return res.status(201).json({

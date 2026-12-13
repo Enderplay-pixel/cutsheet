@@ -43,8 +43,22 @@ async function mitDrehzeitraum(projekte: any[]) {
  */
 export const CREATOR_FORMATS = ['YouTube-Video', 'YouTube Shorts', 'Reel / TikTok', 'Podcast', 'Stream / Live']
 
-function isCreatorFormat(format: string): boolean {
+export function isCreatorFormat(format: string): boolean {
   return CREATOR_FORMATS.includes(String(format || '').trim())
+}
+
+/**
+ * Gehört das Konto zur Firma (Inhaber oder Mitglied)? Anlegen, Firma setzen
+ * und das Zurückspielen einer Sicherung (routes/backup.ts) prüfen hier.
+ */
+export async function gehoertZurFirma(userId: number, companyId: number): Promise<boolean> {
+  const zeile = await db.get(
+    `SELECT c.id FROM companies c
+      LEFT JOIN company_members m ON m.company_id = c.id AND m.user_id = ?
+     WHERE c.id = ? AND (c.owner_id = ? OR m.user_id IS NOT NULL)`,
+    [userId, companyId, userId]
+  )
+  return !!zeile
 }
 
 // GET /api/projects - only show own projects + projects user is member of
@@ -118,13 +132,7 @@ router.patch('/:id/company', requireAuth, async (req, res) => {
     return res.json({ data: { company_id: null }, error: null })
   }
 
-  const zugehoerig = await db.get(
-    `SELECT c.id FROM companies c
-      LEFT JOIN company_members m ON m.company_id = c.id AND m.user_id = ?
-     WHERE c.id = ? AND (c.owner_id = ? OR m.user_id IS NOT NULL)`,
-    [user.id, gewuenscht, user.id]
-  )
-  if (!zugehoerig && user.role !== 'admin') {
+  if (!(await gehoertZurFirma(user.id, gewuenscht)) && user.role !== 'admin') {
     return res.status(403).json({ data: null, error: 'Du gehörst nicht zu dieser Firma' })
   }
   await db.run(
@@ -175,13 +183,7 @@ router.post('/', validate(ProjectSchema), async (req, res) => {
   let companyId: number | null = null
   if (req.body.company_id && userId) {
     const gewuenscht = Number(req.body.company_id)
-    const zugehoerig = await db.get(
-      `SELECT c.id FROM companies c
-        LEFT JOIN company_members m ON m.company_id = c.id AND m.user_id = ?
-       WHERE c.id = ? AND (c.owner_id = ? OR m.user_id IS NOT NULL)`,
-      [userId, gewuenscht, userId]
-    )
-    if (!zugehoerig) {
+    if (!(await gehoertZurFirma(userId, gewuenscht))) {
       return res.status(403).json({ data: null, error: 'Du gehörst nicht zu dieser Firma' })
     }
     companyId = gewuenscht

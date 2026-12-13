@@ -198,6 +198,11 @@ export function Component() {
   const phase: { phase: Phase; hinweis: { code: 'status_veraltet'; letzter_drehtag: string; status: string } | null } | null = film ? project?.phase ?? null : null
   const phaseAusDrehplan = phase && !STATUS_MIT_PHASE.includes(project?.status) && !project?.archived
   const statusVeraltet = phase?.hinweis?.code === 'status_veraltet' && formData.status === phase.hinweis.status ? phase.hinweis : null
+  const kopfZeile = [
+    formData.title,
+    formData.format ? formatName(formData.format) : '',
+    formData.length_minutes ? fuellen(tt(dashboardT.minuten), { n: formData.length_minutes }) : '',
+  ].filter(Boolean).join(' · ')
   const aufPostSetzen = () => void rueckfrage({ titel: tt(dashboardT.statusFrage), ja: tt(dashboardT.statusSetzen) })
     .then(ok => { if (ok) update('status', 'Postproduktion') })
 
@@ -214,17 +219,23 @@ export function Component() {
 
   return (
     <div className="px-5 py-6 sm:p-7 max-w-3xl xl:max-w-[63rem] mx-auto animate-fade-up">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
-        <div>
+      <div className="mb-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="font-display text-[28px] sm:text-[34px]">{tt(stammdatenT.title)}</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{tt(stammdatenT.untertitel)}</p>
+          <div className={cn(
+            'flex items-center gap-1.5 text-xs transition-all',
+            saved ? 'text-green-400' : 'text-muted-foreground/40'
+          )}>
+            <Check className="w-3.5 h-3.5" />
+            {saved ? tt(stammdatenT.gespeichert) : tt(stammdatenT.autoGespeichert)}
+          </div>
         </div>
-        <div className={cn(
-          'flex items-center gap-1.5 text-xs transition-all',
-          saved ? 'text-green-400' : 'text-muted-foreground/40'
-        )}>
-          <Check className="w-3.5 h-3.5" />
-          {saved ? tt(stammdatenT.gespeichert) : tt(stammdatenT.autoGespeichert)}
+        {/* Die Zeile aus der Skizze des Plans (AP ST9, Nachtrag aus ST8): Titel,
+            Format und Laufzeit, wie sie im Formular stehen; bei Filmprojekten
+            rechts die Phase in den Worten des Dashboards (R-5) */}
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 mt-0.5 text-sm text-muted-foreground">
+          <p className="min-w-0 break-words">{kopfZeile}</p>
+          {phase && <p>{tt(stammdatenT.phaseKopf).replace('{phase}', tt(PHASE_TEXT[phase.phase]))}</p>}
         </div>
       </div>
 

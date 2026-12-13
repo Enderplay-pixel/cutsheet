@@ -12,7 +12,8 @@ type Text = Record<Lang, string>
 export const stammdatenT = {
   // Kopf der Seite
   title: { de: 'Stammdaten', en: 'Master Data', fr: 'Données projet' },
-  untertitel: { de: 'Grundlegende Projektinformationen', en: 'Basic project information', fr: 'Informations de base du projet' },
+  // Seit ST9 steht unter dem Titel die Zeile des Projekts statt des Untertitels
+  phaseKopf: { de: 'Phase: {phase}', en: 'Phase: {phase}', fr: 'Phase : {phase}' },
   autoGespeichert: { de: 'Wird automatisch gespeichert', en: 'Saved automatically', fr: 'Enregistrement automatique' },
   gespeichert: { de: 'Gespeichert', en: 'Saved', fr: 'Enregistré' },
   speicherFehler: { de: 'Fehler beim Speichern', en: 'Could not save', fr: "Échec de l'enregistrement" },

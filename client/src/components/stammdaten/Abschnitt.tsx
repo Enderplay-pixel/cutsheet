@@ -7,8 +7,9 @@
  * 05.12.2026 bei 375 × 812: zwei Spalten zu je 131,5 Pixeln, der Status
  * abgeschnitten ("Vorproduktio"), alle 49 Tippflächen 36 hoch (S10).
  */
-import type { MouseEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 import { useT } from '@/lib/useT'
 import { stammdatenT } from '@/lib/texte/Stammdaten'
 import { bereichFuer, type ArbeitsplatzArt, type Bereich } from '@/lib/bereiche'
@@ -56,27 +57,95 @@ export function Feld({ label, children, voll }: { label: string; children: React
   )
 }
 
+/** Der Kasten, der scrollt: in der App `main`, sonst das Dokument */
+function scrollKasten(von: HTMLElement): HTMLElement {
+  for (let el = von.parentElement; el; el = el.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el
+  }
+  return document.scrollingElement as HTMLElement
+}
+
 /**
  * Sprungleiste: ab 1280 Pixeln links neben dem Formular und klebend, darunter
  * waagerecht oben und klebend. Ein Sprung setzt den Fokus auf die Überschrift,
  * damit es mit der Tastatur dort weitergeht.
+ *
+ * Hervorgehoben ist der Abschnitt, in dem man steht (AP ST9, Nachtrag aus
+ * ST8): der letzte, dessen Oberkante den Rand des Sprungs erreicht hat; ganz
+ * unten der letzte. Nach einem Sprung bleibt der gewählte hervorgehoben,
+ * bis weiter gescrollt wird - unten erreicht ein kurzer Abschnitt den Rand
+ * sonst nie.
  */
 export function Sprungleiste({ abschnitte }: { abschnitte: { anker: string; titel: string }[] }) {
   const tt = useT()
-  const springen = (e: MouseEvent, anker: string) => {
+  const navRef = useRef<HTMLElement>(null)
+  const listeRef = useRef<HTMLUListElement>(null)
+  const sprung = useRef<{ anker: string; top: number } | null>(null)
+  const [aktiv, setAktiv] = useState<string | null>(null)
+  const anker = abschnitte.map(a => a.anker).join(' ')
+
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav) return
+    const kasten = scrollKasten(nav)
+    const ziel: HTMLElement | Window = kasten === document.scrollingElement ? window : kasten
+    const pruefen = () => {
+      if (sprung.current && Math.abs(kasten.scrollTop - sprung.current.top) < 2) return setAktiv(sprung.current.anker)
+      sprung.current = null
+      const liste = anker.split(' ')
+      if (kasten.scrollHeight > kasten.clientHeight + 2 && kasten.scrollTop + kasten.clientHeight >= kasten.scrollHeight - 2) {
+        return setAktiv(liste[liste.length - 1])
+      }
+      const oben = kasten === document.scrollingElement ? 0 : kasten.getBoundingClientRect().top
+      let gefunden = liste[0]
+      for (const a of liste) {
+        const el = document.getElementById(abschnittId(a))
+        if (!el) continue
+        // Der Rand des Sprungs (scroll-mt) und ein paar Pixel Spiel
+        const rand = parseFloat(getComputedStyle(el).scrollMarginTop) || 0
+        if (el.getBoundingClientRect().top - oben <= rand + 8) gefunden = a
+      }
+      setAktiv(gefunden)
+    }
+    pruefen()
+    ziel.addEventListener('scroll', pruefen, { passive: true })
+    window.addEventListener('resize', pruefen)
+    return () => {
+      ziel.removeEventListener('scroll', pruefen)
+      window.removeEventListener('resize', pruefen)
+    }
+  }, [anker])
+
+  // Waagerecht (unter 1280 Pixeln) den hervorgehobenen Eintrag ins Bild holen
+  useEffect(() => {
+    const liste = listeRef.current
+    const link = liste?.querySelector<HTMLElement>('[aria-current]')
+    if (!liste || !link || liste.scrollWidth <= liste.clientWidth) return
+    if (link.offsetLeft < liste.scrollLeft || link.offsetLeft + link.offsetWidth > liste.scrollLeft + liste.clientWidth) {
+      liste.scrollLeft = link.offsetLeft - (liste.clientWidth - link.offsetWidth) / 2
+    }
+  }, [aktiv])
+
+  const springen = (e: MouseEvent, a: string) => {
     e.preventDefault()
-    document.getElementById(abschnittId(anker))?.scrollIntoView({ block: 'start' })
-    document.getElementById(titelId(anker))?.focus({ preventScroll: true })
+    document.getElementById(abschnittId(a))?.scrollIntoView({ block: 'start' })
+    document.getElementById(titelId(a))?.focus({ preventScroll: true })
+    if (navRef.current) sprung.current = { anker: a, top: scrollKasten(navRef.current).scrollTop }
+    setAktiv(a)
   }
   return (
-    <nav aria-label={tt(stammdatenT.abschnitte)}
+    <nav ref={navRef} aria-label={tt(stammdatenT.abschnitte)}
       className="sticky top-0 z-20 -mx-5 px-5 sm:-mx-7 sm:px-7 mb-4 bg-background/95 backdrop-blur border-b border-border/60
         xl:top-6 xl:mx-0 xl:px-0 xl:mb-0 xl:self-start xl:bg-transparent xl:backdrop-blur-none xl:border-0">
-      <ul className="flex gap-1 overflow-x-auto py-1 xl:flex-col xl:overflow-visible xl:py-0">
+      <ul ref={listeRef} className="flex gap-1 overflow-x-auto py-1 xl:flex-col xl:overflow-visible xl:py-0">
         {abschnitte.map(a => (
           <li key={a.anker} className="shrink-0">
             <a href={`#${abschnittId(a.anker)}`} onClick={e => springen(e, a.anker)}
-              className="flex items-center min-h-11 xl:min-h-8 px-3 xl:px-2 rounded-md text-sm whitespace-nowrap xl:whitespace-normal text-muted-foreground hover:text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              aria-current={aktiv === a.anker ? 'location' : undefined}
+              className={cn(
+                'flex items-center min-h-11 xl:min-h-8 px-3 xl:px-2 rounded-md text-sm whitespace-nowrap xl:whitespace-normal hover:text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                aktiv === a.anker ? 'text-foreground font-medium bg-muted' : 'text-muted-foreground',
+              )}>
               {a.titel}
             </a>
           </li>
