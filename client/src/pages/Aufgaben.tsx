@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import { feiern } from '@/lib/belohnung'
 import { useT, useGebietsschema } from '@/lib/useT'
 import { uiT, type Lang } from '@/lib/i18n'
 import { aufgabenT as at } from '@/lib/texte/Aufgaben'
-import { parseISO } from 'date-fns'
+import { fristDatum } from '@/lib/aufgaben'
 
 // Abnahmeschleife wie bei PreProducer: offen → in Arbeit → Abnahme → erledigt
 const STATUS_META: Record<string, { label: Record<Lang, string>; icon: any; cls: string }> = {
@@ -24,6 +24,9 @@ const STATUS_META: Record<string, { label: Record<Lang, string>; icon: any; cls:
   in_arbeit: { label: at.statusInArbeit, icon: CircleDot,    cls: 'text-info' },
   abnahme:   { label: at.statusAbnahme, icon: Eye,          cls: 'text-warning' },
   erledigt:  { label: at.statusErledigt, icon: CheckCircle2, cls: 'text-success' },
+}
+const BEZUG_ART: Record<string, Record<Lang, string>> = {
+  szene: at.bezugSzene, drehtag: at.bezugDrehtag, motiv: at.bezugMotiv, rolle: at.bezugRolle,
 }
 const STATUS_ORDER = ['offen', 'in_arbeit', 'abnahme', 'erledigt']
 const nextStatus = (s: string) => STATUS_ORDER[(STATUS_ORDER.indexOf(s) + 1) % STATUS_ORDER.length]
@@ -171,13 +174,21 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
   const today = heuteISO()
   const tt = useT()
   const gs = useGebietsschema()
+  const { projectId } = useParams()
   return (
     <div className="space-y-1.5">
       {tasks.map((t: any) => {
         const meta = STATUS_META[t.status] ?? STATUS_META.offen
         const Icon = meta.icon
-        const overdue = t.due_date && t.status !== 'erledigt' && String(t.due_date).slice(0, 10) < today
+        // Frist nach Z2 vom Server: Datum oder "n Tage vor Drehtag" (AU3)
+        const overdue = t.frist && t.status !== 'erledigt' && t.frist < today
         const darf = !gesperrt && t.darf_aendern !== false
+        const drehtag = (t.bezug ?? []).find((b: any) => b.art === 'drehtag')
+        const tagNr = drehtag ? (drehtag.unit ? `${drehtag.nr} (${drehtag.unit})` : String(drehtag.nr)) : ''
+        const amDrehtag = drehtag && t.due_offset_days != null
+        const abstand = !amDrehtag ? null
+          : t.due_offset_days === 0 ? tt(at.fristAmDrehtag).replace('{nr}', tagNr)
+          : (t.due_offset_days === 1 ? tt(at.fristTagVorDrehtag) : tt(at.fristVorDrehtag).replace('{n}', String(t.due_offset_days))).replace('{nr}', tagNr)
         return (
           <div
             key={t.id}
@@ -200,17 +211,26 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
               <p className={cn('text-sm font-medium truncate', t.status === 'erledigt' && 'line-through text-muted-foreground')}>
                 {t.title}
               </p>
-              <div className="flex items-center gap-3 mt-0.5 text-[11px] text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-muted-foreground">
                 <span className={cn('flex items-center gap-1', meta.cls)}>{tt(meta.label)}</span>
                 {t.zustaendig?.name && <span className="flex items-center gap-1"><User className="w-3 h-3" />{t.zustaendig.name}</span>}
-                {t.due_date && (
+                {t.frist ? (
                   <span className={cn('flex items-center gap-1 tabular-nums', overdue && 'text-danger font-semibold')}>
                     <CalendarDays className="w-3 h-3" />
-                    {parseISO(t.due_date).toLocaleDateString(gs, { day: '2-digit', month: '2-digit' })}
+                    {abstand && `${abstand} · `}{fristDatum(t.frist, today, gs)}
                     {overdue && ` ${tt(at.ueberfaellig)}`}
                   </span>
+                ) : amDrehtag && !drehtag.datum && (
+                  <span className="flex items-center gap-1"><CalendarDays className="w-3 h-3" />{tt(at.drehtagOhneDatum).replace('{nr}', tagNr)}</span>
                 )}
                 {t.zustaendig?.abteilung && <span>{t.zustaendig.abteilung}</span>}
+                {/* Bezüge springen auf die Seite, auf der das Objekt gepflegt wird (AU3) */}
+                {(t.bezug ?? []).map((b: any) => (
+                  <Link key={b.art} to={`/projects/${projectId}/${b.pfad}`} className="underline underline-offset-2 hover:text-foreground">
+                    {tt(BEZUG_ART[b.art])} {b.art === 'drehtag' ? tagNr : b.text}
+                  </Link>
+                ))}
+                {t.drehtag_ausgefallen && <span className="text-warning">{tt(at.drehtagAusgefallen)}</span>}
               </div>
             </div>
             {/* Nächster Schritt und Löschen nur, wo das Konto die Aufgabe ändern darf (AU2) */}

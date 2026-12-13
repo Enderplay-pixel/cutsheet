@@ -5,6 +5,9 @@ import { requireMember, getUserProjectRole } from '../middleware/projectAuth'
 import { personenDesKontos, eigeneAbteilungen, istEigeneAufgabe } from '../lib/konto'
 import { darfAendern, darfSehen, type AufgabenKonto } from '../lib/aufgabenRechte'
 import { personMitNamen } from '../lib/zustaendige'
+import { fristVon, FRIST_DREHTAG_SQL } from '../lib/aufgabenFrist'
+import { effektiveUnit, unitKuerzelSql } from '../lib/units'
+import { istIsoDatum } from '../lib/datum'
 
 const router = Router()
 
@@ -41,23 +44,55 @@ const nichtDeine = (res: Response) =>
  * entscheidet die Abteilung, denn ein Name als bloßer Text lässt sich keinem
  * Konto zuordnen. Nur lesen sieht nur, was der eigenen Person zugewiesen ist;
  * `darf_aendern` sagt je Zeile, ob das Konto sie ändern und löschen darf (AU2).
+ *
+ * Seit AU3 dazu `frist` (Z2, lib/aufgabenFrist.ts), `bezug` (Szene, Drehtag,
+ * Motiv, Rolle mit dem, woran man sie erkennt, und der Seite, auf der sie
+ * gepflegt werden) und `drehtag_ausgefallen` (Z6). `text` ist der Wert aus
+ * den Daten (Szenennummer, Name), den Satz baut der Client in seiner Sprache.
+ * Sortiert wird nach der Frist, nicht nach `due_date`: das ist bei einer
+ * Frist am Drehtag leer.
  */
 async function aufgabenLesen(bedingung: string, werte: any[], konto: AufgabenKonto): Promise<any[]> {
   const zeilen = await db.all(
-    `SELECT t.*, u.name AS created_by_name, c.name AS stab_name, c.department AS stab_abteilung, k.name AS konto_name
+    `SELECT t.*, u.name AS created_by_name, c.name AS stab_name, c.department AS stab_abteilung, k.name AS konto_name,
+            s.scene_number AS bezug_szene, l.name AS bezug_motiv, ch.name AS bezug_rolle,
+            fd.day_number AS bezug_tag_nr, fd.date AS bezug_tag_datum, fd.status AS bezug_tag_status,
+            ${unitKuerzelSql('fu')} AS bezug_tag_unit
        FROM project_tasks t
        LEFT JOIN users u ON u.id = t.created_by
        LEFT JOIN crew c ON c.id = t.assignee_crew_id
        LEFT JOIN users k ON k.id = t.assignee_user_id
+       LEFT JOIN scenes s ON s.id = t.scene_id
+       LEFT JOIN shoot_days fd ON fd.id = t.shoot_day_id
+       LEFT JOIN units fu ON fu.id = ${effektiveUnit('fd')}
+       LEFT JOIN locations l ON l.id = t.location_id
+       LEFT JOIN characters ch ON ch.id = t.character_id
       WHERE ${bedingung}
-      ORDER BY CASE t.status WHEN 'erledigt' THEN 1 ELSE 0 END, t.due_date NULLS LAST, t.sort_order, t.id`,
+      ORDER BY t.sort_order, t.id`,
     werte)
-  return zeilen.filter((t) => darfSehen(konto, t)).map(({ stab_name, stab_abteilung, konto_name, ...t }) => {
+  const aufgaben = zeilen.filter((t) => darfSehen(konto, t)).map(({
+    stab_name, stab_abteilung, konto_name,
+    bezug_szene, bezug_motiv, bezug_rolle, bezug_tag_nr, bezug_tag_datum, bezug_tag_status, bezug_tag_unit, ...t
+  }) => {
     const crewId = t.assignee_crew_id == null ? null : Number(t.assignee_crew_id)
     const kontoId = t.assignee_user_id == null ? null : Number(t.assignee_user_id)
     const eigene = istEigeneAufgabe(t, { userId: konto.kontoId, crew: konto.personen, abteilungen: konto.abteilungen })
+    const bezug: Array<Record<string, unknown>> = []
+    if (t.scene_id != null) bezug.push({ art: 'szene', id: Number(t.scene_id), text: String(bezug_szene ?? ''), pfad: 'drehbuch' })
+    if (t.shoot_day_id != null) {
+      bezug.push({
+        art: 'drehtag', id: Number(t.shoot_day_id), text: String(bezug_tag_nr ?? ''), pfad: 'drehplan',
+        nr: Number(bezug_tag_nr), unit: bezug_tag_unit ?? null, datum: istIsoDatum(bezug_tag_datum) ? String(bezug_tag_datum) : null,
+      })
+    }
+    if (t.location_id != null) bezug.push({ art: 'motiv', id: Number(t.location_id), text: String(bezug_motiv ?? ''), pfad: 'motive' })
+    if (t.character_id != null) bezug.push({ art: 'rolle', id: Number(t.character_id), text: String(bezug_rolle ?? ''), pfad: 'besetzung' })
     return {
       ...t,
+      due_offset_days: t.shoot_day_id != null && t.due_offset_days != null ? Number(t.due_offset_days) : null,
+      frist: fristVon(t, bezug_tag_datum),
+      bezug,
+      drehtag_ausgefallen: t.shoot_day_id != null && bezug_tag_status === 'Ausgefallen',
       zustaendig: {
         crew_id: crewId,
         user_id: kontoId,
@@ -69,6 +104,66 @@ async function aufgabenLesen(bedingung: string, werte: any[], konto: AufgabenKon
       darf_aendern: darfAendern(konto, t),
     }
   })
+  // Erledigt zuletzt, dann nach Frist (ohne Frist hinten), sonst wie gespeichert
+  const rang = (a: any) => (a.status === 'erledigt' ? 1 : 0)
+  return aufgaben.sort((a, b) => rang(a) - rang(b)
+    || (a.frist === b.frist ? 0 : a.frist === null ? 1 : b.frist === null ? -1 : a.frist < b.frist ? -1 : 1))
+}
+
+/** Worauf eine Aufgabe zeigen kann (AU3), je Art höchstens einmal */
+const BEZUEGE = [
+  { spalte: 'scene_id', tabelle: 'scenes', fehler: 'Die Szene gehört nicht zu diesem Projekt' },
+  { spalte: 'shoot_day_id', tabelle: 'shoot_days', fehler: 'Der Drehtag gehört nicht zu diesem Projekt' },
+  { spalte: 'location_id', tabelle: 'locations', fehler: 'Das Motiv gehört nicht zu diesem Projekt' },
+  { spalte: 'character_id', tabelle: 'characters', fehler: 'Die Rolle gehört nicht zu diesem Projekt' },
+] as const
+
+type Bezug = { scene_id: number | null; shoot_day_id: number | null; location_id: number | null; character_id: number | null; due_date: string | null; due_offset_days: number | null }
+
+/**
+ * Bezüge und Frist aus der Eingabe (AU3), mit dem, was schon gespeichert ist.
+ * Jede Kennung muss zum Projekt gehören. Eine Frist ist ein Datum oder "n Tage
+ * vor dem Drehtag" (0 bis 365), nicht beides; mit Abstand ist `due_date` leer.
+ * Ein Abstand ohne Drehtag wird abgewiesen. Löst die Eingabe den Drehtag,
+ * bleibt die zuletzt errechnete Frist als Datum stehen - wie beim Löschen
+ * des Drehtags (lib/aufgabenFrist.ts) - statt still zu verschwinden.
+ */
+async function bezugAusEingabe(projektId: number, b: Record<string, unknown>, bisher?: any): Promise<Bezug | { fehler: string }> {
+  const neu: Record<string, number | null> = {}
+  for (const { spalte, tabelle, fehler } of BEZUEGE) {
+    if (!(spalte in b)) { neu[spalte] = bisher?.[spalte] == null ? null : Number(bisher[spalte]); continue }
+    const id = kennungAus(b[spalte])
+    if (id === null) { neu[spalte] = null; continue }
+    if (id === 'ungueltig' || !(await db.get(`SELECT id FROM ${tabelle} WHERE id = ? AND project_id = ?`, [id, projektId]))) return { fehler }
+    neu[spalte] = id
+  }
+
+  const mitAbstand = 'due_offset_days' in b && b.due_offset_days !== null && b.due_offset_days !== ''
+  const mitDatum = b.due_date !== undefined && b.due_date !== null && b.due_date !== ''
+  if (mitAbstand && mitDatum) return { fehler: 'Eine Frist ist ein Datum oder Tage vor dem Drehtag, nicht beides' }
+  let abstand: number | null = bisher?.shoot_day_id != null && bisher?.due_offset_days != null ? Number(bisher.due_offset_days) : null
+  if ('due_offset_days' in b) {
+    if (mitAbstand) {
+      const n = Number(b.due_offset_days)
+      if (!Number.isInteger(n) || n < 0 || n > 365) return { fehler: 'Tage vor dem Drehtag: eine ganze Zahl von 0 bis 365' }
+      abstand = n
+    } else abstand = null
+  }
+  let datum: string | null = b.due_date !== undefined ? (mitDatum ? String(b.due_date) : null) : (bisher?.due_date ?? null)
+  // Ein neues Datum ersetzt die Frist am Drehtag
+  if (mitDatum) abstand = null
+  if (abstand !== null && neu.shoot_day_id === null) {
+    if (mitAbstand) return { fehler: 'Tage vor dem Drehtag gehen nur mit einem Drehtag' }
+    // Die Eingabe hat den Drehtag gelöst: die letzte Frist bleibt als Datum
+    const tag = await db.get('SELECT date FROM shoot_days WHERE id = ?', [bisher.shoot_day_id]) as any
+    datum = fristVon(bisher, tag?.date)
+    abstand = null
+  }
+  if (abstand !== null) datum = null
+  return {
+    scene_id: neu.scene_id, shoot_day_id: neu.shoot_day_id, location_id: neu.location_id, character_id: neu.character_id,
+    due_date: datum, due_offset_days: abstand,
+  }
 }
 
 type Zustaendig = { crew_id: number | null; user_id: number | null; assignee: string; abteilung: string }
@@ -157,20 +252,24 @@ router.get('/projects/:projectId/tasks/auswahl', requireAuth, requireMember, asy
 // POST /api/projects/:projectId/tasks
 router.post('/projects/:projectId/tasks', requireAuth, requireMember, async (req: Request, res: Response) => {
   const projektId = Number(req.params.projectId)
-  const { title, description, department, due_date, status } = req.body as Record<string, string | undefined>
+  const { title, description, department, status } = req.body as Record<string, string | undefined>
   if (!title?.trim()) return res.status(400).json({ data: null, error: 'Titel erforderlich' })
   const eingabe = await zustaendigAusEingabe(projektId, req.body ?? {})
   if (eingabe && 'fehler' in eingabe) return res.status(400).json({ data: null, error: eingabe.fehler })
   const zustaendig = eingabe as Zustaendig | undefined
+  const bezug = await bezugAusEingabe(projektId, req.body ?? {})
+  if ('fehler' in bezug) return res.status(400).json({ data: null, error: bezug.fehler })
 
   // Ohne Abteilung gilt die der Person
   const abteilung = String(department ?? '').trim() || zustaendig?.abteilung || ''
   const result = await db.run(
-    `INSERT INTO project_tasks (project_id, title, description, department, assignee, assignee_crew_id, assignee_user_id, due_date, status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO project_tasks (project_id, title, description, department, assignee, assignee_crew_id, assignee_user_id, due_date, status, created_by,
+                                scene_id, shoot_day_id, location_id, character_id, due_offset_days)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [projektId, title.trim(), description || '', abteilung, zustaendig?.assignee ?? '',
      zustaendig?.crew_id ?? null, zustaendig?.user_id ?? null,
-     due_date || null, VALID_STATUS.includes(String(status)) ? status : 'offen', req.user!.id]
+     bezug.due_date, VALID_STATUS.includes(String(status)) ? status : 'offen', req.user!.id,
+     bezug.scene_id, bezug.shoot_day_id, bezug.location_id, bezug.character_id, bezug.due_offset_days]
   )
   const [task] = await aufgabenLesen('t.id = ?', [result.id], await kontoLesen(req, projektId))
   return res.status(201).json({ data: task, error: null })
@@ -185,10 +284,12 @@ router.put('/tasks/:id', requireAuth, async (req: Request, res: Response) => {
   const konto = await kontoLesen(req, projektId)
   if (!darfAendern(konto, existing)) return nichtDeine(res)
 
-  const { title, description, department, due_date, status } = req.body as Record<string, string | undefined>
+  const { title, description, department, status } = req.body as Record<string, string | undefined>
   const eingabe = await zustaendigAusEingabe(projektId, req.body ?? {})
   if (eingabe && 'fehler' in eingabe) return res.status(400).json({ data: null, error: eingabe.fehler })
   const zustaendig = eingabe as Zustaendig | undefined
+  const bezug = await bezugAusEingabe(projektId, req.body ?? {}, existing)
+  if ('fehler' in bezug) return res.status(400).json({ data: null, error: bezug.fehler })
 
   const newStatus = VALID_STATUS.includes(String(status)) ? String(status) : existing.status
   const completedAt = newStatus === 'erledigt'
@@ -200,14 +301,16 @@ router.put('/tasks/:id', requireAuth, async (req: Request, res: Response) => {
 
   await db.run(
     `UPDATE project_tasks SET title = ?, description = ?, department = ?, assignee = ?, assignee_crew_id = ?, assignee_user_id = ?,
-            due_date = ?, status = ?, completed_at = ?
+            due_date = ?, status = ?, completed_at = ?,
+            scene_id = ?, shoot_day_id = ?, location_id = ?, character_id = ?, due_offset_days = ?
      WHERE id = ?`,
     [title?.trim() || existing.title, description ?? existing.description, abteilung,
      zustaendig ? zustaendig.assignee : existing.assignee,
      zustaendig ? zustaendig.crew_id : existing.assignee_crew_id,
      zustaendig ? zustaendig.user_id : existing.assignee_user_id,
-     due_date !== undefined ? (due_date || null) : existing.due_date,
-     newStatus, completedAt, req.params.id]
+     bezug.due_date, newStatus, completedAt,
+     bezug.scene_id, bezug.shoot_day_id, bezug.location_id, bezug.character_id, bezug.due_offset_days,
+     req.params.id]
   )
   const [task] = await aufgabenLesen('t.id = ?', [req.params.id], konto)
   return res.json({ data: task, error: null })

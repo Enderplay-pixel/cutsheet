@@ -472,4 +472,12 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Zuständig ist eine Person aus dem Stab oder ein Konto, nicht beides': { en: 'The assignee is a crew member or an account, not both', fr: 'La personne responsable est un membre de l’équipe ou un compte, pas les deux' },
   // Rechte an einer Aufgabe (Aufgaben-Plan AU2)
   'Diese Aufgabe ändert, wer sie angelegt hat, wer zuständig ist, die Abteilung und die Produktion.': { en: 'Only the creator, the assignee, the department and production can change this task.', fr: 'Seuls la personne qui l’a créée, la personne responsable, le département et la production peuvent modifier cette tâche.' },
+  // Bezug und Frist am Drehtag (Aufgaben-Plan AU3)
+  'Die Szene gehört nicht zu diesem Projekt': { en: 'The scene does not belong to this project', fr: 'La scène n’appartient pas à ce projet' },
+  'Der Drehtag gehört nicht zu diesem Projekt': { en: 'The shoot day does not belong to this project', fr: 'Le jour de tournage n’appartient pas à ce projet' },
+  'Das Motiv gehört nicht zu diesem Projekt': { en: 'The location does not belong to this project', fr: 'Le décor n’appartient pas à ce projet' },
+  'Die Rolle gehört nicht zu diesem Projekt': { en: 'The character does not belong to this project', fr: 'Le rôle n’appartient pas à ce projet' },
+  'Eine Frist ist ein Datum oder Tage vor dem Drehtag, nicht beides': { en: 'A due date is either a date or days before the shoot day, not both', fr: 'Une échéance est une date ou un nombre de jours avant le jour de tournage, pas les deux' },
+  'Tage vor dem Drehtag: eine ganze Zahl von 0 bis 365': { en: 'Days before the shoot day: a whole number from 0 to 365', fr: 'Jours avant le jour de tournage : un nombre entier de 0 à 365' },
+  'Tage vor dem Drehtag gehen nur mit einem Drehtag': { en: 'Days before the shoot day only work with a shoot day', fr: 'Les jours avant le jour de tournage nécessitent un jour de tournage' },
 }

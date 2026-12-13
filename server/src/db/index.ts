@@ -1336,6 +1336,14 @@ export async function initDatabase() {
   // als Rückfall: wird die Person gelöscht, steht ihr Name weiter da.
   await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS assignee_crew_id INTEGER REFERENCES crew(id) ON DELETE SET NULL`)
   await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS assignee_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`)
+  // Bezug zu Szene, Drehtag, Motiv und Rolle, je höchstens einer, und eine
+  // Frist "n Tage vor dem Drehtag", die mit ihm wandert (Aufgaben-Plan AU3,
+  // 13.12.2026; Rechnung in lib/aufgabenFrist.ts)
+  await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS scene_id INTEGER REFERENCES scenes(id) ON DELETE SET NULL`)
+  await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS shoot_day_id INTEGER REFERENCES shoot_days(id) ON DELETE SET NULL`)
+  await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL`)
+  await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS character_id INTEGER REFERENCES characters(id) ON DELETE SET NULL`)
+  await db.exec(`ALTER TABLE project_tasks ADD COLUMN IF NOT EXISTS due_offset_days INTEGER`)
   const verknuepft = await zustaendigeVerknuepfen(db)
   if (verknuepft) console.log(`[DB] ${verknuepft} Aufgaben mit ihrer Person im Stab verknüpft`)
   await db.exec(`

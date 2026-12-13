@@ -16,6 +16,7 @@ import { STAND_NAME, type Stand } from './zettelStand'
 import { ARTEN as VERTRAGSARTEN } from './vertraege'
 import { agenturSpalten, agenturVerbund } from './agentur'
 import { effektiveUnit, drehtagNameSql } from './units'
+import { fristVon, FRIST_DREHTAG_SQL } from './aufgabenFrist'
 
 export type Personenart = 'crew' | 'cast' | 'extra'
 
@@ -342,11 +343,12 @@ export async function auskunft(
     ])
   }
   if (art === 'crew') {
-    // Seit AU1 hängt eine Aufgabe an der Person im Stab (assignee_crew_id)
+    // Seit AU1 hängt eine Aufgabe an der Person im Stab (assignee_crew_id),
+    // seit AU3 kann ihre Frist am Drehtag hängen (lib/aufgabenFrist.ts)
     dazu('Aufgaben', 'Aufgaben, für die die Person zuständig ist.', await alle(
-      `SELECT title, department, due_date, status FROM project_tasks
-        WHERE assignee_crew_id = ? AND project_id = ? ORDER BY due_date NULLS LAST, id`, [personId, projectId]), [
-      ['Aufgabe', (z) => text(z.title)], ['Abteilung', (z) => text(z.department)], ['Frist', (z) => tag(z.due_date)],
+      `SELECT t.title, t.department, t.due_date, t.due_offset_days, t.shoot_day_id, t.status, ${FRIST_DREHTAG_SQL} FROM project_tasks t
+        WHERE t.assignee_crew_id = ? AND t.project_id = ? ORDER BY t.due_date NULLS LAST, t.id`, [personId, projectId]), [
+      ['Aufgabe', (z) => text(z.title)], ['Abteilung', (z) => text(z.department)], ['Frist', (z) => tag(fristVon(z, z.frist_drehtag))],
       ['Stand', (z) => AUFGABE_STAND(z.status)],
     ])
   }

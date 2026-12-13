@@ -33,6 +33,7 @@ import { genehmigungsMeldungen } from './genehmigungen'
 import { drehstand, istAktiv, type DrehTag } from './drehstand'
 import { effektiveUnit, unitKuerzelSql } from './units'
 import { istEigeneAufgabe } from './konto'
+import { fristVon, FRIST_DREHTAG_SQL } from './aufgabenFrist'
 import { gleicheAbteilung } from './zettelStand'
 import { coverSetsFuer, istAussen, offeneCoverSets, type CoverSet } from './coverSets'
 import { wetterDerTage } from '../services/wetter'
@@ -313,18 +314,24 @@ export async function offenePunkte(z: Lesen, o: Optionen): Promise<OffenerPunkt[
 
   // Aufgaben mit Frist bis in sieben Tagen
   quelle(['aufgabe'], async () => {
-    const aufgaben = await z.all(
-      `SELECT t.id, t.project_id, t.title, t.due_date, t.department, t.assignee, t.assignee_crew_id, t.assignee_user_id,
-              c.name AS stab_name, k.name AS konto_name
+    // Frist nach Z2 (lib/aufgabenFrist.ts): auch "n Tage vor Drehtag", deren
+    // due_date leer ist (Aufgaben-Plan AU3) - deshalb im Code gefiltert
+    const bis = plusTage(heute, 7)
+    const aufgaben = (await z.all(
+      `SELECT t.id, t.project_id, t.title, t.due_date, t.due_offset_days, t.shoot_day_id, t.department, t.assignee, t.assignee_crew_id, t.assignee_user_id,
+              c.name AS stab_name, k.name AS konto_name, ${FRIST_DREHTAG_SQL}
          FROM project_tasks t
          LEFT JOIN crew c ON c.id = t.assignee_crew_id
          LEFT JOIN users k ON k.id = t.assignee_user_id
-        WHERE t.project_id = ANY(?::int[]) AND t.status <> 'erledigt' AND t.due_date IS NOT NULL AND t.due_date <= ?
-        ORDER BY t.due_date, t.id`, [ids, plusTage(heute, 7)])
+        WHERE t.project_id = ANY(?::int[]) AND t.status <> 'erledigt'
+          AND (t.due_date IS NOT NULL OR t.due_offset_days IS NOT NULL)`, [ids]))
+      .map((a) => ({ ...a, frist: fristVon(a, a.frist_drehtag) }))
+      .filter((a) => a.frist !== null && a.frist <= bis)
+      .sort((a, b) => a.frist.localeCompare(b.frist) || Number(a.id) - Number(b.id))
     const konto = { userId: o.konto?.userId ?? null, crew: o.konto?.crew ?? [], abteilungen }
     for (const a of aufgaben) {
       if (nurEigeneAufgaben && !istEigeneAufgabe(a, konto)) continue
-      const frist = tag(a.due_date)
+      const frist: string = a.frist
       const zustaendig = a.assignee_crew_id != null ? a.stab_name : a.assignee_user_id != null ? a.konto_name : a.assignee
       neu(a.project_id, 'aufgabe', frist < heute ? 'sofort' : 'bald', frist, 'aufgaben', { titel: a.title, zustaendig: zustaendig || null, tage: tageZwischen(heute, frist) })
     }

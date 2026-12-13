@@ -7375,6 +7375,160 @@ describe('Rechte nach Rolle (Aufgaben-Plan AU2)', () => {
   })
 })
 
+describe('Bezug und Frist am Drehtag (Aufgaben-Plan AU3)', () => {
+  const sende = (pfad: string, koerper: any = {}, methode = 'POST') =>
+    hole(pfad, tokenInhaber, { method: methode, body: JSON.stringify(koerper) })
+  const neu = async (sql: string, werte: any[]) => (await db.run(sql, werte)).id as number
+  const aufbau = async (titel: string) => {
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', [titel, nutzerId])
+    const anderes = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', [`${titel} fremd`, nutzerId])
+    return {
+      p,
+      tag: await neu("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 14, '2027-03-10')", [p]),
+      ohneDatum: await neu("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 15, '')", [p]),
+      szene: await neu("INSERT INTO scenes (project_id, scene_number) VALUES (?, '12A')", [p]),
+      motiv: await neu("INSERT INTO locations (project_id, name) VALUES (?, 'Containerterminal')", [p]),
+      rolle: await neu("INSERT INTO characters (project_id, name) VALUES (?, 'Elke')", [p]),
+      person: await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Amara Hoffmann', 'Produktion')", [p]),
+      fremd: {
+        tag: await neu("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 1, '2027-03-01')", [anderes]),
+        szene: await neu("INSERT INTO scenes (project_id, scene_number) VALUES (?, '1')", [anderes]),
+        motiv: await neu("INSERT INTO locations (project_id, name) VALUES (?, 'Hafen')", [anderes]),
+        rolle: await neu("INSERT INTO characters (project_id, name) VALUES (?, 'Jan')", [anderes]),
+      },
+    }
+  }
+  const liste = async (p: number) => ((await hole(`/api/projects/${p}/tasks`, tokenInhaber)).daten as any[])
+  const lies = async (p: number, titel: string) => (await liste(p)).find((t) => t.title === titel)
+
+  it('Frist n Tage vor dem Drehtag wandert mit, ohne Datum keine, gelöscht bleibt sie als Datum (Z2, Z6); Bezüge mit Seite', async () => {
+    const a = await aufbau('AU3 Frist')
+    const angelegt = await sende(`/api/projects/${a.p}/tasks`, {
+      title: 'Polizeibegleitung Nachtdreh anfragen', assignee_crew_id: a.person,
+      shoot_day_id: a.tag, due_offset_days: 3, scene_id: a.szene, location_id: a.motiv, character_id: a.rolle,
+    })
+    expect(angelegt.status).toBe(201)
+    expect(angelegt.daten).toMatchObject({ due_date: null, due_offset_days: 3, frist: '2027-03-07', drehtag_ausgefallen: false })
+    expect(angelegt.daten.bezug).toEqual([
+      { art: 'szene', id: a.szene, text: '12A', pfad: 'drehbuch' },
+      { art: 'drehtag', id: a.tag, text: '14', pfad: 'drehplan', nr: 14, unit: null, datum: '2027-03-10' },
+      { art: 'motiv', id: a.motiv, text: 'Containerterminal', pfad: 'motive' },
+      { art: 'rolle', id: a.rolle, text: 'Elke', pfad: 'besetzung' },
+    ])
+    // Sortiert nach der Frist, nicht nach due_date (das ist hier leer)
+    await sende(`/api/projects/${a.p}/tasks`, { title: 'Ohne Frist' })
+    await sende(`/api/projects/${a.p}/tasks`, { title: 'Später', due_date: '2027-03-09' })
+    await sende(`/api/projects/${a.p}/tasks`, { title: 'Früher', due_date: '2027-03-01' })
+    expect((await liste(a.p)).map((t) => t.title)).toEqual(['Früher', 'Polizeibegleitung Nachtdreh anfragen', 'Später', 'Ohne Frist'])
+
+    // Der Drehplan verschiebt den Tag um einen Tag: die Frist wandert mit
+    expect((await sende(`/api/shoot-days/${a.tag}`, { date: '2027-03-11' }, 'PUT')).status).toBe(200)
+    expect((await lies(a.p, 'Polizeibegleitung Nachtdreh anfragen')).frist).toBe('2027-03-08')
+    // Dashboard und Datenschutz-Auskunft rechnen dieselbe Frist
+    const { offenePunkte } = await import('../lib/offenePunkte')
+    const punkte = await offenePunkte(db, { projektIds: [a.p], heute: '2027-03-05', ohneGagen: false, rolle: 'producer', nur: ['aufgabe'] })
+    expect(punkte.map((x: any) => [x.werte.titel, x.datum])).toEqual([
+      ['Früher', '2027-03-01'], ['Polizeibegleitung Nachtdreh anfragen', '2027-03-08'], ['Später', '2027-03-09']])
+    const auskunft = (await hole(`/api/projects/${a.p}/datenschutz/auskunft?art=crew&person=${a.person}`, tokenInhaber)).daten
+    expect(auskunft.posten.find((x: any) => x.bereich === 'Aufgaben').zeilen[0]).toContain('08.03.2027')
+
+    // Ausgefallen (Z6): Frist bleibt, Hinweis an der Zeile
+    await db.run("UPDATE shoot_days SET status = 'Ausgefallen' WHERE id = ?", [a.tag])
+    expect(await lies(a.p, 'Polizeibegleitung Nachtdreh anfragen')).toMatchObject({ frist: '2027-03-08', drehtag_ausgefallen: true })
+    await db.run("UPDATE shoot_days SET status = 'Geplant' WHERE id = ?", [a.tag])
+
+    // Ein Drehtag ohne Datum ergibt keine Frist; 0 Tage heißt am Drehtag.
+    // (Das Verschieben hat den Plan neu durchgezählt, die Nummer ist nicht mehr 15.)
+    const id = angelegt.daten.id
+    expect((await sende(`/api/tasks/${id}`, { shoot_day_id: a.ohneDatum }, 'PUT')).daten)
+      .toMatchObject({ frist: null, due_offset_days: 3, bezug: expect.arrayContaining([expect.objectContaining({ art: 'drehtag', id: a.ohneDatum, datum: null })]) })
+    expect((await sende(`/api/tasks/${id}`, { shoot_day_id: a.tag, due_offset_days: 0 }, 'PUT')).daten.frist).toBe('2027-03-11')
+    await sende(`/api/tasks/${id}`, { due_offset_days: 3 }, 'PUT')
+
+    // Der Drehtag wird gelöscht: die zuletzt errechnete Frist bleibt als Datum
+    expect((await hole(`/api/shoot-days/${a.tag}`, tokenInhaber, { method: 'DELETE' })).status).toBe(200)
+    expect(await db.get('SELECT shoot_day_id, due_date, due_offset_days FROM project_tasks WHERE id = ?', [id]))
+      .toEqual({ shoot_day_id: null, due_date: '2027-03-08', due_offset_days: 3 })
+    const danach = await lies(a.p, 'Polizeibegleitung Nachtdreh anfragen')
+    expect(danach).toMatchObject({ frist: '2027-03-08', due_offset_days: null, drehtag_ausgefallen: false })
+    expect(danach.bezug.map((b: any) => b.art)).toEqual(['szene', 'motiv', 'rolle'])
+  })
+
+  it('400 für Kennungen aus fremdem Projekt und unklare Fristen; Drehtag lösen lässt die Frist als Datum', async () => {
+    const a = await aufbau('AU3 Prüfen')
+    const abgewiesen = async (koerper: any) => {
+      const r = await sende(`/api/projects/${a.p}/tasks`, { title: 'x', ...koerper })
+      return [r.status, r.fehler]
+    }
+    expect(await abgewiesen({ scene_id: a.fremd.szene })).toEqual([400, 'Die Szene gehört nicht zu diesem Projekt'])
+    expect(await abgewiesen({ shoot_day_id: a.fremd.tag })).toEqual([400, 'Der Drehtag gehört nicht zu diesem Projekt'])
+    expect(await abgewiesen({ location_id: a.fremd.motiv })).toEqual([400, 'Das Motiv gehört nicht zu diesem Projekt'])
+    expect(await abgewiesen({ character_id: a.fremd.rolle })).toEqual([400, 'Die Rolle gehört nicht zu diesem Projekt'])
+    expect(await abgewiesen({ location_id: 'abc' })).toEqual([400, 'Das Motiv gehört nicht zu diesem Projekt'])
+    expect(await abgewiesen({ due_offset_days: 3 })).toEqual([400, 'Tage vor dem Drehtag gehen nur mit einem Drehtag'])
+    expect(await abgewiesen({ shoot_day_id: a.tag, due_offset_days: 3, due_date: '2027-01-01' }))
+      .toEqual([400, 'Eine Frist ist ein Datum oder Tage vor dem Drehtag, nicht beides'])
+    for (const falsch of [366, -1, 2.5, 'drei']) {
+      expect(await abgewiesen({ shoot_day_id: a.tag, due_offset_days: falsch })).toEqual([400, 'Tage vor dem Drehtag: eine ganze Zahl von 0 bis 365'])
+    }
+    expect((await db.get("SELECT COUNT(*)::int AS n FROM project_tasks WHERE project_id = ? AND title = 'x'", [a.p])).n).toBe(0)
+
+    const id = (await sende(`/api/projects/${a.p}/tasks`, { title: 'Tidekalender übernehmen', shoot_day_id: a.tag, due_offset_days: 2 })).daten.id
+    const put = async (koerper: any) => (await sende(`/api/tasks/${id}`, koerper, 'PUT')).daten
+    // Ein Datum ersetzt die Frist am Drehtag, der Bezug bleibt
+    expect(await put({ due_date: '2027-02-01' })).toMatchObject({ due_date: '2027-02-01', due_offset_days: null, frist: '2027-02-01', shoot_day_id: a.tag })
+    expect(await put({ due_offset_days: 5 })).toMatchObject({ due_date: null, due_offset_days: 5, frist: '2027-03-05' })
+    // Nur der Status lässt Bezug und Frist stehen
+    expect(await put({ status: 'in_arbeit' })).toMatchObject({ shoot_day_id: a.tag, due_offset_days: 5, frist: '2027-03-05' })
+    expect((await sende(`/api/tasks/${id}`, { shoot_day_id: a.fremd.tag }, 'PUT')).status).toBe(400)
+    // Den Drehtag lösen: die Frist steht danach als Datum da, statt zu verschwinden
+    expect(await put({ shoot_day_id: null })).toMatchObject({ shoot_day_id: null, due_date: '2027-03-05', due_offset_days: null, frist: '2027-03-05', bezug: [] })
+  })
+
+  it('Sicherung und Import schreiben die Bezüge auf die Kopie um', async () => {
+    const a = await aufbau('AU3 Sicherung')
+    await sende(`/api/projects/${a.p}/tasks`, {
+      title: 'Drehgenehmigung Köhlbrandbrücke nachreichen', shoot_day_id: a.tag, due_offset_days: 10,
+      scene_id: a.szene, location_id: a.motiv, character_id: a.rolle,
+    })
+    const sicherung = (await hole(`/api/projects/${a.p}/backup`, tokenInhaber)).daten
+    const zurueck = await sende('/api/projects/import', { data: sicherung })
+    expect(zurueck.status).toBe(201)
+    const k = zurueck.daten.projectId
+    const kopie = async (tabelle: string, bedingung: string) => (await db.get(`SELECT id FROM ${tabelle} WHERE project_id = ? AND ${bedingung}`, [k])).id
+    const neueIds = {
+      szene: await kopie('scenes', "scene_number = '12A'"), tag: await kopie('shoot_days', 'day_number = 14'),
+      motiv: await kopie('locations', "name = 'Containerterminal'"), rolle: await kopie('characters', "name = 'Elke'"),
+    }
+    expect([neueIds.szene, neueIds.tag, neueIds.motiv, neueIds.rolle]).not.toEqual([a.szene, a.tag, a.motiv, a.rolle])
+    expect(neueIds.tag).not.toBe(a.tag)
+    const t = await lies(k, 'Drehgenehmigung Köhlbrandbrücke nachreichen')
+    expect(t).toMatchObject({ frist: '2027-02-28', due_offset_days: 10 })
+    expect(t.bezug.map((b: any) => [b.art, b.id, b.text])).toEqual([
+      ['szene', neueIds.szene, '12A'], ['drehtag', neueIds.tag, '14'], ['motiv', neueIds.motiv, 'Containerterminal'], ['rolle', neueIds.rolle, 'Elke']])
+  })
+
+  it('Papierkorb: eine Aufgabe, deren Bezug inzwischen gelöscht ist, kommt ohne ihn zurück, die Frist bleibt', async () => {
+    const { inDenPapierkorb, ausDemPapierkorb } = await import('../lib/papierkorb')
+    const a = await aufbau('AU3 Papierkorb')
+    const id = (await sende(`/api/projects/${a.p}/tasks`, {
+      title: 'Stuntprobe Containerterminal', assignee_crew_id: a.person, shoot_day_id: a.tag, due_offset_days: 3, location_id: a.motiv, scene_id: a.szene,
+    })).daten.id
+    const eintrag = await inDenPapierkorb('project_tasks', id, { userId: nutzerId })
+    await db.run('DELETE FROM project_tasks WHERE id = ?', [id])
+    // Während die Aufgabe im Papierkorb liegt, gehen Drehtag (über den Papierkorb), Motiv und Person
+    await inDenPapierkorb('shoot_days', a.tag, { userId: nutzerId })
+    await db.run('DELETE FROM shoot_days WHERE id = ?', [a.tag])
+    await db.run('DELETE FROM locations WHERE id = ?', [a.motiv])
+    await db.run('DELETE FROM crew WHERE id = ?', [a.person])
+
+    expect(await ausDemPapierkorb(eintrag!.id, a.p)).toMatchObject({ wiederhergestellt: true })
+    expect(await db.get('SELECT scene_id, shoot_day_id, location_id, assignee_crew_id, assignee, due_date FROM project_tasks WHERE id = ?', [id]))
+      .toEqual({ scene_id: a.szene, shoot_day_id: null, location_id: null, assignee_crew_id: null, assignee: 'Amara Hoffmann', due_date: '2027-03-07' })
+    expect(await lies(a.p, 'Stuntprobe Containerterminal')).toMatchObject({ frist: '2027-03-07', bezug: [{ art: 'szene', id: a.szene }] })
+  })
+})
+
 describe('Radarmeldungen mit Code, Datum und Sprache (Dashboard-Plan, AP DA3)', () => {
   it('jede Meldung trägt Code, Werte und Datum; der Tag einer 2. Unit kommt als Kürzel; vergangen an der Tagesgrenze', async () => {
     const { ladeKonflikte } = await import('../lib/konflikteProjekt')

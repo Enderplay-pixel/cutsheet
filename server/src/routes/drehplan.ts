@@ -12,6 +12,7 @@ import { getHolidays } from '../services/holidays'
 import { inDenPapierkorb } from '../lib/papierkorb'
 import { hauptUnit, unitDesProjekts, effektiveUnit } from '../lib/units'
 import { planFesthalten } from '../lib/tagesplan'
+import { fristFesthalten } from '../lib/aufgabenFrist'
 
 const router = Router()
 
@@ -249,6 +250,8 @@ router.delete('/shoot-days/:id', async (req, res) => {
         error: `Drehtag ${day.day_number} hat eine Dispo, einen Tagesbericht oder Check-ins - beim Löschen gehen sie mit.`,
       })
     }
+    // Aufgaben mit Frist an diesem Tag behalten sie als Datum (Aufgaben-Plan AU3)
+    await fristFesthalten(db, [Number(day.id)])
     await db.run('DELETE FROM shoot_days WHERE id = ?', [req.params.id])
     // Nicht "alle darueber minus eins": teilen sich zwei Tage eine Nummer,
     // rutschen sie damit uebereinander. Neu durchzaehlen ist eindeutig.
@@ -702,6 +705,7 @@ router.delete('/projects/:projectId/drehplan/tagesgrenze/:dayId', async (req, re
     console.warn('[Papierkorb] konnte nicht sichern:', fehler?.message || fehler)
   }
   await db.transaction(async (tx) => {
+    await fristFesthalten(tx, [fid])
     await tx.run('DELETE FROM shoot_days WHERE id = ?', [fid])
     await nummeriereDrehtage(pid, tx)
     await besetzungNachziehen(tx, { tage: [dayId] })

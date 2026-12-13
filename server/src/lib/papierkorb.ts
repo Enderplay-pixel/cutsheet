@@ -14,6 +14,7 @@
 import { db, TxClient } from '../db'
 import { dateiIdAus } from './dateien'
 import { terminSperrtageNachRueckkehr } from './sperrtage'
+import { fristVon } from './aufgabenFrist'
 
 /** Wie lange ein Eintrag im Papierkorb liegt. */
 export const AUFBEWAHRUNG_TAGE = 30
@@ -134,6 +135,52 @@ async function verweiseAuf(tabelle: string) {
     verweiseCache.set(tabelle, liste)
   }
   return liste
+}
+
+/** Fremdschlüssel einer Tabelle, die beim Löschen ihres Ziels leer werden (ON DELETE SET NULL). */
+const leerendeCache = new Map<string, Array<{ spalte: string; ziel: string; zielspalte: string }>>()
+
+async function leerendeVerweiseVon(tabelle: string) {
+  let liste = leerendeCache.get(tabelle)
+  if (!liste) {
+    liste = (await db.all(
+      `SELECT a.attname AS spalte, ct.relname AS ziel, af.attname AS zielspalte
+         FROM pg_constraint c
+         JOIN pg_class ct ON ct.oid = c.confrelid
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+         JOIN pg_attribute af ON af.attrelid = c.confrelid AND af.attnum = c.confkey[1]
+        WHERE c.contype = 'f' AND c.conrelid = ?::regclass AND c.confdeltype = 'n' AND cardinality(c.conkey) = 1
+        ORDER BY a.attname`,
+      [tabellenname(tabelle)]
+    )) as Array<{ spalte: string; ziel: string; zielspalte: string }>
+    leerendeCache.set(tabelle, liste)
+  }
+  return liste
+}
+
+/**
+ * Verweise einer zurückgeholten Zeile, deren Ziel inzwischen gelöscht ist,
+ * werden leer - so, wie es die Datenbank getan hätte, wäre die Zeile nie im
+ * Papierkorb gewesen. Vorher scheiterte das Zurückholen am Fremdschlüssel
+ * (Aufgaben-Plan AU3: eine Aufgabe, deren Szene, Drehtag, Motiv, Rolle oder
+ * Person seitdem gelöscht wurde). Hing die Frist am gelöschten Drehtag, bleibt
+ * sie als Datum stehen wie bei `fristFesthalten` - mit dem Datum, das der
+ * Drehtag im Papierkorb hat.
+ */
+async function geloesteVerweiseLeeren(tabelle: string, daten: any) {
+  for (const { spalte, ziel, zielspalte } of await leerendeVerweiseVon(tabelle)) {
+    if (daten[spalte] == null) continue
+    if (await db.get(`SELECT 1 FROM ${tabellenname(ziel)} WHERE "${zielspalte}" = ?`, [daten[spalte]])) continue
+    if (tabelle === 'project_tasks' && spalte === 'shoot_day_id' && daten.due_offset_days != null) {
+      const abgelegt = (await db.get(
+        `SELECT payload FROM deleted_items WHERE table_name = 'shoot_days' AND row_id = ? ORDER BY id DESC LIMIT 1`,
+        [daten.shoot_day_id])) as any
+      let datum: unknown = null
+      try { datum = abgelegt ? JSON.parse(abgelegt.payload).date : null } catch { /* kein lesbarer Eintrag */ }
+      daten.due_date = fristVon(daten, datum) ?? daten.due_date
+    }
+    daten[spalte] = null
+  }
 }
 
 /**
@@ -268,6 +315,7 @@ export async function ausDemPapierkorb(
   }
 
   const daten = JSON.parse(eintrag.payload)
+  await geloesteVerweiseLeeren(eintrag.table_name, daten)
   // Einträge von vor dem 25.10.2026 haben nichts dazu abgelegt
   const abhaengig: Abhaengiges = eintrag.dependents ? JSON.parse(eintrag.dependents) : { zeilen: [], verweise: [] }
   let mit = 0
