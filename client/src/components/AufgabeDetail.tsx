@@ -27,7 +27,7 @@ import { useSchreibrecht } from '@/lib/useSchreibrecht'
 import { isCreatorProject } from '@/lib/projectKind'
 import { feiern } from '@/lib/belohnung'
 import { aufgabenT as at } from '@/lib/texte/Aufgaben'
-import { fristText, personVon, type FristSaetze } from '@/lib/aufgaben'
+import { fristText, personVon, objektAdresse, BEZUG_SPALTE, type FristSaetze } from '@/lib/aufgaben'
 
 // Vier Stufen (E5): offen, in Arbeit, zur Prüfung, erledigt. Der gespeicherte
 // Wert der dritten bleibt `abnahme`; geprüft wird von der Person, die die
@@ -63,8 +63,6 @@ export const VOLLBILD_TELEFON = cn(
   'max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:border-0 content-start',
   'max-sm:[&>button:last-child]:p-3.5',
 )
-
-const SPALTE: Record<string, string> = { szene: 'scene_id', drehtag: 'shoot_day_id', motiv: 'location_id', rolle: 'character_id' }
 
 type Props = {
   projektId: number
@@ -433,12 +431,13 @@ function Bearbeiten({ projektId: pid, aufgabeId, schliessen }: Props & { aufgabe
                         id={`aufgabe-bezug-${art}`} label={tt(BEZUG_ART[art])} wert={b ? String(b.id) : ''}
                         wertText={b ? `${tt(BEZUG_ART[art])} ${b.text}` : undefined}
                         optionen={bezugOptionen(art)} gesperrt={!darf}
-                        waehlen={(k) => senden(`bezug-${art}`, { [SPALTE[art]]: k ? Number(k) : null })}
+                        waehlen={(k) => senden(`bezug-${art}`, { [BEZUG_SPALTE[art]]: k ? Number(k) : null })}
                       />
                     </div>
+                    {/* Springt auf das Objekt selbst (AU6), nicht nur auf seine Seite */}
                     {b && (
                       <Link
-                        to={`/projects/${pid}/${b.pfad}`} aria-label={`${tt(BEZUG_ART[art])} ${b.text}`}
+                        to={objektAdresse(pid, b)} aria-label={`${tt(BEZUG_ART[art])} ${b.text}`}
                         className="flex shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-foreground/5 w-11 h-11 sm:w-9 sm:h-9"
                       >
                         <ArrowUpRight className="w-4 h-4" />

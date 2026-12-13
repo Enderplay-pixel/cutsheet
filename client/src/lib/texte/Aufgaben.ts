@@ -96,4 +96,9 @@ export const aufgabenT = {
   person:             { de: 'Person', en: 'Person', fr: 'Personne' },
   konto:              { de: 'Konto', en: 'Account', fr: 'Compte' },
   titelNoetig:        { de: 'Ein Titel muss bleiben.', en: 'A title is required.', fr: 'Un titre est obligatoire.' },
+
+  // AU6: der Block "Aufgaben" an Drehtag, Motiv, Szene und Rolle
+  amObjektTitel:      { de: 'Aufgaben', en: 'Tasks', fr: 'Tâches' },
+  amObjektNeu:        { de: '+ Aufgabe', en: '+ Task', fr: '+ Tâche' },
+  amObjektAlle:       { de: 'Alle {n}', en: 'All {n}', fr: 'Toutes ({n})' },
 } satisfies Record<string, Text>

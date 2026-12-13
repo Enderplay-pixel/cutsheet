@@ -12,6 +12,8 @@ import { Switch } from '@/components/ui/switch'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNeueZeile } from '@/lib/neueZeile'
+import { useSprungZiel } from '@/lib/sprungZiel'
+import { AufgabenAmObjekt } from '@/components/AufgabenAmObjekt'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -197,7 +199,7 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
   const unassignedChars = characters.filter(c => !assignedCharIds.has(c.id))
 
   return (
-    <div data-zeile={scene.id} className={cn('group border-b border-border/40 last:border-0')}>
+    <div data-zeile={scene.id} data-objekt={`szene-${scene.id}`} className={cn('group border-b border-border/40 last:border-0')}>
       {/* Compact header row - per Tastatur aufklappbar wie in der Besetzung */}
       <div
         className={cn(
@@ -489,6 +491,13 @@ function SceneRow({ scene, locations, characters, projectId, gesperrt, auswahl }
           </div>
         </fieldset>
       )}
+      {/* Aufgaben an dieser Szene (Aufgaben-Plan AU6); außerhalb des Fieldsets,
+          das ohne Schreibrecht auch das Öffnen einer Aufgabe sperren würde */}
+      {expanded && (
+        <div className="px-5 pb-4 bg-muted/20">
+          <AufgabenAmObjekt art="szene" id={Number(scene.id)} />
+        </div>
+      )}
     </div>
   )
 }
@@ -542,6 +551,8 @@ export function Component() {
   const { toast } = useToast()
   const { canEdit } = useProjectPerms()
   const tt = useT()
+  // ?szene={id}: Sprung von einer Aufgabe auf diese Szene (AU6)
+  useSprungZiel('szene')
   const herunterladen = useDownload()
   const [importOpen, setImportOpen] = useState(false)
   const [search, setSearch] = useState('')

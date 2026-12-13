@@ -33,7 +33,7 @@ import { aufgabenT as at } from '@/lib/texte/Aufgaben'
 import {
   ANSICHTEN, ORDNUNGEN, adresseLesen, adresseSchreiben, filtern, filterGesetzt, gruppieren, nurAnsicht,
   zaehlen, vorbelegung, standardAnsicht, fristText, fristDatum, abteilungVon, personVon, ersterBezug, drehtagNr,
-  type Ansicht, type Ordnung, type Zustand, type Nur, type AufgabeZeile,
+  objektAdresse, type Ansicht, type Ordnung, type Zustand, type Nur, type AufgabeZeile,
 } from '@/lib/aufgaben'
 import {
   AufgabeDetail, STATUS_META, BEZUG_ART, nextStatus, useFristSaetze, VOLLBILD_TELEFON,
@@ -514,12 +514,12 @@ function Zeile({ t, heute, gs, pid, schmal, erste, darf, oeffnen, weiterschalten
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-muted-foreground">
           {zustaendig && <span>{zustaendig}</span>}
-          {/* Bezüge springen auf die Seite des Objekts (AU3); auf dem Telefon nur Text, die Zeile öffnet das Detail */}
+          {/* Bezüge springen auf das Objekt selbst (AU6); auf dem Telefon nur Text, die Zeile öffnet das Detail */}
           {(t.bezug ?? []).map((b: any) => {
             const text = `${tt(BEZUG_ART[b.art])} ${b.art === 'drehtag' ? drehtagNr(b) : b.text}`
             return schmal
               ? <span key={b.art}>{text}</span>
-              : <Link key={b.art} to={`/projects/${pid}/${b.pfad}`} className="relative z-10 underline underline-offset-2 hover:text-foreground">{text}</Link>
+              : <Link key={b.art} to={objektAdresse(pid, b)} className="relative z-10 underline underline-offset-2 hover:text-foreground">{text}</Link>
           })}
           {t.status === 'abnahme' && t.created_by_name && <span className="text-warning">{tt(at.prueft).replace('{name}', t.created_by_name)}</span>}
           {t.drehtag_ausgefallen && <span className="text-warning">{tt(at.drehtagAusgefallen)}</span>}

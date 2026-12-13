@@ -235,6 +235,44 @@ export function gruppieren<T extends AufgabeZeile>(aufgaben: T[], ordnen: Ordnun
     .map(([k, liste]) => ({ schluessel: k, aufgaben: liste.sort(nachFrist) }))
 }
 
+export const BEZUG_ARTEN = ['szene', 'drehtag', 'motiv', 'rolle'] as const
+export type BezugArt = typeof BEZUG_ARTEN[number]
+/** Spalte der Aufgabe je Art des Bezugs (AU3) */
+export const BEZUG_SPALTE: Record<BezugArt, string> = {
+  szene: 'scene_id', drehtag: 'shoot_day_id', motiv: 'location_id', rolle: 'character_id',
+}
+
+/**
+ * AU6: Sprung von einer Aufgabe auf das Objekt selbst. Die Seite des Objekts
+ * (`pfad` aus AU3) liest `?{art}={id}`, klappt es auf und holt es ins Bild
+ * (`lib/sprungZiel.ts`). Vorher führte der Verweis nur auf die Seite.
+ */
+export function objektAdresse(pid: number, b: { art: string; id: number; pfad: string }): string {
+  return `/projects/${pid}/${b.pfad}?${b.art}=${b.id}`
+}
+
+/**
+ * AU6: "Alle" am Objekt zeigt auf der Aufgabenseite genau die Aufgaben dieses
+ * Bezugs. Mit `ansicht=alle`, weil der Block alle offenen zeigt, die das
+ * Konto sieht; eine Abteilungsleitung öffnet sonst in "Meine" (AU5) und sähe
+ * weniger als die Zahl am Objekt.
+ */
+export function bezugAdresse(pid: number, art: BezugArt, id: number): string {
+  return `/projects/${pid}/aufgaben?ansicht=alle&bezug=${art}:${id}`
+}
+
+/** AU6: was "+ Aufgabe" am Objekt vorbelegt - nur den Bezug. */
+export function bezugVorbelegung(art: BezugArt, id: number): Record<string, unknown> {
+  return { [BEZUG_SPALTE[art]]: id }
+}
+
+/** AU6: die offenen Aufgaben mit diesem Bezug, nach Frist (ohne Frist hinten), dann Titel. */
+export function amObjekt<T extends AufgabeZeile>(aufgaben: T[], art: BezugArt, id: number): T[] {
+  return aufgaben
+    .filter((t) => t.status !== 'erledigt' && (t.bezug ?? []).some((b) => b.art === art && Number(b.id) === Number(id)))
+    .sort(nachFrist)
+}
+
 /**
  * Was die Schnelleingabe und "Neu" vorbelegen ("Aufbau der Seite", Punkt 3):
  * in "Meine" ist man selbst zuständig (die eigene Person im Stab, sonst das
@@ -255,10 +293,7 @@ export function vorbelegung(z: Zustand, ich: { crew_id: number | null; user_id: 
   }
   if (z.abteilung) daten.department = z.abteilung
   const bezug = /^(szene|drehtag|motiv|rolle):(\d+)$/.exec(z.bezug)
-  if (bezug) {
-    const spalte = { szene: 'scene_id', drehtag: 'shoot_day_id', motiv: 'location_id', rolle: 'character_id' }[bezug[1]] as string
-    daten[spalte] = Number(bezug[2])
-  }
+  if (bezug) Object.assign(daten, bezugVorbelegung(bezug[1] as BezugArt, Number(bezug[2])))
   return daten
 }
 

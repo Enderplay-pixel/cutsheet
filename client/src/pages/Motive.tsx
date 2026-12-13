@@ -19,6 +19,8 @@ import { useProjectPerms } from '@/contexts/ProjectRoleContext'
 import { useT, useGebietsschema } from '@/lib/useT'
 import { locT, uiT } from '@/lib/i18n'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
+import { useSprungZiel } from '@/lib/sprungZiel'
+import { AufgabenAmObjekt } from '@/components/AufgabenAmObjekt'
 import { drehortT as DT, GENEHMIGUNG_STATUS, GENEHMIGUNG_STATUS_TEXT } from '@/lib/texte/MotivDrehort'
 
 // ─── Signature Canvas ────────────────────────────────────────────────────────
@@ -468,7 +470,7 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
     : null
 
   return (
-    <div data-zeile={loc.id} className={cn(
+    <div data-zeile={loc.id} data-objekt={`motiv-${loc.id}`} className={cn(
       'border border-border/60 rounded-xl overflow-hidden bg-card transition-colors',
       expanded && 'border-border'
     )}>
@@ -634,6 +636,8 @@ function LocationCard({ loc, shootDays, onDelete, genehmigungen, dateien }: { lo
 
           <SetsAbschnitt loc={loc} />
           <GenehmigungenAbschnitt loc={loc} genehmigungen={genehmigungen} dateien={dateien} />
+          {/* Aufgaben an diesem Motiv (Aufgaben-Plan AU6) */}
+          <AufgabenAmObjekt art="motiv" id={Number(loc.id)} />
 
           <LocationReleaseSection locId={loc.id} locName={form.name || tt(locT.motivFallback)} />
 
@@ -683,6 +687,8 @@ export function Component() {
   const download = useDownload()
   const { canEdit } = useProjectPerms()
   const tt = useT()
+  // ?motiv={id}: Sprung von einer Aufgabe auf dieses Motiv (AU6)
+  useSprungZiel('motiv')
 
   const { data: locations, isLoading } = useQuery({
     queryKey: ['locations', pid],

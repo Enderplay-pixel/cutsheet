@@ -70,6 +70,16 @@ export const planung: Record<string, Schritt[]> = {
       },
       wirktAuf: ['tagesdispo', 'kontakte', 'konfliktradar'],
     },
+    {
+      ziel: 'aufgaben-am-objekt|motiv|neu',
+      titel: { de: 'Aufgaben am Motiv', en: 'Tasks on the location', fr: 'Tâches du décor' },
+      text: {
+        de: 'Aufgeklappt stehen die offenen Aufgaben, die an diesem Motiv hängen, mit Zuständigen und Frist; ein Klick öffnet eine. "+ Aufgabe" legt eine an, die schon an diesem Motiv hängt, "Alle" zeigt genau diese auf der Aufgabenseite.',
+        en: 'Opened, a location shows the open tasks linked to it, with assignee and due date; click one to open it. "+ Task" adds one already linked to this location, "All" shows exactly these on the Tasks page.',
+        fr: "Déplié, le décor montre les tâches ouvertes qui lui sont liées, avec responsable et échéance ; un clic en ouvre une. « + Tâche » en crée une déjà liée à ce décor, « Toutes » affiche exactement celles-ci sur la page Tâches.",
+      },
+      wirktAuf: ['aufgaben'],
+    },
   ],
 
   drehplan: [
@@ -110,6 +120,16 @@ export const planung: Record<string, Schritt[]> = {
         fr: "Prévu, confirmé, tourné, annulé, réserve, bloqué, jour libre ou voyage. La page principale compte les jours tournés dans l'avancement. Personne n'est requis les jours sans tournage - les indisponibilités des acteurs n'y créent pas de conflit, deux tels jours à la même date non plus.",
       },
       wirktAuf: ['', 'konfliktradar'],
+    },
+    {
+      ziel: 'aufgaben-knopf|drehtag',
+      titel: { de: 'Aufgaben am Drehtag', en: 'Tasks on the shoot day', fr: 'Tâches du jour de tournage' },
+      text: {
+        de: '"Aufgaben n" im Kopf eines Tages öffnet die offenen Aufgaben, die an diesem Drehtag hängen, mit Zuständigen und Frist. "+ Aufgabe" legt eine an, die schon an diesem Tag hängt. Heißt ihre Frist "n Tage vor Drehtag", wandert sie mit, wenn du den Tag verschiebst.',
+        en: '"Tasks n" in a day\'s header opens the open tasks linked to this shoot day, with assignee and due date. "+ Task" adds one already linked to this day. If its due date is "n days before the shoot day", it moves along when you move the day.',
+        fr: "« Tâches n » dans l'en-tête d'un jour ouvre les tâches ouvertes liées à ce jour de tournage, avec responsable et échéance. « + Tâche » en crée une déjà liée à ce jour. Si son échéance est « n jours avant le jour de tournage », elle suit quand tu déplaces le jour.",
+      },
+      wirktAuf: ['aufgaben'],
     },
     {
       ziel: 'aktionen',

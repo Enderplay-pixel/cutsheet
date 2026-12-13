@@ -11,6 +11,7 @@ import { describe, it, expect } from 'vitest'
 import {
   fristGruppe, gruppieren, zaehlen, filtern, adresseLesen, adresseSchreiben, nurAnsicht, vorbelegung,
   fristText, plusTage, standardAnsicht, type AufgabeZeile, type Zustand,
+  objektAdresse, bezugAdresse, bezugVorbelegung, amObjekt,
 } from '../../../client/src/lib/aufgaben'
 
 const HEUTE = '2026-12-13'
@@ -164,5 +165,50 @@ describe('Frist als Text (Z2, Z7)', () => {
     expect(fristText(a({ due_offset_days: 0, bezug: [{ art: 'drehtag', id: 1, text: '5', nr: 5, datum: null }] }), HEUTE, 'de-DE', SAETZE))
       .toEqual({ text: 'Drehtag 5, noch ohne Datum', ueberfaellig: false })
     expect(fristText(a({}), HEUTE, 'de-DE', SAETZE)).toBeNull()
+  })
+})
+
+/*
+ * AU6: der Block "Aufgaben" am Objekt. Bis AU3 sprang ein Bezug nur auf die
+ * Seite (`pfad`), keine der vier Seiten las einen Adressparameter.
+ */
+describe('AU6: Aufgaben am Objekt', () => {
+  const am = (art: string, id: number, x: Partial<AufgabeZeile> = {}) =>
+    a({ bezug: [{ art, id, text: String(id) }], ...x })
+
+  it('der Bezug springt auf das Objekt selbst, "Alle" auf genau diesen Bezug', () => {
+    expect(objektAdresse(767, { art: 'motiv', id: 12, pfad: 'motive' })).toBe('/projects/767/motive?motiv=12')
+    expect(objektAdresse(767, { art: 'drehtag', id: 1212, pfad: 'drehplan' })).toBe('/projects/767/drehplan?drehtag=1212')
+    const adresse = bezugAdresse(767, 'motiv', 12)
+    expect(adresse).toBe('/projects/767/aufgaben?ansicht=alle&bezug=motiv:12')
+    // Die Aufgabenseite liest daraus genau diesen Filter, auch gegen eine gemerkte Ansicht
+    const z = adresseLesen(new URLSearchParams(adresse.split('?')[1]), { ansicht: 'meine', ordnen: 'frist' })
+    expect(z.ansicht).toBe('alle')
+    expect(z.bezug).toBe('motiv:12')
+    // Nur lesen bleibt in "Meine"
+    expect(adresseLesen(new URLSearchParams(adresse.split('?')[1]), { ansicht: 'meine', ordnen: 'frist' }, true).ansicht).toBe('meine')
+  })
+
+  it('"+ Aufgabe" belegt nur den Bezug vor, je Art die eigene Spalte', () => {
+    expect(bezugVorbelegung('motiv', 12)).toEqual({ location_id: 12 })
+    expect(bezugVorbelegung('drehtag', 1212)).toEqual({ shoot_day_id: 1212 })
+    expect(bezugVorbelegung('szene', 3)).toEqual({ scene_id: 3 })
+    expect(bezugVorbelegung('rolle', 4)).toEqual({ character_id: 4 })
+    // Dieselbe Spalte wie die Vorbelegung der Seite mit Filter Bezug
+    expect(vorbelegung(zustand({ bezug: 'motiv:12' }), { crew_id: null, user_id: 4 })).toEqual(bezugVorbelegung('motiv', 12))
+  })
+
+  it('zeigt die offenen Aufgaben genau dieses Bezugs, nach Frist, ohne Frist hinten', () => {
+    const spaet = am('motiv', 12, { title: 'B', frist: '2026-12-20' })
+    const frueh = am('motiv', 12, { title: 'C', frist: '2026-11-04' })
+    const ohne = am('motiv', 12, { title: 'A' })
+    const liste = [
+      ohne, spaet, frueh,
+      am('motiv', 12, { status: 'erledigt', frist: '2026-11-01' }),
+      am('motiv', 13), am('szene', 12),
+      a({ bezug: [{ art: 'drehtag', id: 5, text: '5' }, { art: 'motiv', id: 12, text: 'x' }], title: 'D', frist: '2026-12-01' }),
+    ]
+    expect(amObjekt(liste, 'motiv', 12).map((t) => t.title)).toEqual(['C', 'D', 'B', 'A'])
+    expect(amObjekt(liste, 'motiv', 99)).toEqual([])
   })
 })

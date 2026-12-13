@@ -38,6 +38,7 @@ import { planErneuern } from '@/lib/planErneuern'
 import { useUnits, tageNachUnit, tagNummer, type Unit } from '@/lib/units'
 import { unitsT as U } from '@/lib/texte/Units'
 import { UnitWaehler, UnitsDialog } from '@/components/drehplan/Units'
+import { useSprungZiel } from '@/lib/sprungZiel'
 
 function AddDayDialog({ open, onClose, projectId, units, vorgabeUnit }: {
   open: boolean; onClose: () => void; projectId: number; units: Unit[] | undefined; vorgabeUnit: number | 'alle'
@@ -157,6 +158,8 @@ export function Component() {
   const { toast } = useToast()
   const tt = useT()
   const gebietsschema = useGebietsschema()
+  // ?drehtag={id}: Sprung von einer Aufgabe auf diesen Drehtag (AU6)
+  useSprungZiel('drehtag')
   const download = useDownload()
   // Drehtage und Szenen ab Abteilungsleitung, Versionen und KI ab Produktion -
   // so prüft es der Server (middleware/projectAuth.ts)

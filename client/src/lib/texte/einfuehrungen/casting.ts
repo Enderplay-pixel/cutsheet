@@ -77,6 +77,17 @@ export const casting: Record<string, Schritt[]> = {
       },
       wirktAuf: ['kontakte'],
     },
+    {
+      ziel: 'aufgaben-am-objekt|rolle|reiter-rollen',
+      reiter: 'rollen',
+      titel: { de: 'Aufgaben an der Rolle', en: 'Tasks on the character', fr: 'Tâches du rôle' },
+      text: {
+        de: 'Aufgeklappt stehen die offenen Aufgaben, die an dieser Rolle hängen, mit Zuständigen und Frist; ein Klick öffnet eine. "+ Aufgabe" legt eine an, die schon an dieser Rolle hängt, "Alle" zeigt genau diese auf der Aufgabenseite.',
+        en: 'Opened, a character shows the open tasks linked to it, with assignee and due date; click one to open it. "+ Task" adds one already linked to this character, "All" shows exactly these on the Tasks page.',
+        fr: "Déplié, le rôle montre les tâches ouvertes qui lui sont liées, avec responsable et échéance ; un clic en ouvre une. « + Tâche » en crée une déjà liée à ce rôle, « Toutes » affiche exactement celles-ci sur la page Tâches.",
+      },
+      wirktAuf: ['aufgaben'],
+    },
   ],
 
   sperrtage: [

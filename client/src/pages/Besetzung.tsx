@@ -7,6 +7,8 @@ import { useAuswahl } from '@/lib/auswahl'
 import { useAutosave } from '@/lib/speicherstand'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNeueZeile } from '@/lib/neueZeile'
+import { useSprungZiel } from '@/lib/sprungZiel'
+import { AufgabenAmObjekt } from '@/components/AufgabenAmObjekt'
 import { api } from '@/lib/api'
 import { csvHerunterladen, betragCsv } from '@/lib/csv'
 import { Button } from '@/components/ui/button'
@@ -79,7 +81,7 @@ function CharacterCard({ char, scenes, onDelete }: { char: any; scenes: any[]; o
   const sceneList = scenes.filter(s => s.characters?.some((c: any) => c.character_id === char.id))
 
   return (
-    <div data-einfuehrung="rolle" data-zeile={char.id} className="border border-border/60 rounded-xl overflow-hidden bg-card hover:border-border transition-colors">
+    <div data-einfuehrung="rolle" data-zeile={char.id} data-objekt={`rolle-${char.id}`} className="border border-border/60 rounded-xl overflow-hidden bg-card hover:border-border transition-colors">
       <div
         className="flex items-center gap-3 p-4 cursor-pointer"
         {...aufklappbar(expanded, () => setExpanded(!expanded))}
@@ -147,6 +149,13 @@ function CharacterCard({ char, scenes, onDelete }: { char: any; scenes: any[]; o
             </div>
           )}
         </fieldset>
+      )}
+      {/* Aufgaben an dieser Rolle (Aufgaben-Plan AU6); außerhalb des Fieldsets,
+          das ohne Schreibrecht auch das Öffnen einer Aufgabe sperren würde */}
+      {expanded && (
+        <div className="px-4 pb-4 bg-muted/20">
+          <AufgabenAmObjekt art="rolle" id={Number(char.id)} />
+        </div>
       )}
     </div>
   )
@@ -338,6 +347,8 @@ export function Component() {
   const download = useDownload()
   const { canEdit } = useProjectPerms()
   const { siehtGagen } = useSchreibrecht()
+  // ?rolle={id}: Sprung von einer Aufgabe auf diese Rolle (AU6)
+  useSprungZiel('rolle')
 
   const tt = useT()
 

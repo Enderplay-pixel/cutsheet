@@ -10,6 +10,8 @@ import { useT } from '@/lib/useT'
 import { shootDayColumnT, drehtagStatusT } from '@/lib/texte/komponenten/Drehplan'
 import { tagNummer, unitKuerzel } from '@/lib/units'
 import { UnitMarke } from './Units'
+import { AufgabenKnopf } from '@/components/AufgabenAmObjekt'
+import { aufgabenT as at } from '@/lib/texte/Aufgaben'
 
 interface ShootDayColumnProps {
   day: any
@@ -46,6 +48,8 @@ export function ShootDayColumn({ day, onRemoveScene, onDeleteDay, onStatusChange
     <div
       ref={setNodeRef}
       data-einfuehrung="drehtag"
+      // Sprungziel einer Aufgabe mit diesem Drehtag (AU6, lib/sprungZiel.ts)
+      data-objekt={`drehtag-${day.id}`}
       className={cn(
         'flex flex-col shrink-0 w-[200px] border rounded-lg overflow-hidden',
         isSperrtag ? 'border-yellow-500/30 bg-yellow-500/5' : isReserve ? 'border-dashed border-border bg-muted/30' : 'border-border bg-card'
@@ -104,10 +108,14 @@ export function ShootDayColumn({ day, onRemoveScene, onDeleteDay, onStatusChange
             totalEighths > 96 ? 'text-red-500 font-bold' : totalEighths > 80 ? 'text-amber-500' : ''
           )}>{eighthsToString(totalEighths)}</span>
           {totalEighths > 80 && <span title={totalEighths > 96 ? tt(shootDayColumnT.ueberladen) : tt(shootDayColumnT.vorsicht)}>⚠</span>}
+          {/* Aufgaben an diesem Drehtag (Aufgaben-Plan AU6, Florian 13.12.2026: Knopf mit Dialog) */}
+          <span className="ml-auto">
+            <AufgabenKnopf art="drehtag" id={Number(day.id)} titel={`${tt(at.bezugDrehtag)} ${tagNummer(day)}`} />
+          </span>
           <button
             type="button"
             onClick={() => download(api.morningBrief.pdf(day.id), `tagesblatt-drehtag-${day.day_number}.pdf`)}
-            className="ml-auto flex items-center gap-0.5 text-muted-foreground/60 hover:text-primary transition-colors"
+            className="ml-1.5 flex items-center gap-0.5 text-muted-foreground/60 hover:text-primary transition-colors"
             title={tt(shootDayColumnT.tagesblatt)}
             aria-label={tt(shootDayColumnT.tagesblattDl).replace('{n}', tagNummer(day))}
           >

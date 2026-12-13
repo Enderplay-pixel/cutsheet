@@ -91,6 +91,16 @@ export const entwicklung: Record<string, Schritt[]> = {
       },
       wirktAuf: ['drehplan', 'staebchenplan'],
     },
+    {
+      ziel: 'aufgaben-am-objekt|szene',
+      titel: { de: 'Aufgaben an der Szene', en: 'Tasks on the scene', fr: 'Tâches de la scène' },
+      text: {
+        de: 'Aufgeklappt stehen die offenen Aufgaben, die an dieser Szene hängen, mit Zuständigen und Frist; ein Klick öffnet eine. "+ Aufgabe" legt eine an, die schon an dieser Szene hängt, "Alle" zeigt genau diese auf der Aufgabenseite.',
+        en: 'Opened, a scene shows the open tasks linked to it, with assignee and due date; click one to open it. "+ Task" adds one already linked to this scene, "All" shows exactly these on the Tasks page.',
+        fr: "Dépliée, la scène montre les tâches ouvertes qui lui sont liées, avec responsable et échéance ; un clic en ouvre une. « + Tâche » en crée une déjà liée à cette scène, « Toutes » affiche exactement celles-ci sur la page Tâches.",
+      },
+      wirktAuf: ['aufgaben'],
+    },
   ],
 
   'screenplay-editor': [
