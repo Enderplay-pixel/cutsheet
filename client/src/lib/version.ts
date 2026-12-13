@@ -20,7 +20,7 @@
  * Produktion gelaufen ist. Danach wird daraus `beta` und irgendwann nichts
  * mehr.
  */
-export const VERSION = 'v1.9 alpha'
+export const VERSION = 'v1.10 alpha'
 
 /** Seit wann diese Version steht - für den Fußbereich und zum Nachsehen. */
 export const VERSION_STAND = '2026-12-13'
@@ -31,7 +31,7 @@ export const VERSION_STAND = '2026-12-13'
  * Zum Nachschlagen - angezeigt wird sie derzeit nirgends (Stand 26.10.2026).
  * Nicht länger als eine Zeile - das Ausführliche steht in `docs/RUNDEN.md`.
  */
-export const VERSION_NOTIZ = 'Stammdaten als Projektblatt: sieben Abschnitte mit Sprungleiste, Köpfe aus dem Stab, Rechte je Feld, Werk mit Formaten und FFG-Einordnung, Produktionsfirma, Auftraggeber, Geld und Absicherung'
+export const VERSION_NOTIZ = 'Aufgaben neu: Zuständige aus dem Stab, Rechte nach Rolle, Bezug zu Szene, Drehtag, Motiv und Rolle mit Frist vor dem Drehtag, Ansichten und Zählerzeile, Fristen im Kalender und Kalender-Abo, Aufgaben am Objekt, Meldung an Zuständige'
 
 /** Für den Seitentitel: "CutSheet v1.2 alpha - Filmproduktion". */
 export const SEITENTITEL = `CutSheet ${VERSION} - Filmproduktion`
