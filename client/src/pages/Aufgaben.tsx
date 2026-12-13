@@ -53,14 +53,17 @@ export function Component() {
     onError: (e: any) => toast({ variant: 'destructive', title: tt(uiT.error), description: e.message }),
   })
 
+  // Eine Absage des Servers sagt, warum (AU2: fremde Aufgabe), statt still nichts zu tun
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => api.tasks.update(id, data),
     onSuccess: invalidate,
+    onError: (e: any) => toast({ variant: 'destructive', title: tt(uiT.error), description: e.message }),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.tasks.delete(id),
     onSuccess: invalidate,
+    onError: (e: any) => toast({ variant: 'destructive', title: tt(uiT.error), description: e.message }),
   })
 
   if (isLoading) {
@@ -158,7 +161,8 @@ export function Component() {
 function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
   tasks: any[]
   /** Lesezugriff: Status und Löschen wie das Eingabeformular sperren, statt den
-   *  Klick erst am Server scheitern zu lassen */
+   *  Klick erst am Server scheitern zu lassen. Je Aufgabe zusätzlich
+   *  `darf_aendern` vom Server (AU2): eine fremde Aufgabe der Abteilungsleitung */
   gesperrt: boolean
   onCycle: (t: any) => void
   onDelete: (t: any) => void
@@ -173,6 +177,7 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
         const meta = STATUS_META[t.status] ?? STATUS_META.offen
         const Icon = meta.icon
         const overdue = t.due_date && t.status !== 'erledigt' && String(t.due_date).slice(0, 10) < today
+        const darf = !gesperrt && t.darf_aendern !== false
         return (
           <div
             key={t.id}
@@ -183,7 +188,7 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
             )}
           >
             <button
-              disabled={gesperrt}
+              disabled={!darf}
               data-einfuehrung="status"
               onClick={(e) => { if (nextStatus(t.status) === 'erledigt' && !muted) feiern(e.currentTarget); onCycle(t) }}
               title={tt(at.statusTitel).replace('{status}', tt(meta.label))}
@@ -208,21 +213,24 @@ function TaskList({ tasks, gesperrt, onCycle, onDelete, muted }: {
                 {t.zustaendig?.abteilung && <span>{t.zustaendig.abteilung}</span>}
               </div>
             </div>
-            <button
-              disabled={gesperrt}
-              onClick={() => onCycle(t)}
-              className="hidden sm:flex items-center gap-1 text-[11px] text-muted-foreground/60 hover:text-foreground transition-colors shrink-0"
-            >
-              {t.status !== 'erledigt' && <>{tt(STATUS_META[nextStatus(t.status)].label)}<ChevronRight className="w-3 h-3" /></>}
-            </button>
-            <button
-              disabled={gesperrt}
-              onClick={() => onDelete(t)}
-              className="shrink-0 p-1.5 rounded-md text-muted-foreground/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-[color,background-color,opacity] duration-150 active:scale-[0.88]"
-              title={tt(at.aufgabeLoeschen)}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            {/* Nächster Schritt und Löschen nur, wo das Konto die Aufgabe ändern darf (AU2) */}
+            {darf && (
+              <button
+                onClick={() => onCycle(t)}
+                className="hidden sm:flex items-center gap-1 text-[11px] text-muted-foreground/60 hover:text-foreground transition-colors shrink-0"
+              >
+                {t.status !== 'erledigt' && <>{tt(STATUS_META[nextStatus(t.status)].label)}<ChevronRight className="w-3 h-3" /></>}
+              </button>
+            )}
+            {darf && (
+              <button
+                onClick={() => onDelete(t)}
+                className="shrink-0 p-1.5 rounded-md text-muted-foreground/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-[color,background-color,opacity] duration-150 active:scale-[0.88]"
+                title={tt(at.aufgabeLoeschen)}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         )
       })}

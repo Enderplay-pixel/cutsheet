@@ -470,4 +470,6 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Die Person gehört nicht zum Stab dieses Projekts': { en: 'This person is not on the crew of this project', fr: 'Cette personne ne fait pas partie de l’équipe de ce projet' },
   'Das Konto ist kein Mitglied dieses Projekts': { en: 'This account is not a member of this project', fr: 'Ce compte n’est pas membre de ce projet' },
   'Zuständig ist eine Person aus dem Stab oder ein Konto, nicht beides': { en: 'The assignee is a crew member or an account, not both', fr: 'La personne responsable est un membre de l’équipe ou un compte, pas les deux' },
+  // Rechte an einer Aufgabe (Aufgaben-Plan AU2)
+  'Diese Aufgabe ändert, wer sie angelegt hat, wer zuständig ist, die Abteilung und die Produktion.': { en: 'Only the creator, the assignee, the department and production can change this task.', fr: 'Seuls la personne qui l’a créée, la personne responsable, le département et la production peuvent modifier cette tâche.' },
 }

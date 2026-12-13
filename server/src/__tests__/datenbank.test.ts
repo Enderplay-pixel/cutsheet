@@ -7319,6 +7319,62 @@ describe('Zuständige aus dem Stab (Aufgaben-Plan AU1)', () => {
   })
 })
 
+describe('Rechte nach Rolle (Aufgaben-Plan AU2)', () => {
+  it('Abteilungsleitung ändert nur Eigenes, Nur-lesen sieht nur die eigene Person, Regie und globaler Admin alles', async () => {
+    const { signToken } = await import('../middleware/auth')
+    const neu = async (sql: string, werte: any[]) => (await db.run(sql, werte)).id as number
+    const konto = async (rolle: string, mail: string) => {
+      const id = await neu("INSERT INTO users (email, password_hash, name, role) VALUES (?, 'x', ?, 'user')", [mail, mail])
+      await db.run('INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)', [p, id, rolle])
+      return signToken({ id, email: mail, name: mail, role: 'user' })
+    }
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU2 Rechte', nutzerId])
+    const kamera = await konto('dept_head', `au2-kamera-${p}@example.com`)
+    const leser = await konto('read_only', `au2-leser-${p}@example.com`)
+    const regie = await konto('director', `au2-regie-${p}@example.com`)
+    const kim = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Kim Kamera', 'Kamera', ?)", [p, `AU2-KAMERA-${p}@example.com`])
+    const lea = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Lea Leser', 'Ton', ?)", [p, `au2-leser-${p}@example.com`])
+    const amara = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Amara Hoffmann', 'Produktion')", [p])
+    const aufgabe = (titel: string, crew: number | null, abteilung: string) =>
+      neu('INSERT INTO project_tasks (project_id, title, assignee_crew_id, department, created_by) VALUES (?, ?, ?, ?, ?)', [p, titel, crew, abteilung, nutzerId])
+    const fremd = await aufgabe('Waffenschein-Kopie an Versicherung', amara, 'Produktion')
+    const kims = await aufgabe('Kamerawagen-Test buchen', kim, 'Produktion')
+    const abteilung = await aufgabe('Filterset bestätigen', amara, 'Kamera')
+    const leas = await aufgabe('Tonangel prüfen', lea, 'Ton')
+    const tonOhnePerson = await aufgabe('Funkstrecken laden', null, 'Ton')
+
+    const sende = (pfad: string, token: string, methode: string, koerper: any = {}) =>
+      hole(pfad, token, { method: methode, body: JSON.stringify(koerper) })
+    const darf = async (token: string) => Object.fromEntries(((await hole(`/api/projects/${p}/tasks`, token)).daten as any[]).map((t) => [t.id, t.darf_aendern]))
+
+    // Abteilungsleitung: sieht alle fünf, ändert die zugewiesene und die ihrer Abteilung
+    expect(await darf(kamera)).toEqual({ [fremd]: false, [kims]: true, [abteilung]: true, [leas]: false, [tonOhnePerson]: false })
+    const abgewiesen = await sende(`/api/tasks/${fremd}`, kamera, 'PUT', { title: 'Geändert', status: 'erledigt' })
+    expect([abgewiesen.status, abgewiesen.fehler]).toEqual([403, 'Diese Aufgabe ändert, wer sie angelegt hat, wer zuständig ist, die Abteilung und die Produktion.'])
+    expect(await db.get('SELECT title, status FROM project_tasks WHERE id = ?', [fremd])).toEqual({ title: 'Waffenschein-Kopie an Versicherung', status: 'offen' })
+    expect((await sende(`/api/tasks/${fremd}`, kamera, 'DELETE')).status).toBe(403)
+    expect(await db.get('SELECT id FROM project_tasks WHERE id = ?', [fremd])).toBeTruthy()
+    expect((await sende(`/api/tasks/${kims}`, kamera, 'PUT', { status: 'in_arbeit' })).daten).toMatchObject({ status: 'in_arbeit', darf_aendern: true })
+    expect((await sende(`/api/tasks/${abteilung}`, kamera, 'PUT', { status: 'in_arbeit' })).status).toBe(200)
+    // Selbst angelegt: auch wenn sie einer fremden Person gehört
+    const eigene = await sende(`/api/projects/${p}/tasks`, kamera, 'POST', { title: 'Polizeibegleitung anfragen', assignee_crew_id: amara })
+    expect(eigene.daten).toMatchObject({ department: 'Produktion', darf_aendern: true })
+    expect((await sende(`/api/tasks/${eigene.daten.id}`, kamera, 'DELETE')).status).toBe(200)
+
+    // Nur lesen: nur die Aufgabe der eigenen Person, nicht die der eigenen Abteilung, und keine änderbar
+    expect(await darf(leser)).toEqual({ [leas]: false })
+
+    // Regie und Inhaberin: alles; ein globaler Admin ohne Mitgliedschaft auch
+    expect(Object.values(await darf(regie)).every(Boolean)).toBe(true)
+    expect((await sende(`/api/tasks/${fremd}`, regie, 'PUT', { status: 'in_arbeit' })).status).toBe(200)
+    expect(Object.values(await darf(tokenInhaber)).every(Boolean)).toBe(true)
+    const admin = await neu("INSERT INTO users (email, password_hash, name, role) VALUES (?, 'x', 'Chef', 'admin')", [`au2-admin-${p}@example.com`])
+    const adminToken = signToken({ id: admin, email: `au2-admin-${p}@example.com`, name: 'Chef', role: 'admin' })
+    expect(Object.keys(await darf(adminToken))).toHaveLength(5)
+    expect((await sende(`/api/tasks/${fremd}`, adminToken, 'PUT', { status: 'offen' })).status).toBe(200)
+  })
+})
+
 describe('Radarmeldungen mit Code, Datum und Sprache (Dashboard-Plan, AP DA3)', () => {
   it('jede Meldung trägt Code, Werte und Datum; der Tag einer 2. Unit kommt als Kürzel; vergangen an der Tagesgrenze', async () => {
     const { ladeKonflikte } = await import('../lib/konflikteProjekt')

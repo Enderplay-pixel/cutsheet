@@ -1,8 +1,9 @@
 import { Router, Request, Response } from 'express'
 import { db } from '../db'
 import { requireAuth } from '../middleware/auth'
-import { requireMember } from '../middleware/projectAuth'
+import { requireMember, getUserProjectRole } from '../middleware/projectAuth'
 import { personenDesKontos, eigeneAbteilungen, istEigeneAufgabe } from '../lib/konto'
+import { darfAendern, darfSehen, type AufgabenKonto } from '../lib/aufgabenRechte'
 import { personMitNamen } from '../lib/zustaendige'
 
 const router = Router()
@@ -12,31 +13,49 @@ const router = Router()
 const VALID_STATUS = ['offen', 'in_arbeit', 'abnahme', 'erledigt']
 
 /**
+ * Rolle, Personen und Abteilungen des anfragenden Kontos für die Rechte an
+ * einer Aufgabe (AU2). Ein globaler Admin gilt als Admin. Die Rolle wird hier
+ * gelesen, nicht vom Schreibschutz übernommen: der lässt globale Admins ohne
+ * Rolle durch und steht nicht vor jedem Aufruf.
+ */
+async function kontoLesen(req: Request, projektId: number): Promise<AufgabenKonto> {
+  const user = (req as any).user
+  const kontoId: number | undefined = user?.id
+  const [rolle, personen, abteilungen] = await Promise.all([
+    user?.role === 'admin' ? 'admin' : kontoId ? getUserProjectRole(kontoId, projektId) : null,
+    personenDesKontos(db, projektId, kontoId),
+    eigeneAbteilungen(db, projektId, kontoId),
+  ])
+  return { rolle, kontoId, personen: personen.crew, abteilungen }
+}
+
+/** 403 an einer Aufgabe, die das Konto nicht ändern darf (AU2). */
+const nichtDeine = (res: Response) =>
+  res.status(403).json({ data: null, error: 'Diese Aufgabe ändert, wer sie angelegt hat, wer zuständig ist, die Abteilung und die Produktion.' })
+
+/**
  * Aufgaben mit ihrer Zuständigkeit (Aufgaben-Plan AU1): Name und Abteilung
  * kommen aus dem Stab, wenn die Person verknüpft ist - so gilt ein im Stab
  * geänderter Name auch hier. `eigene` nach Z3: die verknüpfte Person gehört
  * zum Konto (Stab über die E-Mail, Konto direkt); ohne verknüpfte Person
  * entscheidet die Abteilung, denn ein Name als bloßer Text lässt sich keinem
- * Konto zuordnen.
+ * Konto zuordnen. Nur lesen sieht nur, was der eigenen Person zugewiesen ist;
+ * `darf_aendern` sagt je Zeile, ob das Konto sie ändern und löschen darf (AU2).
  */
-async function aufgabenLesen(bedingung: string, werte: any[], projektId: number, userId: number | undefined): Promise<any[]> {
-  const [zeilen, personen, abteilungen] = await Promise.all([
-    db.all(
-      `SELECT t.*, u.name AS created_by_name, c.name AS stab_name, c.department AS stab_abteilung, k.name AS konto_name
-         FROM project_tasks t
-         LEFT JOIN users u ON u.id = t.created_by
-         LEFT JOIN crew c ON c.id = t.assignee_crew_id
-         LEFT JOIN users k ON k.id = t.assignee_user_id
-        WHERE ${bedingung}
-        ORDER BY CASE t.status WHEN 'erledigt' THEN 1 ELSE 0 END, t.due_date NULLS LAST, t.sort_order, t.id`,
-      werte),
-    personenDesKontos(db, projektId, userId),
-    eigeneAbteilungen(db, projektId, userId),
-  ])
-  return zeilen.map(({ stab_name, stab_abteilung, konto_name, ...t }) => {
+async function aufgabenLesen(bedingung: string, werte: any[], konto: AufgabenKonto): Promise<any[]> {
+  const zeilen = await db.all(
+    `SELECT t.*, u.name AS created_by_name, c.name AS stab_name, c.department AS stab_abteilung, k.name AS konto_name
+       FROM project_tasks t
+       LEFT JOIN users u ON u.id = t.created_by
+       LEFT JOIN crew c ON c.id = t.assignee_crew_id
+       LEFT JOIN users k ON k.id = t.assignee_user_id
+      WHERE ${bedingung}
+      ORDER BY CASE t.status WHEN 'erledigt' THEN 1 ELSE 0 END, t.due_date NULLS LAST, t.sort_order, t.id`,
+    werte)
+  return zeilen.filter((t) => darfSehen(konto, t)).map(({ stab_name, stab_abteilung, konto_name, ...t }) => {
     const crewId = t.assignee_crew_id == null ? null : Number(t.assignee_crew_id)
     const kontoId = t.assignee_user_id == null ? null : Number(t.assignee_user_id)
-    const eigene = istEigeneAufgabe(t, { userId, crew: personen.crew, abteilungen })
+    const eigene = istEigeneAufgabe(t, { userId: konto.kontoId, crew: konto.personen, abteilungen: konto.abteilungen })
     return {
       ...t,
       zustaendig: {
@@ -47,6 +66,7 @@ async function aufgabenLesen(bedingung: string, werte: any[], projektId: number,
         verknuepft: crewId !== null || kontoId !== null,
       },
       eigene,
+      darf_aendern: darfAendern(konto, t),
     }
   })
 }
@@ -103,7 +123,7 @@ async function zustaendigAusEingabe(projektId: number, b: Record<string, unknown
 // GET /api/projects/:projectId/tasks
 router.get('/projects/:projectId/tasks', requireAuth, requireMember, async (req: Request, res: Response) => {
   const projektId = Number(req.params.projectId)
-  const rows = await aufgabenLesen('t.project_id = ?', [projektId], projektId, (req as any).user?.id)
+  const rows = await aufgabenLesen('t.project_id = ?', [projektId], await kontoLesen(req, projektId))
   return res.json({ data: rows, error: null })
 })
 
@@ -152,7 +172,7 @@ router.post('/projects/:projectId/tasks', requireAuth, requireMember, async (req
      zustaendig?.crew_id ?? null, zustaendig?.user_id ?? null,
      due_date || null, VALID_STATUS.includes(String(status)) ? status : 'offen', req.user!.id]
   )
-  const [task] = await aufgabenLesen('t.id = ?', [result.id], projektId, (req as any).user?.id)
+  const [task] = await aufgabenLesen('t.id = ?', [result.id], await kontoLesen(req, projektId))
   return res.status(201).json({ data: task, error: null })
 })
 
@@ -161,6 +181,9 @@ router.put('/tasks/:id', requireAuth, async (req: Request, res: Response) => {
   const existing = await db.get('SELECT * FROM project_tasks WHERE id = ?', [req.params.id]) as any
   if (!existing) return res.status(404).json({ data: null, error: 'Aufgabe nicht gefunden' })
   const projektId = Number(existing.project_id)
+  // Nach dem Schreibschutz (Stufe Abteilungsleitung) die Aufgabe selbst (AU2)
+  const konto = await kontoLesen(req, projektId)
+  if (!darfAendern(konto, existing)) return nichtDeine(res)
 
   const { title, description, department, due_date, status } = req.body as Record<string, string | undefined>
   const eingabe = await zustaendigAusEingabe(projektId, req.body ?? {})
@@ -186,12 +209,15 @@ router.put('/tasks/:id', requireAuth, async (req: Request, res: Response) => {
      due_date !== undefined ? (due_date || null) : existing.due_date,
      newStatus, completedAt, req.params.id]
   )
-  const [task] = await aufgabenLesen('t.id = ?', [req.params.id], projektId, (req as any).user?.id)
+  const [task] = await aufgabenLesen('t.id = ?', [req.params.id], konto)
   return res.json({ data: task, error: null })
 })
 
 // DELETE /api/tasks/:id
 router.delete('/tasks/:id', requireAuth, async (req: Request, res: Response) => {
+  // Wie PUT (AU2). Eine Aufgabe, die es nicht gibt, bleibt wie bisher "gelöscht".
+  const existing = await db.get('SELECT * FROM project_tasks WHERE id = ?', [req.params.id]) as any
+  if (existing && !darfAendern(await kontoLesen(req, Number(existing.project_id)), existing)) return nichtDeine(res)
   await db.run('DELETE FROM project_tasks WHERE id = ?', [req.params.id])
   return res.json({ data: { ok: true }, error: null })
 })
