@@ -8,6 +8,7 @@ import { personMitNamen } from '../lib/zustaendige'
 import { fristVon, FRIST_DREHTAG_SQL } from '../lib/aufgabenFrist'
 import { effektiveUnit, unitKuerzelSql } from '../lib/units'
 import { istIsoDatum } from '../lib/datum'
+import { meldeZuweisung } from '../lib/aufgabenMeldung'
 
 const router = Router()
 
@@ -284,6 +285,11 @@ router.post('/projects/:projectId/tasks', requireAuth, requireMember, async (req
      bezug.scene_id, bezug.shoot_day_id, bezug.location_id, bezug.character_id, bezug.due_offset_days]
   )
   const [task] = await aufgabenLesen('t.id = ?', [result.id], await kontoLesen(req, projektId))
+  // Meldung an die zuständige Person mit Konto, nicht an sich selbst (AU7)
+  await meldeZuweisung({
+    id: result.id, project_id: projektId, title: title.trim(), frist: task?.frist ?? null,
+    assignee_crew_id: zustaendig?.crew_id ?? null, assignee_user_id: zustaendig?.user_id ?? null,
+  }, req.user!.id)
   return res.status(201).json({ data: task, error: null })
 })
 
@@ -325,6 +331,13 @@ router.put('/tasks/:id', requireAuth, async (req: Request, res: Response) => {
      req.params.id]
   )
   const [task] = await aufgabenLesen('t.id = ?', [req.params.id], konto)
+  // Neu zuständig: nur, wer es vorher nicht war, bekommt eine Meldung (AU7)
+  if (zustaendig && (zustaendig.crew_id !== (existing.assignee_crew_id ?? null) || zustaendig.user_id !== (existing.assignee_user_id ?? null))) {
+    await meldeZuweisung({
+      id: Number(existing.id), project_id: projektId, title: title?.trim() || existing.title, frist: task?.frist ?? null,
+      assignee_crew_id: zustaendig.crew_id, assignee_user_id: zustaendig.user_id,
+    }, req.user!.id, existing)
+  }
   return res.json({ data: task, error: null })
 })
 

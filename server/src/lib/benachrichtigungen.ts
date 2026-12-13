@@ -63,6 +63,14 @@ export const ARTEN = [
     voreinstellung: true,
   },
   {
+    // Aufgaben-Plan AU7 (E8): eine eigene Art, damit "Aufgabe zugewiesen"
+    // nur das meint und sich die Erinnerung für sich abschalten lässt.
+    art: 'aufgabe_frist',
+    name: 'Frist einer Aufgabe morgen',
+    beschreibung: 'Am Tag vor der Frist einer Aufgabe, die mir zugewiesen ist.',
+    voreinstellung: true,
+  },
+  {
     art: 'zahlung_eingegangen',
     name: 'Zahlung eingegangen',
     beschreibung: 'Wenn eine Rechnung vollständig bezahlt wurde.',

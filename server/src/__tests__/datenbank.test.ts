@@ -7688,6 +7688,97 @@ describe('Kalender-Abo mit eigener Adresse (Aufgaben-Plan AU4b)', () => {
   })
 })
 
+describe('Meldung an Zuständige (Aufgaben-Plan AU7)', () => {
+  const neu = async (sql: string, werte: any[]) => (await db.run(sql, werte)).id as number
+  const aufbauen = async (titel: string) => {
+    const { signToken } = await import('../middleware/auth')
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', [titel, nutzerId])
+    const konto = async (mail: string, rolle: string | null) => {
+      const id = await neu("INSERT INTO users (email, password_hash, name, role) VALUES (?, 'x', ?, 'user')", [mail, mail])
+      if (rolle) await db.run('INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)', [p, id, rolle])
+      return { id, token: signToken({ id, email: mail, name: mail, role: 'user' }) }
+    }
+    const kamera = await konto(`au7-kamera-${p}@example.com`, 'dept_head')
+    // E-Mail im Stab in anderer Schreibweise als im Konto
+    const nele = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Nele Krüger', 'Kamera', ?)", [p, `AU7-Kamera-${p}@example.com`])
+    const amara = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Amara Hoffmann', 'Produktion')", [p])
+    const meldungen = async (art?: string) => await db.all(
+      `SELECT user_id, kind, title, body, path FROM notifications WHERE project_id = ? ${art ? 'AND kind = ?' : ''} ORDER BY id`,
+      art ? [p, art] : [p]) as any[]
+    return { p, konto, kamera, nele, amara, meldungen }
+  }
+
+  it('meldet eine Zuweisung einmal an das Konto der Person, nie an sich selbst, nie an Personen ohne Konto', async () => {
+    const { p, konto, kamera, nele, amara, meldungen } = await aufbauen('AU7 Zuweisung')
+    const mitglied = await konto(`au7-mitglied-${p}@example.com`, 'producer')
+    await konto(`au7-draussen-${p}@example.com`, null)
+    const kai = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Kai Stahl', 'Licht', ?)", [p, `au7-draussen-${p}@example.com`])
+    const sende = (pfad: string, koerper: any, methode = 'POST', token = tokenInhaber) =>
+      hole(pfad, token, { method: methode, body: JSON.stringify(koerper) })
+
+    // Zuweisung an Nele: ihr Konto bekommt eine Meldung mit Sprung ins Detail
+    const a = (await sende(`/api/projects/${p}/tasks`, { title: 'Filterset bestätigen', assignee_crew_id: nele, due_date: '2031-05-20' })).daten
+    expect(await meldungen()).toEqual([expect.objectContaining({
+      user_id: kamera.id, kind: 'aufgabe_zugewiesen', title: 'Aufgabe zugewiesen: Filterset bestätigen', path: `/projects/${p}/aufgaben?aufgabe=${a.id}`,
+    })])
+    expect((await meldungen())[0].body).toMatch(/ hat dir „Filterset bestätigen“ in AU7 Zuweisung zugewiesen\. Frist: 20\.05\.2031\.$/)
+    // Mehrfaches Speichern im Detail, auch mit derselben Person: keine zweite
+    await sende(`/api/tasks/${a.id}`, { assignee_crew_id: nele, department: 'Kamera' }, 'PUT')
+    await sende(`/api/tasks/${a.id}`, { status: 'in_arbeit' }, 'PUT')
+    await sende(`/api/tasks/${a.id}`, { description: 'Mit Polfilter' }, 'PUT')
+    expect(await meldungen()).toHaveLength(1)
+    // Ohne Konto, Konto ohne Mitgliedschaft, nur Abteilung, nur ein Name: nichts
+    for (const koerper of [{ assignee_crew_id: amara }, { assignee_crew_id: kai }, { department: 'Kamera' }, { assignee: 'Niemand Bekannt' }]) {
+      expect((await sende(`/api/projects/${p}/tasks`, { title: 'Ohne Meldung', ...koerper })).status).toBe(201)
+    }
+    expect(await meldungen()).toHaveLength(1)
+    // An sich selbst: Nele legt für sich an
+    expect((await sende(`/api/projects/${p}/tasks`, { title: 'Selbst', assignee_crew_id: nele }, 'POST', kamera.token)).status).toBe(201)
+    expect(await meldungen()).toHaveLength(1)
+    // Umgehängt an ein Mitglied ohne Stabeintrag: das bekommt eine, Nele keine weitere
+    await sende(`/api/tasks/${a.id}`, { assignee_user_id: mitglied.id }, 'PUT')
+    expect((await meldungen()).map((m) => [m.user_id, m.kind])).toEqual([[kamera.id, 'aufgabe_zugewiesen'], [mitglied.id, 'aufgabe_zugewiesen']])
+    // Abgeschaltet: nichts
+    await db.all("INSERT INTO notification_settings (user_id, kind, in_app) VALUES (?, 'aufgabe_zugewiesen', false)", [kamera.id])
+    await sende(`/api/tasks/${a.id}`, { assignee_crew_id: nele }, 'PUT')
+    expect(await meldungen()).toHaveLength(2)
+    // Die Kontoauskunft nennt die Meldung
+    const auskunft = await (await fetch(`${basis}/api/auth/me/export`, { headers: { Authorization: `Bearer ${kamera.token}` } })).json() as any
+    expect(auskunft.notifications).toEqual([expect.objectContaining({ kind: 'aufgabe_zugewiesen', project_id: p, path: `/projects/${p}/aufgaben?aufgabe=${a.id}` })])
+  })
+
+  it('erinnert am Tag vor der Frist einmal, auch bei Frist am Drehtag, nicht an Erledigtes', async () => {
+    const { erinnereAnFristen, tagDanach } = await import('../lib/aufgabenMeldung')
+    const { heuteISO } = await import('../lib/datum')
+    const { p, kamera, nele, amara, meldungen } = await aufbauen('AU7 Erinnerung')
+    const morgen = tagDanach(heuteISO())
+    const uebermorgen = tagDanach(morgen)
+    const tag = await neu('INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 4, ?)', [p, tagDanach(tagDanach(uebermorgen))])
+    const aufgabe = (titel: string, crew: number, datum: string | null, status = 'offen', drehtag: number | null = null, abstand: number | null = null) =>
+      neu(`INSERT INTO project_tasks (project_id, title, assignee_crew_id, due_date, status, shoot_day_id, due_offset_days)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`, [p, titel, crew, datum, status, drehtag, abstand])
+    const faellig = await aufgabe('Drehgenehmigung nachreichen', nele, morgen)
+    const amDrehtag = await aufgabe('Polizeibegleitung anfragen', nele, null, 'in_arbeit', tag, 3)
+    await aufgabe('Schon erledigt', nele, morgen, 'erledigt')
+    await aufgabe('Erst übermorgen', nele, uebermorgen)
+    await aufgabe('Ohne Konto', amara, morgen)
+
+    await erinnereAnFristen()
+    const erste = await meldungen('aufgabe_frist')
+    expect(erste.map((m) => [m.user_id, m.path]).sort()).toEqual([
+      [kamera.id, `/projects/${p}/aufgaben?aufgabe=${faellig}`],
+      [kamera.id, `/projects/${p}/aufgaben?aufgabe=${amDrehtag}`],
+    ].sort())
+    expect(erste.find((m) => m.path.endsWith(`=${faellig}`))).toMatchObject({
+      title: 'Frist morgen: Drehgenehmigung nachreichen',
+      body: `„Drehgenehmigung nachreichen“ in AU7 Erinnerung ist morgen fällig (${morgen.slice(8, 10)}.${morgen.slice(5, 7)}.${morgen.slice(0, 4)}).`,
+    })
+    // Ein zweiter Lauf am selben Tag (Neustart des Servers): keine zweite
+    await erinnereAnFristen()
+    expect(await meldungen('aufgabe_frist')).toHaveLength(2)
+  })
+})
+
 describe('Radarmeldungen mit Code, Datum und Sprache (Dashboard-Plan, AP DA3)', () => {
   it('jede Meldung trägt Code, Werte und Datum; der Tag einer 2. Unit kommt als Kürzel; vergangen an der Tagesgrenze', async () => {
     const { ladeKonflikte } = await import('../lib/konflikteProjekt')

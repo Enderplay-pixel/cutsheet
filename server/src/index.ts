@@ -11,6 +11,7 @@ import { raeumeMailanhaengeAuf } from './lib/mailaufbewahrung'
 import { raeumeVerwaisteProjekteAuf } from './lib/kontoloeschung'
 import einstellungenRouter from './routes/einstellungen'
 import { raeumeAuf as raeumePapierkorbAuf } from './lib/papierkorb'
+import { erinnereAnFristen } from './lib/aufgabenMeldung'
 import { ueberlastKontext } from './lib/ueberlast'
 import { passwortPoolBeenden } from './lib/passwort'
 import { pdfBrowserSchliessen, pdfBrowserVorwaermen, pdfBrowserZustand } from './routes/pdf'
@@ -461,6 +462,15 @@ async function main() {
       }
       aufraeumen()
       setInterval(aufraeumen, 24 * 60 * 60 * 1000).unref()
+      // Erinnerung am Tag vor der Frist einer Aufgabe (Aufgaben-Plan AU7):
+      // im selben Takt; doppelt erinnert wird nicht (lib/aufgabenMeldung.ts).
+      const erinnern = () => {
+        erinnereAnFristen()
+          .then(n => { if (n > 0) console.log(`[Aufgaben] ${n} Erinnerung(en) an Fristen`) })
+          .catch(fehler => console.warn('[Aufgaben] Erinnerungen an Fristen nicht verschickt:', fehler?.message || fehler))
+      }
+      erinnern()
+      setInterval(erinnern, 24 * 60 * 60 * 1000).unref()
       // Chromium im Hintergrund hochfahren: Das erste PDF nach einem Neustart
       // brauchte sonst 37 Sekunden statt vier.
       pdfBrowserVorwaermen()
