@@ -23,8 +23,6 @@ Notiz `CutSheet Kino-Ausbau.md` im selben Ordner.
 - Vor jedem "fertig" die vier Läufe: `npx tsc --noEmit` in `client` und in
   `server`, `npx vitest run` in `server`, `npm run build` in `client`.
 - `git add` nur mit Dateinamen. Nie `git add -A`, nie `git commit -a`.
-- `server/src/lib/benachrichtigungen.ts` ist unversioniert und gehört einer
-  anderen Sitzung: nicht committen, nicht löschen, nicht ändern.
 - Ein Push auf `master` ist ein Deploy (Render, rund 13 Minuten). Nur mit
   Florians Wort in der Sitzung, und gebündelt statt je Korrektur.
 - Lokal starten: Vorschau `cutsheet-lokal` aus `.claude/launch.json`
