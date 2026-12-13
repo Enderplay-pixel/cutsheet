@@ -215,6 +215,17 @@ Je Datei:
 
 ## Deploy-Prüfung
 
+**Deploy v1.9 alpha am 13.12.2026** (Seitenaufbau Stammdaten ST1 bis ST9, Funde
+376 bis 383). Push `b489e65..8737dd0` um 03:35 (Florian: "Ja, als v1.9 alpha"),
+genau bis zum Versions-Commit, damit AU2 nicht mitgeht. Vorher auf `8737dd0`:
+`npx tsc --noEmit` und `npm run build` im Client grün, Titel im Bau v1.9 alpha;
+der Server ist seit `f1006ac` unverändert, dort liefen die vier Läufe in der
+Bausitzung von ST9 grün. `sw.js` live mit Last-Modified 02:46 UTC, also 03:46.
+Geprüft ohne Anmeldung um 03:48: Titel v1.9 alpha, `/api/health` 200 mit
+`db: true`, im Bündel `Stammdaten-*.js` die Texte "Geld und Absicherung",
+"Laut Drehplan" und "Wirkt auf". **Nicht gemessen:** die Seiten hinter der
+Anmeldung auf der Live-Seite.
+
 **Deploy v1.8 alpha am 07.12.2026** (Seitenaufbau Dashboard DA1 bis DA11,
 dazu ST1, AU1 und Funde 362 bis 375). Push `817088e..b489e65` um 17:49
 (Florian: "Erst Quellenvermerk", danach pushen), 20 Commits; `sw.js` live mit
