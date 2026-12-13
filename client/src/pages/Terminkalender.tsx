@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSchreibrecht } from '@/lib/useSchreibrecht'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useDownload } from '@/lib/useDownload'
@@ -16,13 +16,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/use-toast'
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isSameDay, isSameMonth, parseISO, isToday } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus, Trash2, Calendar, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Trash2, Calendar, Download, CheckSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isCreatorProject } from '@/lib/projectKind'
 import { useT, useGebietsschema } from '@/lib/useT'
 import { tagNummer } from '@/lib/units'
 import type { Lang } from '@/lib/i18n'
 import { terminkalenderT as T, terminTypT } from '@/lib/texte/Terminkalender'
+import { aufgabenT } from '@/lib/texte/Aufgaben'
 
 const EVENT_TYPES = [
   { value: 'Drehtag', color: '#f59e0b' },
@@ -194,6 +195,20 @@ export function Component() {
     queryFn: () => api.drehplan.listDays(pid),
   })
 
+  // Fristen offener Aufgaben (Aufgaben-Plan AU4, Entscheidung E7): dieselbe
+  // Abfrage wie die Aufgabenseite, also dieselbe Frist (der Server rechnet sie,
+  // auch "n Tage vor Drehtag") und dieselben Rechte (Nur lesen sieht nur die
+  // der eigenen Person). Nur lesend; der Klick führt zur Aufgabe.
+  const { data: aufgaben } = useQuery<any[]>({
+    queryKey: ['tasks', pid],
+    queryFn: () => api.tasks.list(pid),
+  })
+  const getFristenForDate = (date: Date) => {
+    const tag = format(date, 'yyyy-MM-dd')
+    return (aufgaben || []).filter((a: any) => a.status !== 'erledigt' && a.frist === tag)
+  }
+  const fristText = (a: any) => tt(aufgabenT.kalenderFrist).replace('{titel}', a.title || '')
+
   const mitBesetzung = useMitBesetzung(pid)
   const { data: besetzung } = useQuery<any[]>({
     queryKey: ['cast', pid],
@@ -242,6 +257,7 @@ export function Component() {
   }
 
   const selectedEvents = selectedDate ? getEventsForDate(selectedDate) : []
+  const selectedFristen = selectedDate ? getFristenForDate(selectedDate) : []
   const selectedShootDay = selectedDate ? getShootDayForDate(selectedDate) : null
 
   const WEEKDAYS = [T.mo, T.di, T.mi, T.do, T.fr, T.sa, T.so].map(w => tt(w))
@@ -293,6 +309,10 @@ export function Component() {
               <div className="grid grid-cols-7 gap-0.5">
                 {days.map((day, idx) => {
                   const dayEvents = getEventsForDate(day)
+                  const eintraege = [
+                    ...dayEvents.map((ev: any) => ({ key: `t${ev.id}`, frist: false, farbe: ev.color || '#6b7280', text: ev.title })),
+                    ...getFristenForDate(day).map((a: any) => ({ key: `a${a.id}`, frist: true, farbe: '', text: fristText(a) })),
+                  ]
                   const shootDay = getShootDayForDate(day)
                   const inMonth = isSameMonth(day, currentMonth)
                   const isSelected = selectedDate && isSameDay(day, selectedDate)
@@ -334,14 +354,16 @@ export function Component() {
                       )}
 
                       <div className="flex flex-col gap-0.5">
-                        {dayEvents.slice(0, 3).map((ev: any) => (
-                          <div key={ev.id} className="flex items-center gap-0.5 text-[10px] truncate">
-                            <EventDot color={ev.color || '#6b7280'} />
-                            <span className="truncate">{ev.title}</span>
+                        {eintraege.slice(0, 3).map(e => (
+                          <div key={e.key} className="flex items-center gap-0.5 text-[10px] truncate">
+                            {e.frist
+                              ? <CheckSquare className="w-2.5 h-2.5 shrink-0 text-muted-foreground" aria-hidden />
+                              : <EventDot color={e.farbe} />}
+                            <span className="truncate">{e.text}</span>
                           </div>
                         ))}
-                        {dayEvents.length > 3 && (
-                          <span className="text-[10px] text-muted-foreground">+{dayEvents.length - 3}</span>
+                        {eintraege.length > 3 && (
+                          <span className="text-[10px] text-muted-foreground">+{eintraege.length - 3}</span>
                         )}
                       </div>
                     </div>
@@ -366,6 +388,13 @@ export function Component() {
                     <p className="text-xs text-muted-foreground mt-0.5">{selectedShootDay.notes || tt(T.keinVermerk)}</p>
                   </div>
                 )}
+                {selectedFristen.map((a: any) => (
+                  <Link key={`a${a.id}`} to={`/projects/${pid}/aufgaben?aufgabe=${a.id}`}
+                    className="flex items-center gap-2 p-2 rounded border border-border/40 bg-card/30 hover:bg-muted/30 text-sm font-medium">
+                    <CheckSquare className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span>{fristText(a)}</span>
+                  </Link>
+                ))}
                 {selectedEvents.length > 0 ? selectedEvents.map((ev: any) => (
                   <div key={ev.id} className="p-2 rounded border border-border/40 bg-card/30">
                     <div className="flex items-center justify-between">
@@ -383,7 +412,7 @@ export function Component() {
                     {personen(ev) && <p className="text-xs mt-1">{personen(ev)}</p>}
                     {ev.notes && <p className="text-xs text-muted-foreground mt-1">{ev.notes}</p>}
                   </div>
-                )) : (
+                )) : selectedFristen.length === 0 && (
                   <p className="text-sm text-muted-foreground">{tt(T.keineTermine)}</p>
                 )}
                 {darfSchreiben && (

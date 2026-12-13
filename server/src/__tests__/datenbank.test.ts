@@ -221,6 +221,9 @@ beforeAll(async () => {
   // Zuständige aus dem Stab (Aufgaben-Plan AU1)
   const { default: aufgabenRouter } = await import('../routes/tasks')
   app.use('/api', optionalAuth, aufgabenRouter)
+  // Fristen eigener Aufgaben im Kalender-Abo (Aufgaben-Plan AU4)
+  const { default: icalRouter } = await import('../routes/ical')
+  app.use('/api', optionalAuth, icalRouter)
   // Route des Dashboards (Dashboard-Plan, AP DA5)
   const { default: dashboardRouter } = await import('../routes/dashboard')
   app.use('/api', optionalAuth, dashboardRouter)
@@ -7526,6 +7529,72 @@ describe('Bezug und Frist am Drehtag (Aufgaben-Plan AU3)', () => {
     expect(await db.get('SELECT scene_id, shoot_day_id, location_id, assignee_crew_id, assignee, due_date FROM project_tasks WHERE id = ?', [id]))
       .toEqual({ scene_id: a.szene, shoot_day_id: null, location_id: null, assignee_crew_id: null, assignee: 'Amara Hoffmann', due_date: '2027-03-07' })
     expect(await lies(a.p, 'Stuntprobe Containerterminal')).toMatchObject({ frist: '2027-03-07', bezug: [{ art: 'szene', id: a.szene }] })
+  })
+})
+
+describe('Fristen im Kalender-Abo (Aufgaben-Plan AU4)', () => {
+  it('enthält die eigenen offenen Aufgaben am Fristtag mit fester UID, keine fremden, keine erledigten', async () => {
+    const { signToken } = await import('../middleware/auth')
+    const neu = async (sql: string, werte: any[]) => (await db.run(sql, werte)).id as number
+    const p = await neu('INSERT INTO projects (title, owner_id) VALUES (?, ?)', ['AU4 Abo', nutzerId])
+    const konto = async (rolle: string, mail: string) => {
+      const id = await neu("INSERT INTO users (email, password_hash, name, role) VALUES (?, 'x', ?, 'user')", [mail, mail])
+      await db.run('INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)', [p, id, rolle])
+      return signToken({ id, email: mail, name: mail, role: 'user' })
+    }
+    const kamera = await konto('dept_head', `au4-kamera-${p}@example.com`)
+    const leser = await konto('read_only', `au4-leser-${p}@example.com`)
+    const nele = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Nele Krüger', 'Kamera', ?)", [p, `au4-kamera-${p}@example.com`])
+    const ida = await neu("INSERT INTO crew (project_id, name, department, email) VALUES (?, 'Ida Möller', 'Kostüm', ?)", [p, `au4-leser-${p}@example.com`])
+    const amara = await neu("INSERT INTO crew (project_id, name, department) VALUES (?, 'Amara Hoffmann', 'Produktion')", [p])
+    const tag = await neu("INSERT INTO shoot_days (project_id, day_number, date) VALUES (?, 2, '2027-03-10')", [p])
+    const aufgabe = (titel: string, crew: number | null, abteilung: string, datum: string | null, status = 'offen') =>
+      neu('INSERT INTO project_tasks (project_id, title, assignee_crew_id, department, due_date, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [p, titel, crew, abteilung, datum, status, nutzerId])
+    const filterset = await aufgabe('Filterset bestätigen', nele, 'Produktion', '2027-03-05')
+    await aufgabe('Kamerawagen buchen', nele, 'Kamera', '2027-03-04', 'erledigt')
+    await aufgabe('Waffenschein an Versicherung', amara, 'Produktion', '2027-03-06')
+    const akkus = await aufgabe('Akkus laden', null, 'Kamera', '2027-03-07')
+    await aufgabe('Ohne Frist', nele, 'Kamera', null)
+    const polizei = await neu('INSERT INTO project_tasks (project_id, title, assignee_crew_id, shoot_day_id, due_offset_days) VALUES (?, ?, ?, ?, 3)',
+      [p, 'Polizeibegleitung anfragen', nele, tag])
+    const kostuem = await aufgabe('Kostümprobe ansetzen', ida, 'Kostüm', '2027-03-08')
+    await aufgabe('Nähmaschine leihen', null, 'Kostüm', '2027-03-09')
+
+    // Termine der Aufgaben im Abo: UID auf "Tag Titel"; Drehtage und Termine ohne feste UID bleiben außen vor
+    const abo = async (token: string, abfrage = '') => {
+      const antwort = await fetch(`${basis}/api/projects/${p}/calendar/export.ics${abfrage}`, { headers: { Authorization: `Bearer ${token}` } })
+      expect(antwort.status).toBe(200)
+      const text = (await antwort.text()).replace(/\r\n[ \t]/g, '')
+      return Object.fromEntries(text.split('BEGIN:VEVENT').slice(1)
+        .map((e) => [String(/^UID:(.*)$/m.exec(e)?.[1]).trim(), `${/^DTSTART;VALUE=DATE:(\d{8})/m.exec(e)?.[1]} ${String(/^SUMMARY:(.*)$/m.exec(e)?.[1]).trim()}`])
+        .filter(([uid]) => uid.startsWith('aufgabe-')))
+    }
+    const uid = (id: number) => `aufgabe-${id}@cutsheet`
+
+    // Abteilungsleitung (Nele): ihre Person und Kamera ohne Person (Z3), "3 Tage vor Drehtag 2" am 07.03.
+    expect(await abo(kamera)).toEqual({
+      [uid(filterset)]: '20270305 Frist: Filterset bestätigen',
+      [uid(akkus)]: '20270307 Frist: Akkus laden',
+      [uid(polizei)]: '20270307 Frist: Polizeibegleitung anfragen',
+    })
+    expect(Object.keys(await abo(kamera, '?from=2027-03-06')).sort()).toEqual([uid(akkus), uid(polizei)].sort())
+    // Nur lesen (Ida): nur ihre Person, nicht die Kostüm-Aufgabe ohne Person - die sieht sie auch auf der Seite nicht (AU2)
+    expect(await abo(leser)).toEqual({ [uid(kostuem)]: '20270308 Frist: Kostümprobe ansetzen' })
+    // Die Inhaberin sieht alle Aufgaben, aber keine ist ihre
+    expect(await abo(tokenInhaber)).toEqual({})
+
+    // Neue Frist, verschobener Drehtag: dieselbe UID, neuer Tag
+    const aendern = (id: number, koerper: any) => hole(`/api/tasks/${id}`, tokenInhaber, { method: 'PUT', body: JSON.stringify(koerper) })
+    expect((await aendern(filterset, { due_date: '2027-03-09' })).status).toBe(200)
+    await db.run("UPDATE shoot_days SET date = '2027-03-11' WHERE id = ?", [tag])
+    expect(await abo(kamera)).toMatchObject({
+      [uid(filterset)]: '20270309 Frist: Filterset bestätigen',
+      [uid(polizei)]: '20270308 Frist: Polizeibegleitung anfragen',
+    })
+    // Erledigt: weg
+    expect((await aendern(filterset, { status: 'erledigt' })).status).toBe(200)
+    expect(Object.keys(await abo(kamera)).sort()).toEqual([uid(akkus), uid(polizei)].sort())
   })
 })
 

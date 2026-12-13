@@ -31,4 +31,7 @@ export const aufgabenT = {
   bezugDrehtag:       { de: 'Drehtag', en: 'Shoot day', fr: 'Jour de tournage' },
   bezugMotiv:         { de: 'Motiv', en: 'Location', fr: 'Décor' },
   bezugRolle:         { de: 'Rolle', en: 'Character', fr: 'Rôle' },
+
+  // Fristen im Projektkalender (Aufgaben-Plan AU4)
+  kalenderFrist:      { de: 'Frist: {titel}', en: 'Due: {titel}', fr: 'Échéance : {titel}' },
 } satisfies Record<string, Text>

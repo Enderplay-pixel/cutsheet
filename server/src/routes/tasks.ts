@@ -19,9 +19,10 @@ const VALID_STATUS = ['offen', 'in_arbeit', 'abnahme', 'erledigt']
  * Rolle, Personen und Abteilungen des anfragenden Kontos für die Rechte an
  * einer Aufgabe (AU2). Ein globaler Admin gilt als Admin. Die Rolle wird hier
  * gelesen, nicht vom Schreibschutz übernommen: der lässt globale Admins ohne
- * Rolle durch und steht nicht vor jedem Aufruf.
+ * Rolle durch und steht nicht vor jedem Aufruf. Das Kalender-Abo liest hier
+ * mit (AU4), damit es dieselben Aufgaben sieht wie die Seite.
  */
-async function kontoLesen(req: Request, projektId: number): Promise<AufgabenKonto> {
+export async function kontoLesen(req: Request, projektId: number): Promise<AufgabenKonto> {
   const user = (req as any).user
   const kontoId: number | undefined = user?.id
   const [rolle, personen, abteilungen] = await Promise.all([
