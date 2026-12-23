@@ -19,6 +19,41 @@ import { GELD_MAX_CENT, GELD_MAX_TEXT, istGeldfeld } from '../lib/geld'
  * Mensch versteht - und die Postgres-Meldung bleibt drinnen.
  */
 
+/**
+ * Adressen mit einem freien Teil: der Schlüssel eines Links, die Kennung einer
+ * Sitzung, der Name einer eigenen Einstellung. Dazu "2fa", der einzige feste
+ * Teil, der mit einer Ziffer beginnt. Der Test (pfadform.test.ts)
+ * hält die Liste gegen alle Routen.
+ */
+const FREIER_TEIL = /^(\/(?:abnahme|casting|cse\/t|vertrag|guest|invites|email\/receipt|kalender-abo|auth\/sessions|einstellungen)\/)[^/]+|^(\/auth\/)2fa(?=\/|$)/
+
+/** Feste Teile klein geschrieben, Kennungen als blanke Zahl. */
+const PFADTEIL = /^(?:[a-z][a-z0-9._-]*|\d+)?$/
+
+/** Steht dieser Pfad (unterhalb von /api) genau so da, wie die Wächter ihn lesen? */
+export function istPfadform(pfad: string): boolean {
+  return pfad.replace(FREIER_TEIL, '$1$2x').split('/').every((teil) => PFADTEIL.test(teil))
+}
+
+/**
+ * Jede andere Schreibweise eines Pfads abweisen, vor allen Wächtern.
+ *
+ * Express vergleicht Routen ohne Groß- und Kleinschreibung und entschlüsselt
+ * Kennungen. projectWriteGuard, Gagenschutz und Papierkorb lesen dagegen den
+ * rohen Pfad - und wer kein Projekt erkennt, lässt durch. Gemessen am
+ * 23.12.2026: Ein Konto ohne Zugang zum Projekt änderte mit PUT /api/Cast/:id
+ * einen Darsteller, die Regie las mit /api/Projects/:id/budget-versions die
+ * Kalkulation. Ebenso gingen /api/cast/%35, und "0x5" oder "50e-1" sind für
+ * Number() eine 5.
+ *
+ * Hier an einer Stelle statt in jedem Wächter: Der nächste Wächter liest den
+ * Pfad wieder roh. Keine Route hat Großbuchstaben in ihren festen Teilen.
+ */
+export function pruefePfadform(req: Request, res: Response, next: NextFunction) {
+  if (istPfadform(req.path)) return next()
+  return res.status(400).json({ data: null, error: 'Diese Adresse ist nicht gültig' })
+}
+
 /** Grenzen von Postgres' INTEGER. Alles darueber sprengt die Spalte. */
 export const PG_INT_MAX = 2147483647
 export const PG_INT_MIN = -2147483648

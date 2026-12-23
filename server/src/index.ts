@@ -19,7 +19,7 @@ import { optionalAuth } from './middleware/auth'
 import { projectWriteGuard, requireMember } from './middleware/projectAuth'
 import { gagenschutz } from './lib/gagenschutz'
 import { papierkorbWaechter } from './middleware/papierkorbWaechter'
-import { pruefeIdParameter, saeubereKoerper, uebersetzeDatenbankfehler } from './middleware/eingabe'
+import { pruefeIdParameter, pruefePfadform, saeubereKoerper, uebersetzeDatenbankfehler } from './middleware/eingabe'
 import { meldungenUebersetzen } from './middleware/sprache'
 import { schutzkoepfe, anmeldeBremse, apiGrenze, registrierGrenze, teuerGrenze } from './middleware/haertung'
 
@@ -155,6 +155,9 @@ app.use('/api', apiGrenze)
 app.post('/api/auth/register', registrierGrenze)
 app.post(['/api/scenes/:sceneId/ai-breakdown', '/api/projects/:pid/drehplan/ai-optimize',
   '/api/projects/:pid/email/send', '/api/projects/:pid/email/test'], teuerGrenze)
+
+// Muss vor jedem Wächter stehen, der den Pfad liest (siehe pruefePfadform)
+app.use('/api', pruefePfadform)
 
 // Project-level role enforcement (runs after optionalAuth so req.user is set)
 app.use('/api', projectWriteGuard)

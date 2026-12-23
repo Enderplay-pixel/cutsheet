@@ -94,6 +94,7 @@ export const MELDUNGEN: Record<string, { en: string; fr: string }> = {
   'Die Unterschrift fehlt oder ist kein Bild': { en: 'The signature is missing or is not an image', fr: "La signature est absente ou n'est pas une image" },
   'Die Vorlage braucht einen Namen': { en: 'The template needs a name', fr: 'Le modèle doit avoir un nom' },
   'Diese Abnahmerunde ist zurückgezogen. Für einen neuen Versand eine neue Runde anlegen.': { en: 'This approval round has been withdrawn. To send again, create a new round.', fr: 'Ce tour de validation a été retiré. Pour un nouvel envoi, crée un nouveau tour.' },
+  'Diese Adresse ist nicht gültig': { en: 'This address is not valid', fr: "Cette adresse n'est pas valide" },
   'Diese Anfrage ist bereits beantwortet': { en: 'This request has already been answered', fr: 'Cette demande a déjà reçu une réponse' },
   'Diese Anfrage ist zurückgezogen. Für einen neuen Versand eine neue anlegen.': { en: 'This request has been withdrawn. To send again, create a new one.', fr: 'Cette demande a été retirée. Pour un nouvel envoi, crées-en une nouvelle.' },
   'Diese Anmeldung gibt es nicht mehr': { en: 'This sign-in no longer exists', fr: "Cette connexion n'existe plus" },

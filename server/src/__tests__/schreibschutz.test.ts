@@ -105,10 +105,12 @@ beforeAll(async () => {
     import('../routes/einstellungen'),
   ])
   const { projectWriteGuard } = await import('../middleware/projectAuth')
+  const { pruefePfadform } = await import('../middleware/eingabe')
 
   const app = express()
   app.use(express.json())
   app.use((req, _res, next) => { (req as any).user = angemeldet; next() })
+  app.use('/api', pruefePfadform)
   app.use('/api', projectWriteGuard)
   app.use('/api/projects', module[0].default)
   for (const m of module.slice(1)) app.use('/api', m.default)
@@ -234,6 +236,50 @@ describe('Schreibschutz gegen Leser', () => {
       angemeldet = FREMDER
     }
     expect(durchgelassen, 'Diese Routen lassen einen Leser schreiben').toEqual([])
+  }, 60_000)
+})
+
+/**
+ * Dieselben Routen in anderer Schreibweise (Fund 411).
+ *
+ * Gemessen am 23.12.2026: `PUT /api/Cast/1` ging am Wächter vorbei, weil
+ * Express Routen ohne Groß- und Kleinschreibung vergleicht und Kennungen
+ * entschlüsselt, der Wächter aber den rohen Pfad liest.
+ */
+const SCHREIBWEISEN: Array<[string, (pfad: string) => string]> = [
+  ['erster Teil groß', (p) => p.replace(/^\/api\/([a-z])/, (_t, b) => `/api/${b.toUpperCase()}`)],
+  ['alles groß', (p) => p.replace(/^\/api\/.*/, (t) => `/api/${t.slice(5).toUpperCase()}`)],
+  ...['%31', '%201', '+1', '0x1', '10e-1', '1.0'].map((id): [string, (pfad: string) => string] =>
+    [`Kennung als ${id}`, (p) => p.replace(/\/1(?=\/|$)/, `/${id}`)]),
+]
+
+describe('Schreibschutz in jeder Schreibweise des Pfads', () => {
+  it.each(SCHREIBWEISEN)('hält einen Fremden und einen Leser auf: %s', async (_name, anders) => {
+    const durchgelassen: string[] = []
+    try {
+      for (const konto of [FREMDER, LESER]) {
+        angemeldet = konto
+        for (const r of routen) {
+          const pfad = beispiel(r.pfad)
+          if (OHNE_PROJEKT.some(m => m.test(pfad)) || anders(pfad) === pfad) continue
+          let status = 0
+          try {
+            status = (await fetch(base + anders(pfad), {
+              method: r.methode,
+              headers: { 'Content-Type': 'application/json' },
+              body: r.methode === 'DELETE' ? undefined : JSON.stringify({}),
+              signal: AbortSignal.timeout(2000),
+            })).status
+          } catch {
+            continue
+          }
+          if (status >= 200 && status < 300) durchgelassen.push(`${konto.email}: ${r.methode} ${anders(pfad)} -> ${status}`)
+        }
+      }
+    } finally {
+      angemeldet = FREMDER
+    }
+    expect(durchgelassen, `${durchgelassen.length} Anfragen kamen durch`).toEqual([])
   }, 60_000)
 })
 
